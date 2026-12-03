@@ -121,6 +121,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 
 <div class="console" role="toolbar" aria-label="Steuerung">
   <div class="dests" id="dests"><span class="lbl">Flug nach</span></div>
+  <div class="group"><span class="lbl">Distanz von Zuhause</span><span class="scale" id="homeRead">–</span></div>
   <div class="group">
     <button class="icon" id="zout" aria-label="Herauszoomen">−</button>
     <span class="scale" id="scaleRead">–</span>
@@ -688,7 +689,7 @@ for (let k = 0; k < 2; k++) {
   const g = renderer.xr.getControllerGrip(k); rig.add(g); grips.push(g);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.1, 12), new THREE.MeshBasicMaterial({ color: 0x2a3146 })); body.rotation.x = Math.PI / 2; g.add(body);
 }
-const PW = 1024, PH = 860; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const px = pc.getContext('2d');
+const PW = 1024, PH = 990; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const px = pc.getContext('2d');
 const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace;
 const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.27 * PH / PW), new THREE.MeshBasicMaterial({ map: ptex, transparent: true, depthTest: false }));
 panel.position.set(0, 0.12, -0.04); panel.rotation.x = -0.6; panel.renderOrder = 20;
@@ -714,8 +715,14 @@ function drawPanel() {
     const on = b.on && b.on();
     px.fillStyle = on ? 'rgba(255,196,107,0.25)' : (hoverBtn === b ? 'rgba(156,195,255,0.18)' : 'rgba(255,255,255,0.06)'); roundRect(b.x, b.y, b.w, b.h, 14); px.fill();
     px.strokeStyle = on ? '#ffc46b' : 'rgba(150,170,220,0.3)'; px.lineWidth = 2; px.stroke();
-    px.fillStyle = on ? '#ffc46b' : '#e4e8f3'; px.font = '500 32px "IBM Plex Sans", sans-serif'; px.textAlign = 'center'; px.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 11); px.textAlign = 'left';
+    px.fillStyle = on ? '#ffc46b' : '#e4e8f3'; let fs = 32; px.font = `500 ${fs}px "IBM Plex Sans", sans-serif`;
+    while (px.measureText(b.label).width > b.w - 28 && fs > 20) { fs -= 2; px.font = `500 ${fs}px "IBM Plex Sans", sans-serif`; }
+    px.textAlign = 'center'; px.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 11); px.textAlign = 'left';
   }
+  px.fillStyle = 'rgba(255,196,107,0.10)'; roundRect(30, 384, PW - 60, 72, 14); px.fill();
+  px.fillStyle = '#8f9ab4'; px.font = '500 26px "IBM Plex Sans", sans-serif'; px.fillText('Distanz von Zuhause (Sonne)', 50, 430);
+  px.fillStyle = '#ffd27a'; px.font = '500 38px "IBM Plex Mono", monospace'; px.textAlign = 'right'; px.fillText(lastHome || '–', PW - 50, 432); px.textAlign = 'left';
+  px.save(); px.translate(0, 70);
   px.strokeStyle = 'rgba(150,170,220,0.25)'; px.beginPath(); px.moveTo(30, 400); px.lineTo(PW - 30, 400); px.stroke();
   if (selected) {
     const s = facts(selected);
@@ -726,10 +733,16 @@ function drawPanel() {
     const d = DESTS.find(x => x.id === currentDest);
     px.fillStyle = '#ffc46b'; px.font = '600 36px "IBM Plex Sans Condensed", sans-serif'; px.fillText(d.title, 30, 452);
     px.fillStyle = '#e4e8f3'; px.font = '400 28px "IBM Plex Sans", sans-serif'; wrap(d.text, 30, 500, PW - 60, 40, 6);
-    px.fillStyle = '#8f9ab4'; px.font = '400 24px "IBM Plex Sans", sans-serif'; px.fillText('Linker Stick: fliegen · Rechter Stick: zoomen / drehen · Abzug: Stern wählen', 30, PH - 30);
+    px.fillStyle = '#8f9ab4'; px.font = '400 24px "IBM Plex Sans", sans-serif'; px.fillText('Linker Stick: fliegen · Rechter Stick: zoomen / drehen · Abzug: Stern wählen', 30, PH - 190);
   }
+  px.restore();
+  px.strokeStyle = 'rgba(150,170,220,0.25)'; px.beginPath(); px.moveTo(30, PH - 92); px.lineTo(PW - 30, PH - 92); px.stroke();
+  px.fillStyle = '#8f9ab4'; px.font = '400 21px "IBM Plex Sans", sans-serif';
+  px.fillText('Daten: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO) · Entfernungen: Bailer-Jones et al. 2021', 30, PH - 58);
+  px.fillText('Sehr helle Sterne (*): Hipparcos-Katalog · Galaxie und Magellansche Wolken: Modell', 30, PH - 28);
   ptex.needsUpdate = true; panelDirty = false;
 }
+window.__drawPanel = () => { drawPanel(); return pc.toDataURL('image/png'); };
 function attachPanel() { const li = ctrl.findIndex(c => c.userData.hand === 'left'); if (li >= 0) grips[li].add(panel); }
 const rcast = new THREE.Raycaster(); const m4 = new THREE.Matrix4();
 function ctrlRay(c) { m4.identity().extractRotation(c.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(m4)]; }
@@ -769,7 +782,8 @@ function handleGamepads(dt) {
 }
 
 // ---------- Schleife ----------
-const clock = new THREE.Clock(); const v3 = new THREE.Vector3(); const camW = new THREE.Vector3(); let lastScaleText = '';
+const clock = new THREE.Clock(); const v3 = new THREE.Vector3(); const camW = new THREE.Vector3(); let lastScaleText = '', lastHome = '';
+function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt(ly, 2)) + ' Lj'; }
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (near) {
@@ -780,6 +794,8 @@ function frame() {
     headWorld(camW);
     const s = nav.scale, ls = lg(s);
     const camLocal = helio.worldToLocal(camW.clone());
+    const ht = fmtLy(camLocal.length() * LY);  // Standpunkt -> Sonne (Ursprung der Gaia-Koordinaten)
+    if (ht !== lastHome) { lastHome = ht; $('homeRead').textContent = ht; panelDirty = true; }
     // Ebenen je nach Maßstab ein- und ausblenden
     const nearA = sstep(lg(1 / 500), lg(1 / 90), ls);
     const farA = 1 - 0.75 * sstep(lg(0.02), lg(0.15), ls);
