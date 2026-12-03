@@ -78,6 +78,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 .story strong { font-family: var(--font-head); font-size: 1rem; display: block; margin-bottom: 4px; color: var(--amber); }
 .story .src { display: block; margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
 
+.vrstart { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 4; text-align: center; padding-inline: 16px; }
+.vrgo { font: 600 1.3rem var(--font-head); letter-spacing: 0.04em; background: var(--amber); color: #1b1203; border: 0; border-radius: 10px; padding: 16px 28px; cursor: pointer; box-shadow: 0 0 0 6px rgba(255, 196, 107, 0.25); }
+.vrstart span { font-size: 0.8rem; color: var(--muted); text-shadow: 0 0 8px #000; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; background: var(--void); z-index: 5; padding-inline: 16px; }
 #loading strong { font-family: var(--font-head); font-size: 1.3rem; }
 #loading .bar { width: min(320px, 80vw); height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin: 0 auto; }
@@ -105,6 +108,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
   </div>
 </div>
 
+<div class="vrstart" id="vrstart" hidden><button class="vrgo" id="vrgo">In VR starten</button><span>Brille aufgesetzt? Dann hier tippen oder den Abzug drücken.</span></div>
 <div class="story" id="story"><strong id="sTitle"></strong><span id="sText"></span><span class="src" id="sSrc"></span></div>
 
 <aside class="info" id="info" hidden>
@@ -617,22 +621,37 @@ function flyToStar(sel) {
 // ---------- VR ----------
 const vrBtn = $('vrbtn');
 async function checkVR() {
-  const no = (msg) => { vrBtn.textContent = 'VR hier nicht verfügbar'; $('vrnote').textContent = msg; };
+  const no = (msg) => { vrBtn.textContent = 'VR hier nicht verfügbar'; $('vrnote').textContent = msg; return false; };
   if (!('xr' in navigator)) return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.');
-  try { if (await navigator.xr.isSessionSupported('immersive-vr')) { vrBtn.disabled = false; vrBtn.textContent = 'VR starten'; } else no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.'); }
-  catch (e) { no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); }
+  try { if (await navigator.xr.isSessionSupported('immersive-vr')) { vrBtn.disabled = false; vrBtn.textContent = 'VR starten'; return true; } return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.'); }
+  catch (e) { return no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); }
 }
 let xrSession = null, desktopCam = null;
-vrBtn.onclick = async () => {
-  if (xrSession) { xrSession.end(); return; }
+const XR_INIT = { optionalFeatures: ['local-floor', 'bounded-floor'] };
+async function beginXR(s) {
+  if (xrSession) { try { s.end(); } catch (e) {} return; }
+  xrSession = s; desktopCam = camera.position.clone();
+  await renderer.xr.setSession(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
+  camera.position.set(0, 0, 0);
+  setTimeout(() => { const d = DESTS.find(x => x.id === currentDest); nav.anchor.copy(vrAnchor(d.vr)); applyNav(); }, 300);
+  s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; $('vrstart').hidden = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); controls.enabled = true; camera.position.copy(desktopCam); nav.anchor.set(0, 0, 0); applyNav(); });
+}
+async function enterVR() {
+  try { await beginXR(await navigator.xr.requestSession('immersive-vr', XR_INIT)); }
+  catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; }
+}
+vrBtn.onclick = () => { if (xrSession) xrSession.end(); else enterVR(); };
+$('vrgo').onclick = enterVR;
+// Automatischer Start: Sobald die Sterne geladen sind, bietet die Seite VR an (Meta-Browser und Quest-App starten dann direkt).
+// Wo der Browser eine Berührung verlangt, erscheint stattdessen die große Schaltfläche „In VR starten“.
+function autoVR(ok) {
+  if (!ok) return;
+  $('vrstart').hidden = false;
   try {
-    const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
-    xrSession = s; desktopCam = camera.position.clone(); await renderer.xr.setSession(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false;
-    camera.position.set(0, 0, 0);
-    setTimeout(() => { const d = DESTS.find(x => x.id === currentDest); nav.anchor.copy(vrAnchor(d.vr)); applyNav(); }, 300);
-    s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); controls.enabled = true; camera.position.copy(desktopCam); nav.anchor.set(0, 0, 0); applyNav(); });
-  } catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; }
-};
+    if (navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', XR_INIT).then(beginXR).catch(() => {});
+    else navigator.xr.requestSession('immersive-vr', XR_INIT).then(beginXR).catch(() => {});
+  } catch (e) {}
+}
 
 const ctrl = [], grips = [];
 const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
@@ -770,8 +789,8 @@ renderer.setAnimationLoop(frame);
 window.__flying = () => !!flight || !near;
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); initScene(); $('loading').hidden = true; }).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+const vrReady = checkVR();
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); initScene(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
 
 </body></html>
