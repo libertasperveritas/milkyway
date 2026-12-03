@@ -1,0 +1,925 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><title>Milchstraßenflug</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* Layout: full-bleed WebGL canvas; planetarium-console HUD at the edges. Single dark look by choice (night sky). */
+:root {
+  color-scheme: dark;
+  --void: #03040a;
+  --panel: rgba(11, 15, 27, 0.84);
+  --line: rgba(150, 170, 220, 0.18);
+  --ink: #e4e8f3;
+  --muted: #8f9ab4;
+  --amber: #ffc46b;
+  --blue: #9cc3ff;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-head: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, monospace;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--void); color: var(--ink); font-family: var(--font-ui); overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+.top {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none;
+}
+.brand h1 { font-family: var(--font-head); font-weight: 600; font-size: 1.35rem; letter-spacing: 0.02em; margin: 0; }
+.brand p { margin: 2px 0 0; font-size: 0.76rem; color: var(--muted); font-family: var(--font-data); }
+.brand .credit { font-family: var(--font-ui); font-size: 0.68rem; margin-top: 6px; }
+.right { display: flex; flex-direction: column; align-items: flex-end; pointer-events: auto; }
+.vrbtn { font: 600 0.95rem var(--font-head); letter-spacing: 0.04em; background: var(--amber); color: #1b1203; border: 0; border-radius: 6px; padding: 10px 16px; cursor: pointer; }
+.vrbtn:disabled { background: #232a3e; color: var(--muted); cursor: not-allowed; }
+.vrnote { font-size: 0.72rem; color: var(--muted); max-width: 250px; text-align: right; margin-top: 6px; }
+
+.console {
+  position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(6px);
+}
+.lbl { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.dests { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.dests button, .icon { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 6px 11px; cursor: pointer; font: 500 0.84rem var(--font-ui); }
+.dests button[aria-pressed="true"] { background: rgba(255, 196, 107, 0.15); color: var(--amber); border-color: rgba(255, 196, 107, 0.5); }
+.dests button:hover, .icon:hover { border-color: rgba(156, 195, 255, 0.5); }
+.group { display: flex; align-items: center; gap: 8px; }
+input[type=range] { accent-color: var(--amber); width: 130px; max-width: 36vw; }
+.scale { font-family: var(--font-data); font-size: 0.78rem; font-variant-numeric: tabular-nums; color: var(--ink); min-width: 18ch; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hint { font-size: 0.72rem; color: var(--muted); margin-left: auto; }
+
+.info {
+  position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 100px);
+  width: min(310px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; backdrop-filter: blur(6px);
+}
+.info h2 { font-family: var(--font-head); font-size: 1.15rem; margin: 0 0 2px; font-weight: 600; padding-right: 26px; }
+.info .sid { font-family: var(--font-data); font-size: 0.7rem; color: var(--muted); word-break: break-all; }
+.info dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 12px 0 0; font-size: 0.82rem; }
+.info dt { color: var(--muted); }
+.info dd { margin: 0; font-family: var(--font-data); font-variant-numeric: tabular-nums; text-align: right; }
+.info .close { position: absolute; top: 8px; right: 8px; padding: 2px 8px; }
+.info .note { font-size: 0.74rem; color: var(--muted); margin: 10px 0 0; line-height: 1.45; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.story {
+  position: fixed; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 100px);
+  width: min(320px, calc(100vw - 32px)); font-size: 0.86rem; line-height: 1.5; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(6px);
+}
+.story strong { font-family: var(--font-head); font-size: 1rem; display: block; margin-bottom: 4px; color: var(--amber); }
+.story .src { display: block; margin-top: 8px; font-size: 0.7rem; color: var(--muted); }
+
+.vrstart { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 4; text-align: center; padding-inline: 16px; }
+.vrgo { font: 600 1.3rem var(--font-head); letter-spacing: 0.04em; background: var(--amber); color: #1b1203; border: 0; border-radius: 10px; padding: 16px 28px; cursor: pointer; box-shadow: 0 0 0 6px rgba(255, 196, 107, 0.25); }
+.vrstart span { font-size: 0.8rem; color: var(--muted); text-shadow: 0 0 8px #000; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; background: var(--void); z-index: 5; padding-inline: 16px; }
+#loading strong { font-family: var(--font-head); font-size: 1.3rem; }
+#loading .bar { width: min(320px, 80vw); height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; margin: 0 auto; }
+#loading .bar i { display: block; height: 100%; width: 0; background: var(--amber); }
+#loading span { font-family: var(--font-data); font-size: 0.8rem; color: var(--muted); }
+@media (max-width: 760px) {
+  .hint { display: none; }
+  .story { display: none; }
+  .info { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 170px); }
+}
+</style>
+
+<div id="loading"><strong>Milchstraßenflug wird geladen</strong><div class="bar"><i id="lbar"></i></div><span id="ltext">Gaia-Sterne …</span></div>
+<div id="stage"></div>
+
+<div class="top">
+  <div class="brand">
+    <h1>Milchstraßenflug</h1>
+    <p>258.655 Gaia-DR3-Sterne im Modell der Milchstraße</p>
+    <p class="credit">Sterndaten: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO) · Entfernungen: Bailer-Jones et al. 2021</p>
+  </div>
+  <div class="right">
+    <button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button>
+    <div class="vrnote" id="vrnote"></div>
+  </div>
+</div>
+
+<div class="vrstart" id="vrstart" hidden><button class="vrgo" id="vrgo">In VR starten</button><span>Brille aufgesetzt? Dann hier tippen oder den Abzug drücken.</span></div>
+<div class="story" id="story"><strong id="sTitle"></strong><span id="sText"></span><span class="src" id="sSrc"></span></div>
+
+<aside class="info" id="info" hidden>
+  <button class="icon close" id="infoClose" aria-label="Info schließen">×</button>
+  <h2 id="iName">–</h2>
+  <div class="sid" id="iId"></div>
+  <dl id="iList"></dl>
+  <p class="note" id="iNote"></p>
+</aside>
+
+<div class="console" role="toolbar" aria-label="Steuerung">
+  <div class="dests" id="dests"><span class="lbl">Flug nach</span></div>
+  <div class="group"><span class="lbl">Distanz von Zuhause</span><span class="scale" id="homeRead">–</span></div>
+  <div class="group">
+    <button class="icon" id="zout" aria-label="Herauszoomen">−</button>
+    <span class="scale" id="scaleRead">–</span>
+    <button class="icon" id="zin" aria-label="Hineinzoomen">+</button>
+  </div>
+  <div class="group">
+    <label class="lbl" for="bright">Helligkeit</label>
+    <input type="range" id="bright" min="-3" max="3" step="0.5" value="0">
+    <button class="icon" id="names" aria-pressed="true">Namen</button>
+  </div>
+  <span class="hint">Ziehen: drehen · Scrollen: zoomen · Klick: Stern · Doppelklick: hinfliegen</span>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = (id) => document.getElementById(id);
+const LY = 3.26156;      // Lichtjahre pro Parsec
+const R0 = 8178;         // Abstand Sonne – Zentrum in pc (GRAVITY 2019)
+const SUN = new THREE.Vector3(-R0, 20.8, 0); // Sonne in galaktozentrischen Szenenkoordinaten (pc)
+
+// Galaktisch (x zum Zentrum, y Drehrichtung, z Nordpol) -> Szene (x, z, -y)
+const gal3 = (x, y, z) => [x, z, -y];
+// ICRS -> galaktisch (Rotationsmatrix der IAU/Hipparcos)
+const AG = [[-0.0548755604162154, -0.8734370902348850, -0.4838350155487132], [0.4941094278755837, -0.4448296299600112, 0.7469822444972189], [-0.8676661490190047, -0.1980763734312015, 0.4559837761750669]];
+function icrsToScene(raDeg, decDeg, dpc) {
+  const ra = raDeg * Math.PI / 180, de = decDeg * Math.PI / 180;
+  const e = [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)];
+  const g = AG.map(r => (r[0] * e[0] + r[1] * e[1] + r[2] * e[2]) * dpc);
+  return gal3(g[0], g[1], g[2]);
+}
+function lbToScene(lDeg, bDeg, dpc) {
+  const l = lDeg * Math.PI / 180, b = bDeg * Math.PI / 180;
+  return gal3(dpc * Math.cos(b) * Math.cos(l), dpc * Math.cos(b) * Math.sin(l), dpc * Math.sin(b));
+}
+
+// ---------- Namen & ergänzte helle Sterne (für Gaia zu hell) ----------
+const NAMES = {
+  32349:'Sirius',71683:'Alpha Centauri A',71681:'Alpha Centauri B',70890:'Proxima Centauri',37279:'Prokyon',
+  91262:'Wega',69673:'Arktur',24608:'Kapella',97649:'Atair',21421:'Aldebaran',37826:'Pollux',113368:'Fomalhaut',
+  49669:'Regulus',36850:'Kastor',87937:'Barnards Pfeilstern',8102:'Tau Ceti',16537:'Epsilon Eridani',
+  104214:'61 Cygni A',104217:'61 Cygni B',57632:'Denebola',62956:'Alioth',65378:'Mizar',54061:'Dubhe',
+  53910:'Merak',58001:'Phekda',59774:'Megrez',67301:'Alkaid',86032:'Rasalhague',76267:'Alphekka',
+  7588:'Achernar',3419:'Diphda',9884:'Hamal',68933:'Menkent',105199:'Alderamin',72607:'Kochab',
+  54035:'Lalande 21185',1475:'Groombridge 34',24186:'Kapteyns Stern',3829:'Van Maanens Stern',57548:'Ross 128',108870:'Epsilon Indi'
+};
+//  hip, ra, dec, plx(mas), G (≈), bp_rp (≈), Teff, rv – gerundete Hipparcos-Katalogwerte
+const SUPPLEMENT = [
+  [32349,101.2872,-16.7161,379.21,-1.46,0.00,9940,-5.5],[71683,219.9021,-60.8340,747.1,-0.10,0.80,5790,-21.4],
+  [71681,219.8961,-60.8375,747.1,1.00,1.05,5260,-18.6],[37279,114.8255,5.2250,284.6,0.20,0.55,6530,-3.2],
+  [91262,279.2347,38.7837,130.2,0.03,0.00,9600,-13.9],[69673,213.9153,19.1824,88.8,-0.60,1.50,4290,-5.2],
+  [24608,79.1723,45.9980,76.2,-0.10,0.95,4970,29.2],[97649,297.6958,8.8683,194.4,0.70,0.30,7700,-26.1],
+  [21421,68.9802,16.5093,48.9,0.20,2.00,3910,54.3],[37826,116.3290,28.0262,96.5,0.80,1.25,4670,3.2],
+  [113368,344.4127,-29.6222,129.8,1.10,0.15,8590,6.5],[49669,152.0930,11.9672,41.1,1.35,-0.10,12460,5.9],
+  [36850,113.6494,31.8883,64.1,1.55,0.05,10290,6.0],[16537,53.2327,-9.4583,311.0,3.47,1.10,5080,16.4],
+  [54061,165.9320,61.7510,26.54,1.40,1.20,4660,-9.4],[53910,165.4603,56.3824,40.9,2.35,0.00,9380,-12.0],
+  [58001,178.4577,53.6948,39.2,2.40,0.00,9355,-12.6],[62956,193.5073,55.9598,39.5,1.75,-0.02,9020,-9.3],
+  [67301,206.8852,49.3133,31.4,1.85,-0.20,15540,-10.9],
+];
+
+// ---------- Ziele ----------
+const DESTS = [
+  { id: 'galaxy', label: 'Milchstraße', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 9000, vr: [0, -0.55, 2.3], cam: [0, 2.6, 3.0],
+    title: 'Die Milchstraße von außen', text: 'Rund 100.000 Lichtjahre Durchmesser, ein Balken in der Mitte, vier große Spiralarme. Die Sonne liegt etwa 26.700 Lichtjahre vom Zentrum entfernt. Der gelbe Kreis zeigt, wie weit die Gaia-Sterne in diesem Raum reichen.', src: 'Galaxie: vereinfachtes Modell nach Reid et al. 2019. Gelber Bereich: echte Gaia-Messungen.' },
+  { id: 'arm', label: 'Orion-Arm', focus: () => SUN.clone(), scale: 1 / 1600, vr: [0, -0.3, 1.6], cam: [0, 1.6, 3.4],
+    title: 'Unsere Nachbarschaft im Orion-Arm', text: '150.000 leuchtstarke Sterne bis knapp 10.000 Lichtjahre, alle von Gaia vermessen. Die Scheibe ist flach: nach oben und unten reicht sie nur wenige tausend Lichtjahre. Dunkle Lücken sind Staubwolken, die das Licht dahinter verschlucken.', src: 'Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021.' },
+  { id: 'sun', label: 'Sonnenumgebung', focus: () => SUN.clone(), scale: 0.104, vr: [0, -0.15, 1.6], cam: [0, 0.5, 1.5],
+    title: 'Die Sonnenumgebung', text: 'Du blickst aus 50 Lichtjahren Abstand auf die Sonne. 108.655 Sterne im Umkreis von 218 Lichtjahren, die meisten davon kleine rote Zwerge, die man mit bloßem Auge nicht sieht. Der nächste ist Proxima Centauri in 4,2 Lichtjahren.', src: 'Gaia DR3. Sehr helle Sterne (Sirius, Wega …) aus dem Hipparcos-Katalog ergänzt.' },
+  { id: 'hyades', label: 'Hyaden', focus: () => { const p = lbToScene(180.05, -22.4, 47.5); return new THREE.Vector3(p[0], p[1], p[2]).add(SUN); }, scale: 0.12, vr: [0, 0, 1.2], cam: [0, 0.8, 3.0],
+    title: 'Der Sternhaufen der Hyaden', text: 'Rund 150 Lichtjahre entfernt, etwa 650 Millionen Jahre alt. Hunderte Sterne, die gemeinsam entstanden sind und sich gemeinsam durch die Milchstraße bewegen. Aldebaran steht am Himmel davor, ist aber nur halb so weit weg.', src: 'Gaia DR3.' },
+  { id: 'mc', label: 'Magellansche Wolken', focus: () => { const p = lbToScene(290, -38, 56000); return new THREE.Vector3(p[0], p[1], p[2]).add(SUN).multiplyScalar(0.55); }, scale: 1 / 60000, vr: [0, -0.3, 2.0], cam: [0, 1.5, 3.4],
+    title: 'Die Magellanschen Wolken', text: 'Zwei kleine Nachbargalaxien in 160.000 und 200.000 Lichtjahren Entfernung. Gaia misst dort Millionen Sterne, kann ihre Entfernung aber nicht mehr einzeln bestimmen.', src: 'Position und Größe: Modell nach Literaturwerten.' },
+];
+
+const posOf = (l, b, d) => { const p = lbToScene(l, b, d); return new THREE.Vector3(p[0], p[1], p[2]).add(SUN); };
+const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(166.57, -23.52, 136), m31: () => posOf(121.17, -21.57, 778000) };
+{
+  const extra = [
+    { id: 'gc', label: 'Galaktisches Zentrum', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 3500, vr: [0, -0.1, 1.7], cam: [0, 1.6, 3.0],
+      title: 'Das Zentrum der Milchstraße', text: 'Rund 26.700 Lichtjahre von uns entfernt, im Sternbild Schütze. Hier drängen sich Millionen alter, gelblicher Sterne um das Schwarze Loch Sagittarius A* mit etwa 4 Millionen Sonnenmassen. Der Balken ist die längliche Sternansammlung quer durchs Zentrum. Staub verdeckt den direkten Blick im sichtbaren Licht.', src: 'Entfernung: GRAVITY-Kollaboration 2019. Form von Balken und Zentrum: vereinfachtes Modell.' },
+    { id: 'pleiades', label: 'Plejaden', focus: () => objPos.pleiades(), scale: 0.1, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
+      title: 'Die Plejaden (M45)', text: 'Etwa 440 Lichtjahre entfernt und rund 100 Millionen Jahre alt. Über tausend Sterne, die gemeinsam entstanden sind. Die hellsten leuchten bläulich, mit bloßem Auge sieht man etwa sieben davon, das Siebengestirn.', src: 'Lage und Entfernung: Gaia-Ergebnisse. Verteilung der Sterne und Farben: Modell, keine einzelnen Messdaten.' },
+    { id: 'orion', label: 'Orion-Nebel', focus: () => objPos.orion(), scale: 0.12, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
+      title: 'Der Orion-Nebel (M42)', text: 'Etwa 1.340 Lichtjahre entfernt, die nächste große Sternentstehungsregion. Rotes Wasserstoffgas, türkisfarbene Sauerstoffwolken und mittendrin junge, heiße Sterne. Das bloße Auge sieht ihn als verschwommenen Fleck im Schwert des Orion.', src: 'Lage und Entfernung: Literaturwerte. Gas, Farben und Sterne: künstlerisches Modell, keine Messdaten.' },
+    { id: 'm31', label: 'Andromeda', focus: () => objPos.m31(), scale: 1 / 20000, vr: [0, -0.2, 2.4], cam: [0, 1.7, 3.2],
+      title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.' },
+  ];
+  const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'));
+}
+
+// ---------- Hilfen ----------
+function teffFromBpRp(c) { const th = 0.4929 + 0.5092 * c - 0.0353 * c * c; return Math.min(40000, Math.max(2300, 5040 / Math.max(th, 0.12))); }
+function rgbFromTeff(t) {
+  t /= 100; let r, g, b;
+  if (t <= 66) { r = 255; g = 99.47 * Math.log(t) - 161.12; } else { r = 329.7 * Math.pow(t - 60, -0.1332); g = 288.12 * Math.pow(t - 60, -0.0755); }
+  b = t >= 66 ? 255 : (t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04);
+  const cl = (v) => Math.min(255, Math.max(0, v)) / 255; return [cl(r), cl(g), cl(b)];
+}
+function specClass(t) { return t >= 30000 ? 'O' : t >= 10000 ? 'B' : t >= 7500 ? 'A' : t >= 6000 ? 'F' : t >= 5200 ? 'G' : t >= 3700 ? 'K' : 'M'; }
+function msMag(c) { return c <= 1.5 ? 1.0 + 4.4 * c : 7.6 + 2.2 * (c - 1.5); }
+function starKind(c, M) { const ms = msMag(c); if (M > ms + 4 && c < 1.6) return 'Weißer Zwerg'; if (M < ms - 2.5 && c > 0.7) return 'Riese'; return 'Hauptreihenstern'; }
+const fmt = (v, d = 1) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtInt = (v) => Math.round(v).toLocaleString('de-DE');
+function fmtL(L) { return L >= 100 ? fmtInt(L) : L >= 1 ? fmt(L, 1) : L >= 0.01 ? fmt(L, 3) : L.toExponential(1).replace('.', ','); }
+const rng = (() => { let s = 20261203; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })();
+const gauss = () => { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+
+// ---------- Daten laden ----------
+async function fetchBytes(url, onProgress) {
+  const res = await fetch(url); if (!res.ok) throw new Error(url + ': ' + res.status);
+  const reader = res.body.getReader(); const chunks = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress(got); }
+  const out = new Uint8Array(got); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out.buffer;
+}
+function columns(meta, buf) {
+  const n = meta.count, cols = {};
+  meta.columns.forEach((c, k) => { cols[c.name] = c.type === 'u32' ? new Uint32Array(buf, k * n * 4, n) : new Float32Array(buf, k * n * 4, n); });
+  return { n, cols };
+}
+async function loadAll() {
+  const embMeta = document.getElementById('embedded-meta');
+  if (embMeta) {
+    const meta = JSON.parse(embMeta.textContent); const out = {};
+    for (const k of ['near', 'far']) {
+      const b64 = document.getElementById('embedded-' + k).textContent.trim(); const bin = atob(b64);
+      const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      out[k] = columns(meta[k], u.buffer);
+    }
+    return out;
+  }
+  const meta = await (await fetch('meta.json')).json();
+  const total = meta.near.bytes + meta.far.bytes; let done = 0;
+  const prog = (base) => (g) => { const v = base + g; $('lbar').style.width = (100 * v / total) + '%'; $('ltext').textContent = (v / 1048576).toFixed(1) + ' von ' + (total / 1048576).toFixed(1) + ' MB'; };
+  // Binärdaten liegen als Base64-Text neben der Seite
+  const b64 = (buf) => { const t = new TextDecoder().decode(buf).trim(); const bin = atob(t); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const f = 4 / 3;
+  const nb = await fetchBytes('near.b64.txt', (g) => prog(0)(g / f)); done = meta.near.bytes;
+  const fb = await fetchBytes('far.b64.txt', (g) => prog(done)(g / f));
+  $('ltext').textContent = 'Sterne werden aufbereitet …';
+  return { near: columns(meta.near, b64(nb)), far: columns(meta.far, b64(fb)) };
+}
+
+// ---------- Sternlisten aufbauen ----------
+// Gemeinsames Format: pos (pc, heliozentrisch), col, absM, appG, bprp, teff, unc (0..1), Metadaten
+function buildNear(d) {
+  const { n, cols } = d;
+  const have = new Set(); for (let i = 0; i < n; i++) if (cols.hip[i]) have.add(cols.hip[i]);
+  const sup = SUPPLEMENT.filter(s => !have.has(s[0]));
+  const N = n + sup.length + 1;
+  const S = { N, kind: 'near', pos: new Float32Array(N * 3), col: new Float32Array(N * 3), absM: new Float32Array(N), appG: new Float32Array(N), bprp: new Float32Array(N),
+    teff: new Float32Array(N), teffMeas: new Uint8Array(N), unc: new Float32Array(N), dist: new Float32Array(N), rv: new Float32Array(N), hip: new Uint32Array(N), src: new Uint8Array(N), sidHi: cols.sid_hi, sidLo: cols.sid_lo };
+  const set = (i, x, y, z, g, c, teff, dpc, rv, hip, src) => {
+    S.pos[i * 3] = x; S.pos[i * 3 + 1] = y; S.pos[i * 3 + 2] = z;
+    S.appG[i] = g; S.absM[i] = g - 5 * Math.log10(dpc) + 5; S.bprp[i] = c; S.dist[i] = dpc; S.rv[i] = rv; S.hip[i] = hip; S.src[i] = src;
+    S.teffMeas[i] = isFinite(teff) && teff > 0 ? 1 : 0; S.teff[i] = S.teffMeas[i] ? teff : teffFromBpRp(c);
+    S.col.set(rgbFromTeff(S.teff[i]), i * 3);
+  };
+  for (let i = 0; i < n; i++) set(i, cols.x[i], cols.y[i], cols.z[i], cols.g[i], cols.bprp[i], cols.teff[i], 1000 / cols.plx[i], cols.rv[i], cols.hip[i], 0);
+  sup.forEach((s, k) => { const d = 1000 / s[3]; const p = icrsToScene(s[1], s[2], d); set(n + k, p[0], p[1], p[2], s[4], s[5], s[6], d, s[7], s[0], 1); });
+  const sun = N - 1; S.sun = sun; S.absM[sun] = 4.67; S.appG[sun] = -26.9; S.bprp[sun] = 0.82; S.teff[sun] = 5772; S.teffMeas[sun] = 1; S.src[sun] = 2; S.dist[sun] = 0;
+  S.col.set(rgbFromTeff(5772), sun * 3);
+  S.byHip = new Map(); for (let i = 0; i < N; i++) if (S.hip[i]) S.byHip.set(S.hip[i], i);
+  return S;
+}
+function buildFar(d) {
+  const { n, cols } = d;
+  const S = { N: n, kind: 'far', pos: new Float32Array(n * 3), col: new Float32Array(n * 3), absM: new Float32Array(n), appG: cols.g, bprp: cols.bprp, unc: new Float32Array(n),
+    dist: cols.r, rlo: cols.rlo, rhi: cols.rhi, rv: cols.rv, sidHi: cols.sid_hi, sidLo: cols.sid_lo };
+  for (let i = 0; i < n; i++) {
+    S.pos[i * 3] = cols.x[i]; S.pos[i * 3 + 1] = cols.y[i]; S.pos[i * 3 + 2] = cols.z[i];
+    S.absM[i] = cols.g[i] - 5 * Math.log10(cols.r[i]) + 5;
+    S.unc[i] = Math.min(1, (cols.rhi[i] - cols.rlo[i]) / 2 / cols.r[i] / 0.15);
+    S.col.set(rgbFromTeff(teffFromBpRp(cols.bprp[i])), i * 3);
+  }
+  return S;
+}
+
+// ---------- Modell-Galaxie ----------
+function buildModel() {
+  const pts = [], col = [], sz = [];
+  const add = (xg, yg, zg, c, s) => { const p = gal3(xg, yg, zg); pts.push(p[0], p[1], p[2]); col.push(c[0], c[1], c[2]); sz.push(s); };
+  const tanPsi = Math.tan(12 * Math.PI / 180);
+  const arms = [ // Radius der Arme in Richtung der Sonne (kpc) und relative Dichte
+    { name: 'Scutum-Centaurus-Arm', Rs: 5.1, w: 1.3, lp: -1.6 }, { name: 'Sagittarius-Carina-Arm', Rs: 7.1, w: 0.9, lp: 1.0 },
+    { name: 'Perseus-Arm', Rs: 9.9, w: 1.3, lp: -1.2 }, { name: 'Norma-/Äußerer Arm', Rs: 13.9, w: 0.8, lp: 0.6 }];
+  const young = [0.72, 0.82, 1.0], white = [0.95, 0.93, 0.9], pink = [1.0, 0.45, 0.62], warm = [1.0, 0.82, 0.6], gold = [1.0, 0.72, 0.42];
+  const sampleR = (a, b, h) => { for (;;) { const R = a + rng() * (b - a); if (rng() < Math.exp(-(R - a) / h)) return R; } };
+  for (const arm of arms) {
+    const cnt = Math.round(26000 * arm.w);
+    for (let k = 0; k < cnt; k++) {
+      const R = sampleR(3.4, 17, 4.2);
+      const phi = Math.PI + Math.log(R / arm.Rs) / tanPsi;
+      const wdt = 0.28 + 0.035 * R;
+      const dr = gauss() * wdt, dphi = gauss() * 0.03;
+      const rr = (R + dr) * 1000, pp = phi + dphi;
+      const zz = gauss() * (70 + 12 * R);
+      const r = rng(); const c = r < 0.05 ? pink : r < 0.55 ? young : white;
+      add(rr * Math.cos(pp), rr * Math.sin(pp), zz, c, r < 0.05 ? 2.6 : 1.7);
+    }
+    arm.label = (() => { const phi = Math.PI + arm.lp; const R = arm.Rs * Math.exp(arm.lp * tanPsi); return gal3(R * 1000 * Math.cos(phi), R * 1000 * Math.sin(phi), 0); })();
+  }
+  // Orion-Arm (lokaler Sporn)
+  for (let k = 0; k < 6000; k++) {
+    const R = 7.3 + rng() * 2.3; const phi = Math.PI + Math.log(R / 8.25) / Math.tan(11 * Math.PI / 180);
+    const rr = (R + gauss() * 0.22) * 1000, pp = phi + gauss() * 0.01;
+    add(rr * Math.cos(pp), rr * Math.sin(pp), gauss() * 90, rng() < 0.6 ? young : white, 1.6);
+  }
+  // Scheibe
+  for (let k = 0; k < 42000; k++) {
+    const R = sampleR(1.5, 18, 3.0) * 1000, a = rng() * Math.PI * 2;
+    add(R * Math.cos(a), R * Math.sin(a), gauss() * 300, warm, 1.4);
+  }
+  // Balken (Winkel 27° zur Linie Sonne–Zentrum, nahes Ende bei positiver galakt. Länge)
+  const ba = Math.PI - 27 * Math.PI / 180;
+  for (let k = 0; k < 26000; k++) {
+    const u = gauss() * 1700, v = gauss() * 520, w = gauss() * 380;
+    add(u * Math.cos(ba) - v * Math.sin(ba), -(u * Math.sin(ba) + v * Math.cos(ba)), w, gold, 1.7);
+  }
+  // Zentralbereich
+  for (let k = 0; k < 14000; k++) { const r = Math.abs(gauss()) * 650; const a = rng() * Math.PI * 2, b = Math.acos(2 * rng() - 1); add(r * Math.sin(b) * Math.cos(a), r * Math.sin(b) * Math.sin(a), r * Math.cos(b) * 0.7, gold, 1.9); }
+  // Magellansche Wolken (heliozentrisch -> galaktozentrisch)
+  const clouds = [{ name: 'Große Magellansche Wolke', l: 280.5, b: -32.9, d: 49600, s: 1500, n: 4000 }, { name: 'Kleine Magellansche Wolke', l: 302.8, b: -44.3, d: 62400, s: 900, n: 2000 }];
+  for (const c of clouds) {
+    const p = lbToScene(c.l, c.b, c.d); c.pos = new THREE.Vector3(p[0], p[1], p[2]).add(SUN);
+    for (let k = 0; k < c.n; k++) { const x = c.pos.x + gauss() * c.s * 1.6, y = c.pos.y + gauss() * c.s * 0.7, z = c.pos.z + gauss() * c.s; pts.push(x, y, z); col.push(...(rng() < 0.4 ? young : warm).map(v => v * 0.35)); sz.push(1.4); }
+  }
+  return { pos: new Float32Array(pts), col: new Float32Array(col), size: new Float32Array(sz), arms, clouds };
+}
+
+// ---------- Renderer & Szene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010208);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 500);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+camera.position.set(0, 0.5, 1.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enableZoom = false; controls.enablePan = false; controls.target.set(0, 0, 0);
+
+// Welt: galaktozentrisch in Parsec. world.position = anchor - focus * scale
+const world = new THREE.Group(); scene.add(world);
+const helio = new THREE.Group(); helio.position.copy(SUN); world.add(helio); // Gaia-Sterne relativ zur Sonne
+const nav = { scale: 0.104, focus: SUN.clone(), anchor: new THREE.Vector3() };
+function applyNav() { world.scale.setScalar(nav.scale); world.position.copy(nav.anchor).addScaledVector(nav.focus, -nav.scale); }
+applyNav();
+
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const lg = Math.log10;
+
+const starVS = `
+  attribute vec3 color; attribute float absMag; attribute float unc;
+  uniform vec3 uCam; uniform float uPix; uniform float uBoost; uniform float uAlpha; uniform float uMaxSize; uniform float uMinAlpha;
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    // scheinbare Helligkeit vom Standort des Betrachters (echte Entfernung in Parsec)
+    float dpc = max(distance(position, uCam), 0.02);
+    float m = absMag + 5.0 * log(dpc) / log(10.0) - 5.0;
+    float f = pow(10.0, -0.4 * (m - 7.0 - uBoost));
+    gl_PointSize = clamp(3.0 * sqrt(f), 1.5, uMaxSize) * uPix;
+    vAlpha = clamp(f * 3.0, uMinAlpha, 1.0) * uAlpha * (1.0 - 0.6 * unc);
+    vColor = color;
+  }`;
+const starFS = `
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+    float core = exp(-r * r * 7.0); float halo = exp(-r * 2.6) * 0.45;
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.5), (core + halo) * vAlpha);
+  }`;
+function starMaterial() {
+  return new THREE.ShaderMaterial({ uniforms: { uCam: { value: new THREE.Vector3() }, uPix: { value: 1 }, uBoost: { value: 0 }, uAlpha: { value: 1 }, uMaxSize: { value: 26 }, uMinAlpha: { value: 0.14 } },
+    vertexShader: starVS, fragmentShader: starFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+}
+const modelMat = new THREE.ShaderMaterial({
+  uniforms: { uPix: { value: 1 }, uAlpha: { value: 1 }, uHide: { value: 0 }, uSun: { value: SUN.clone() }, uBoost: { value: 0 } },
+  vertexShader: `
+    attribute vec3 color; attribute float size; uniform float uPix; uniform float uAlpha; uniform float uHide; uniform vec3 uSun; uniform float uBoost;
+    varying vec3 vColor; varying float vAlpha;
+    void main(){
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = size * uPix * (1.0 + uBoost * 0.12);
+      float ds = distance(position, uSun);
+      float inBubble = 1.0 - smoothstep(2600.0, 3400.0, ds);
+      vAlpha = 0.33 * uAlpha * (1.0 - uHide * inBubble) * (1.0 + uBoost * 0.15);
+      vColor = color;
+    }`,
+  fragmentShader: `varying vec3 vColor; varying float vAlpha;
+    void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vColor, exp(-r * r * 3.0) * vAlpha); }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+});
+
+function labelTexture(text, o = {}) {
+  const fs = o.size || 44, pad = 14; const c = document.createElement('canvas'); const x = c.getContext('2d');
+  const font = `${o.weight || 500} ${fs}px "IBM Plex Sans", system-ui, sans-serif`; x.font = font;
+  c.width = Math.ceil(x.measureText(text).width) + pad * 2; c.height = fs + pad * 2; x.font = font;
+  x.fillStyle = o.color || '#e4e8f3'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,0.95)'; x.shadowBlur = 8; x.fillText(text, pad, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; return { tex: t, aspect: c.width / c.height };
+}
+const labels = [];
+// pc: galaktozentrische Position (oder Funktion), range: [minScale, maxScale], in denen das Label sichtbar ist
+function addLabel(text, pc, range, o = {}) {
+  const { tex, aspect } = labelTexture(text, o);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
+  s.center.set(o.center ?? -0.08, 0.5); s.renderOrder = 10; scene.add(s);
+  labels.push({ s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor }); return s;
+}
+
+let near, far, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let showNames = true, namesLevel = 1, selected = null;
+const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
+
+// Weiche Partikel in Parsec-Größe: Nebel, Sternhaufen, Andromeda. sizePc < 0 bedeutet punktförmiger Stern.
+const objVS = `
+  attribute vec3 color; attribute float sizePc; attribute float alpha;
+  uniform float uH; uniform float uAlpha;
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    if (sizePc < 0.0) { gl_PointSize = clamp(2.2 * -sizePc, 1.8, 9.0); vAlpha = alpha * uAlpha; }
+    else {
+      float sc = length(modelViewMatrix[0].xyz);
+      float px = sizePc * sc * projectionMatrix[1][1] * uH * 0.5 / max(-mv.z, 0.01);
+      gl_PointSize = clamp(px, 1.5, 150.0);
+      vAlpha = alpha * uAlpha * (px < 1.5 ? (px * px) / 2.25 : 1.0);
+    }
+    vColor = color;
+  }`;
+const objFS = `
+  varying vec3 vColor; varying float vAlpha;
+  void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vColor, exp(-r * r * 3.2) * vAlpha); }`;
+function cloudBuilder() {
+  const P = [], C = [], Z = [], A = [];
+  return { add(x, y, z, c, size, a) { P.push(x, y, z); C.push(c[0], c[1], c[2]); Z.push(size); A.push(a); },
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.Float32BufferAttribute(Z, 1)); g.setAttribute('alpha', new THREE.Float32BufferAttribute(A, 1)); return g; } };
+}
+function buildObjects() {
+  objMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 }, uAlpha: { value: 0 } }, vertexShader: objVS, fragmentShader: objFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m31Mat = objMat.clone(); gcMat = objMat.clone();
+  const el = (sx, sy, sz) => [gauss() * sx, gauss() * sy, gauss() * sz];
+  // Orion-Nebel und Plejaden
+  const o = cloudBuilder();
+  { const c = objPos.orion(); const at = (v, k) => [c.x + v[0], c.y + v[1], c.z + v[2]];
+    for (let k = 0; k < 1800; k++) { const q = at(el(2.6, 1.8, 2.2)); o.add(q[0], q[1], q[2], [1.0, 0.28, 0.45], 0.9 + rng() * 1.4, 0.018 + rng() * 0.015); }
+    for (let k = 0; k < 1200; k++) { const v = el(1.7, 1.3, 1.5); v[0] += 1.0; v[1] -= 0.4; const q = at(v); o.add(q[0], q[1], q[2], [0.25, 0.9, 0.85], 0.7 + rng() * 0.9, 0.014 + rng() * 0.01); }
+    for (let k = 0; k < 600; k++) { const q = at(el(0.8, 0.7, 0.8)); o.add(q[0], q[1], q[2], [1.0, 0.9, 0.85], 0.4 + rng() * 0.5, 0.025 + rng() * 0.02); }
+    for (let k = 0; k < 900; k++) { const q = at(el(6, 4.5, 5)); o.add(q[0], q[1], q[2], [0.9, 0.25, 0.35], 2.5 + rng() * 1.5, 0.01 + rng() * 0.007); }
+    for (let k = 0; k < 500; k++) { const q = at(el(3.2, 2.6, 2.8)); o.add(q[0], q[1], q[2], [0.45, 0.4, 1.0], 1.5 + rng() * 1.0, 0.012); }
+    for (let k = 0; k < 350; k++) { const q = at(el(2.6, 2.2, 2.4)); o.add(q[0], q[1], q[2], [0.75, 0.85, 1.0], -1, 0.5 + rng() * 0.5); }
+    for (let k = 0; k < 4; k++) { const q = at(el(0.12, 0.12, 0.12)); o.add(q[0], q[1], q[2], [0.85, 0.9, 1.0], -2.5, 1); }
+    addLabel('Orion-Nebel (M42) · 1.340 Lj', c.clone().add(new THREE.Vector3(0, 9, 0)), [1 / 2500, 3], { color: '#ffb3c7', size: 40, ang: 0.03, center: 0.5 });
+  }
+  { const c = objPos.pleiades(); const at = (v) => [c.x + v[0], c.y + v[1], c.z + v[2]];
+    for (let k = 0; k < 520; k++) { const q = at(el(3.6, 3.2, 3.4)); o.add(q[0], q[1], q[2], rng() < 0.6 ? [0.62, 0.78, 1.0] : [0.85, 0.9, 1.0], -1.8, 0.7 + rng() * 0.3); }
+    for (let k = 0; k < 7; k++) { const q = at(el(1.3, 1.2, 1.2)); o.add(q[0], q[1], q[2], [0.7, 0.85, 1.0], -3.5, 1); }
+    for (let k = 0; k < 30; k++) { const q = at(el(2.4, 2.2, 2.3)); o.add(q[0], q[1], q[2], [0.4, 0.6, 1.0], 1.6 + rng() * 1.6, 0.02); }
+    addLabel('Plejaden (M45) · 440 Lj', c.clone().add(new THREE.Vector3(0, 8, 0)), [1 / 2500, 3], { color: '#bcd4ff', size: 40, ang: 0.03, center: 0.5 });
+  }
+  // Leuchten um das Schwarze Loch im Zentrum
+  const gcb = cloudBuilder(); gcb.add(0, 0, 0, [1.0, 0.85, 0.6], 450, 0.35); gcb.add(0, 0, 0, [1.0, 1.0, 0.9], 120, 0.6);
+  gcPts = new THREE.Points(gcb.geo(), gcMat); gcPts.frustumCulled = false; world.add(gcPts);
+  addLabel('Sagittarius A* (Schwarzes Loch)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
+  objPts = new THREE.Points(o.geo(), objMat); objPts.frustumCulled = false; world.add(objPts);
+  // Andromeda-Galaxie (Modell)
+  const m = cloudBuilder(); const c2 = objPos.m31();
+  const u = c2.clone().sub(SUN).normalize(); const e1 = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 1, 0)).normalize(); const e2 = new THREE.Vector3().crossVectors(u, e1).normalize();
+  const inc = 77 * Math.PI / 180; const n = u.clone().multiplyScalar(Math.cos(inc)).addScaledVector(e2, Math.sin(inc)).normalize(); const w = new THREE.Vector3().crossVectors(n, e1).normalize();
+  const put = (a, b, h, col, size, al) => { const x = c2.x + a * e1.x + b * w.x + h * n.x, y = c2.y + a * e1.y + b * w.y + h * n.y, z = c2.z + a * e1.z + b * w.z + h * n.z; m.add(x, y, z, col, size, al); };
+  for (let k = 0; k < 7000; k++) { const v = el(1300, 1300, 1000); put(v[0], v[1], v[2], [1.0, 0.82, 0.55], 250 + rng() * 200, 0.05 + rng() * 0.04); }
+  const tanP = Math.tan(12 * Math.PI / 180);
+  for (let k = 0; k < 40000; k++) {
+    let R, phi; const r = rng();
+    if (r < 0.38) { R = 10000 + gauss() * 1500; phi = rng() * Math.PI * 2; }
+    else { do { R = 1500 - Math.log(1 - rng()) * 6000; } while (R > 24000); phi = (rng() < 0.5 ? 0 : Math.PI) + Math.log(R / 3000) / tanP + gauss() * 0.22; }
+    const young = rng() < 0.55; const pink = young && rng() < 0.18;
+    const col = pink ? [1.0, 0.45, 0.65] : (R < 5000 ? [1.0, 0.82, 0.62] : (young ? [0.65, 0.78, 1.0] : [0.9, 0.85, 0.75]));
+    put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 350, col, 200 + rng() * 220, 0.03 + rng() * 0.03);
+  }
+  m31Pts = new THREE.Points(m.geo(), m31Mat); m31Pts.frustumCulled = false; world.add(m31Pts);
+  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 600000, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+}
+
+function initScene() {
+  model = buildModel();
+  const mg = new THREE.BufferGeometry();
+  mg.setAttribute('position', new THREE.BufferAttribute(model.pos, 3)); mg.setAttribute('color', new THREE.BufferAttribute(model.col, 3)); mg.setAttribute('size', new THREE.BufferAttribute(model.size, 1));
+  modelPts = new THREE.Points(mg, modelMat); modelPts.frustumCulled = false; world.add(modelPts);
+  buildObjects();
+  const mk = (S) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(S.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(S.col, 3));
+    g.setAttribute('absMag', new THREE.BufferAttribute(S.absM, 1)); g.setAttribute('unc', new THREE.BufferAttribute(S.unc, 1));
+    const m = starMaterial(); const p = new THREE.Points(g, m); p.frustumCulled = false; helio.add(p); return [p, m];
+  };
+  [farPts, farMat] = mk(far); [nearPts, nearMat] = mk(near);
+
+  // Reichweite der Gaia-Daten (Kreis in der Scheibe um die Sonne)
+  const v = []; for (let k = 0; k <= 160; k++) { const a = k / 160 * Math.PI * 2; v.push(Math.cos(a) * 3000, 0, Math.sin(a) * 3000); }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  gaiaRing = new THREE.Line(rg, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.55 })); helio.add(gaiaRing);
+  // Entfernungsringe um die Sonne
+  const ringMat = new THREE.LineBasicMaterial({ color: 0x31406a, transparent: true, opacity: 0.5 });
+  for (const ly of [10, 50, 100, 200, 1000, 5000, 10000]) {
+    const r = ly / LY; const vv = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; vv.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vv, 3));
+    const line = new THREE.Line(g, ringMat); line.userData.r = r; helio.add(line);
+    addLabel(fmtInt(ly) + ' Lichtjahre', SUN.clone().add(new THREE.Vector3(r, 0, 0)), [1.6 / r * 0.25, 1.6 / r * 6], { color: '#6f7fae', size: 34, ang: 0.022, minor: ly >= 1000 });
+    line.userData.range = [1.6 / r * 0.25, 1.6 / r * 6];
+  }
+
+  // Beschriftungen Galaxie
+  const G = [1 / 30000, 1 / 2500];
+  addLabel('Milchstraße', new THREE.Vector3(0, 2500, 0), [1 / 400000, 1 / 30000], { color: '#ffd49a', weight: 600 });
+  addLabel('Galaktisches Zentrum', new THREE.Vector3(0, 300, 0), G, { color: '#ffd49a', weight: 600 });
+  for (const a of model.arms) addLabel(a.name, new THREE.Vector3(...a.label), G, { color: '#b9cdf5', minor: !/Perseus|Scutum/.test(a.name) });
+  { const R = 8.4, phi = Math.PI + Math.log(R / 8.25) / Math.tan(11 * Math.PI / 180) - 0.06; addLabel('Orion-Arm', new THREE.Vector3(...gal3(R * 1000 * Math.cos(phi), R * 1000 * Math.sin(phi), 0)), [1 / 6000, 1 / 600], { color: '#b9cdf5' }); }
+  for (const c of model.clouds) addLabel(c.name, c.pos.clone().add(new THREE.Vector3(0, c.s * 1.5, 0)), [1 / 400000, 1 / 8000], { color: '#b9cdf5' });
+  addLabel('Gaia-Daten 2: bis ≈ 9.800 Lj · 150.000 Sterne', SUN.clone().add(new THREE.Vector3(0, 0, -3000)), [1 / 20000, 1 / 900], { color: '#ffc46b', size: 36 });
+  { const r = 218 / LY, vv = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; vv.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vv, 3));
+    nearRing = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.55 })); helio.add(nearRing);
+    addLabel('Gaia-Daten 1: Sterne bis 218 Lj · 108.655', SUN.clone().add(new THREE.Vector3(0, 0, -r)), [1 / 3000, 0.45], { color: '#ffc46b', size: 36 }); }
+  addLabel('Sonne', SUN.clone(), [1 / 30000, 1 / 600], { color: '#ffe08a', weight: 600 });
+
+  // Sternnamen (Sonnenumgebung)
+  const seen = new Set(), closeSeen = [];
+  for (const [h, name] of Object.entries(NAMES)) {
+    const i = near.byHip.get(+h); if (i === undefined || seen.has(i)) continue; seen.add(i);
+    const close = near.dist[i] < 3.0;
+    if (close) { const P = [near.pos[i * 3], near.pos[i * 3 + 1], near.pos[i * 3 + 2]]; if (closeSeen.some(q => Math.hypot(q[0] - P[0], q[1] - P[1], q[2] - P[2]) < 0.4)) continue; closeSeen.push(P); }
+    addLabel(name + (near.src[i] === 1 ? ' *' : '') + (close ? ' · ' + fmtLy(near.dist[i] * LY) : ''), SUN.clone().add(new THREE.Vector3(near.pos[i * 3], near.pos[i * 3 + 1], near.pos[i * 3 + 2])), [close ? 0.004 : Math.max(0.012, 0.35 / near.dist[i]), 50], close ? { name: true, color: '#ffd9a0', weight: 600, ang: 0.04 } : { name: true });
+  }
+  addLabel('Sonne', SUN.clone(), [0.004, 50], { color: '#ffe08a', weight: 700, ang: 0.055, name: true });
+  addLabel('Hyaden', DESTS[3].focus().add(new THREE.Vector3(0, 9, 0)), [0.006, 0.6], { color: '#ffc46b', weight: 600 });
+
+  const rc = document.createElement('canvas'); rc.width = rc.height = 128; const rx = rc.getContext('2d');
+  rx.strokeStyle = '#ffc46b'; rx.lineWidth = 7; rx.beginPath(); rx.arc(64, 64, 52, 0, Math.PI * 2); rx.stroke();
+  selRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(rc), depthTest: false, transparent: true })); selRing.visible = false; selRing.renderOrder = 11; scene.add(selRing);
+}
+
+// ---------- Ziele & Flug ----------
+let flight = null, currentDest = 'sun';
+function headWorld(out) { (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(out); return out; }
+function headDir(out) { (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldDirection(out); return out; }
+function vrAnchor(off) {
+  const h = headWorld(new THREE.Vector3()); const f = headDir(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
+  return h.addScaledVector(f, off[2]).add(new THREE.Vector3(0, off[1], 0));
+}
+function flyTo(id) {
+  const d = DESTS.find(x => x.id === id); if (!d) return;
+  currentDest = id; setStory(d);
+  for (const b of document.querySelectorAll('#dests button')) b.setAttribute('aria-pressed', b.dataset.id === id);
+  const vr = renderer.xr.isPresenting;
+  flight = { t: 0, dur: 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? vrAnchor(d.vr) : new THREE.Vector3(),
+    c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
+  panelDirty = true;
+}
+function stepFlight(dt) {
+  if (!flight) return;
+  flight.t = Math.min(1, flight.t + dt / flight.dur); const e = (1 - Math.cos(Math.PI * flight.t)) / 2;
+  const l0 = Math.log(flight.s0), l1 = Math.log(flight.s1);
+  const ext0 = 1 / flight.s0, ext1 = 1 / flight.s1;
+  const midExt = flight.f0.distanceTo(flight.f1) * 1.6;
+  let w;
+  if (midExt > Math.max(ext0, ext1) * 1.05) {
+    // weiter Weg: erst hinaus, dann hinüber, dann hinein
+    const k = Math.sin(Math.PI * e);
+    nav.scale = Math.exp((l0 + (l1 - l0) * e) * (1 - k) + Math.log(1 / midExt) * k);
+    w = sstep(0.2, 0.8, e);
+  } else {
+    nav.scale = Math.exp(l0 + (l1 - l0) * e);
+    w = Math.abs(ext1 - ext0) < 1e-9 ? e : Math.min(1, Math.max(0, (1 / nav.scale - ext0) / (ext1 - ext0)));
+  }
+  if (flight.t >= 1) { w = 1; nav.scale = flight.s1; }
+  nav.focus.lerpVectors(flight.f0, flight.f1, w);
+  nav.anchor.lerpVectors(flight.a0, flight.a1, e);
+  if (flight.c1) { const dir = flight.c0.clone().normalize().lerp(flight.c1.clone().normalize(), e).normalize(); const len = flight.c0.length() + (flight.c1.length() - flight.c0.length()) * e; camera.position.copy(dir.multiplyScalar(len)); }
+  applyNav();
+  if (flight.t >= 1) flight = null;
+}
+function zoomBy(k, anchorW) {
+  flight = null;
+  const a = anchorW || nav.anchor;
+  nav.focus.add(a.clone().sub(nav.anchor).divideScalar(nav.scale)); nav.anchor.copy(a);
+  nav.scale = Math.min(2, Math.max(1 / 600000, nav.scale * k)); applyNav();
+}
+function setStory(d) { $('sTitle').textContent = d.title; $('sText').textContent = d.text; $('sSrc').textContent = d.src; }
+for (const d of DESTS) { const b = document.createElement('button'); b.textContent = d.label; b.dataset.id = d.id; b.setAttribute('aria-pressed', d.id === 'sun'); b.onclick = () => flyTo(d.id); $('dests').append(b); }
+setStory(DESTS.find(d => d.id === 'sun'));
+$('zin').onclick = () => zoomBy(1.6); $('zout').onclick = () => zoomBy(1 / 1.6);
+renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
+let pinch = null;
+renderer.domElement.addEventListener('touchstart', e => { if (e.touches.length === 2) pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); });
+renderer.domElement.addEventListener('touchmove', e => { if (e.touches.length === 2 && pinch) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); zoomBy(d / pinch); pinch = d; } });
+renderer.domElement.addEventListener('touchend', () => { pinch = null; });
+let userBoost = 0;
+$('bright').oninput = e => { userBoost = +e.target.value; modelMat.uniforms.uBoost.value = userBoost; };
+$('names').onclick = () => toggleNames();
+function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
+$('names').textContent = NAMES_TXT[namesLevel];
+function scaleText() {
+  // Was 1 Meter im Raum gerade bedeutet
+  const ly = 1 / nav.scale * LY;
+  return '1 m ≙ ' + (ly >= 1000 ? fmtInt(ly) : ly >= 10 ? fmtInt(ly) : fmt(ly, 1)) + ' Lj';
+}
+
+// ---------- Auswahl ----------
+function pickIn(S, o, d, maxAng) {
+  let best = -1, bestScore = maxAng;
+  const pos = S.pos;
+  for (let i = 0; i < S.N; i++) {
+    const vx = pos[i * 3] - o.x, vy = pos[i * 3 + 1] - o.y, vz = pos[i * 3 + 2] - o.z;
+    const t = vx * d.x + vy * d.y + vz * d.z; if (t <= 0) continue;
+    const l2 = vx * vx + vy * vy + vz * vz; const ang = Math.sqrt(Math.max(0, l2 - t * t)) / t;
+    const score = ang * (1 + Math.max(-0.5, Math.min(1, (S.absM[i] - 4) * 0.05)));
+    if (score < bestScore) { bestScore = score; best = i; }
+  }
+  return [best, bestScore];
+}
+function pick(originW, dirW, maxAng) {
+  const o = helio.worldToLocal(originW.clone()); const d = dirW.clone().normalize();
+  const res = [];
+  if (nearMat.uniforms.uAlpha.value > 0.2) res.push(['near', ...pickIn(near, o, d, maxAng)]);
+  if (farMat.uniforms.uAlpha.value > 0.2) res.push(['far', ...pickIn(far, o, d, maxAng)]);
+  res.sort((a, b) => a[2] - b[2]);
+  return res.length && res[0][1] >= 0 ? { set: res[0][0], i: res[0][1] } : null;
+}
+function sidStr(S, i) { return 'Gaia DR3 ' + ((BigInt(S.sidHi[i]) << 32n) | BigInt(S.sidLo[i])).toString(); }
+function facts(sel) {
+  const S = sel.set === 'near' ? near : far, i = sel.i, f = [];
+  if (sel.set === 'near' && i === near.sun) return { title: 'Sonne', id: 'Unser Stern', facts: [['Abstand zum Zentrum', '≈ 26.700 Lj'], ['Typ', 'G-Hauptreihenstern'], ['Temperatur', '5.772 K'], ['Absolute Helligkeit', 'M = 4,67']], note: 'Die Sonne umkreist das Zentrum der Milchstraße einmal in etwa 230 Millionen Jahren.' };
+  const dly = S.dist[i] * LY;
+  if (sel.set === 'far') {
+    f.push(['Entfernung', fmtInt(dly) + ' Lj'], ['Unsicherheit', fmtInt(S.rlo[i] * LY) + ' – ' + fmtInt(S.rhi[i] * LY) + ' Lj']);
+    const t = teffFromBpRp(S.bprp[i]);
+    f.push(['Farbe (BP–RP)', fmt(S.bprp[i], 2)], ['Scheinbare Hell.', 'G = ' + fmt(S.appG[i], 2)], ['Absolute Hell.', 'M = ' + fmt(S.absM[i], 2)]);
+    f.push(['Leuchtkraft', '≈ ' + fmtL(Math.pow(10, -0.4 * (S.absM[i] - 4.67))) + ' × Sonne']);
+    if (isFinite(S.rv[i])) f.push(['Radialgeschw.', (S.rv[i] > 0 ? '+' : '') + fmt(S.rv[i], 1) + ' km/s']);
+    const red = S.bprp[i] > 1.6 && S.absM[i] < 0;
+    return { title: S.bprp[i] < 0.5 ? 'Heißer, junger Stern' : (S.bprp[i] > 1.0 ? 'Roter Riese' : 'Leuchtstarker Stern'), id: sidStr(S, i), facts: f,
+      note: red ? 'Wirkt sehr rot: Staub zwischen uns und dem Stern schluckt vor allem blaues Licht (interstellare Rötung). Typ und Helligkeit sind deshalb nur grob.' : 'Typ grob aus Farbe und Helligkeit geschätzt, ohne Korrektur für Staub.' };
+  }
+  const t = S.teff[i], M = S.absM[i];
+  f.push(['Entfernung', fmt(dly, 1) + ' Lj'], ['Typ', specClass(t) + ' · ' + starKind(S.bprp[i], M)], ['Temperatur', '≈ ' + fmtInt(Math.round(t / 10) * 10) + ' K' + (S.teffMeas[i] ? '' : ' (aus Farbe)')]);
+  f.push(['Scheinbare Hell.', 'G = ' + fmt(S.appG[i], 2)], ['Absolute Hell.', 'M = ' + fmt(M, 2)], ['Leuchtkraft', '≈ ' + fmtL(Math.pow(10, -0.4 * (M - 4.67))) + ' × Sonne']);
+  if (isFinite(S.rv[i])) f.push(['Radialgeschw.', (S.rv[i] > 0 ? '+' : '') + fmt(S.rv[i], 1) + ' km/s']);
+  const name = S.hip[i] && NAMES[S.hip[i]];
+  return { title: name || (S.hip[i] ? 'HIP ' + S.hip[i] : 'Stern ohne Eigennamen'), id: S.src[i] === 1 ? 'HIP ' + S.hip[i] + ' · Hipparcos-Werte (gerundet)' : sidStr(S, i), facts: f,
+    note: S.src[i] === 1 ? '* Für Gaia zu hell. Werte aus dem Hipparcos-Katalog ergänzt.' : '' };
+}
+function select(sel) {
+  selected = sel; selRing.visible = !!sel; panelDirty = true;
+  if (!sel) { $('info').hidden = true; return; }
+  const s = facts(sel); const S = sel.set === 'near' ? near : far;
+  $('iName').textContent = s.title; $('iId').textContent = s.id;
+  const dl = $('iList'); dl.replaceChildren();
+  s.facts.forEach(([k, v], idx) => {
+    const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v;
+    if (idx === 0) { const sw = document.createElement('span'); sw.className = 'swatch'; const c = S.col.subarray(sel.i * 3, sel.i * 3 + 3); sw.style.background = `rgb(${c[0] * 255},${c[1] * 255},${c[2] * 255})`; dd.prepend(sw); }
+    dl.append(dt, dd);
+  });
+  $('iNote').textContent = s.note; $('iNote').hidden = !s.note; $('info').hidden = false;
+}
+$('infoClose').onclick = () => select(null);
+function selWorld(sel, out) { const S = sel.set === 'near' ? near : far; out.set(S.pos[sel.i * 3], S.pos[sel.i * 3 + 1], S.pos[sel.i * 3 + 2]); return helio.localToWorld(out); }
+
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!near || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
+  select(pick(rc.ray.origin, rc.ray.direction, 0.025));
+});
+renderer.domElement.addEventListener('dblclick', () => { if (selected) flyToStar(selected); });
+function flyToStar(sel) {
+  const S = sel.set === 'near' ? near : far;
+  const f1 = SUN.clone().add(new THREE.Vector3(S.pos[sel.i * 3], S.pos[sel.i * 3 + 1], S.pos[sel.i * 3 + 2]));
+  const s1 = Math.max(nav.scale, sel.set === 'near' ? 0.25 : 0.01);
+  const vr = renderer.xr.isPresenting;
+  flight = { t: 0, dur: 6, s0: nav.scale, s1, f0: nav.focus.clone(), f1, a0: nav.anchor.clone(), a1: vr ? vrAnchor([0, 0, 0.8]) : new THREE.Vector3(), c0: camera.position.clone(), c1: vr ? null : camera.position.clone().setLength(3) };
+}
+
+// ---------- VR ----------
+const vrBtn = $('vrbtn');
+async function checkVR() {
+  const no = (msg) => { vrBtn.textContent = 'VR hier nicht verfügbar'; $('vrnote').textContent = msg; return false; };
+  if (!('xr' in navigator)) return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.');
+  try { if (await navigator.xr.isSessionSupported('immersive-vr')) { vrBtn.disabled = false; vrBtn.textContent = 'VR starten'; return true; } return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.'); }
+  catch (e) { return no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); }
+}
+let xrSession = null, desktopCam = null;
+const XR_INIT = { optionalFeatures: ['local-floor', 'bounded-floor'] };
+async function beginXR(s) {
+  if (xrSession) { try { s.end(); } catch (e) {} return; }
+  xrSession = s; desktopCam = camera.position.clone();
+  await renderer.xr.setSession(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
+  camera.position.set(0, 0, 0);
+  if (!near) showVrLoading();
+  setTimeout(() => { const d = DESTS.find(x => x.id === currentDest); nav.anchor.copy(vrAnchor(d.vr)); applyNav(); }, 300);
+  s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; $('vrstart').hidden = false; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); controls.enabled = true; camera.position.copy(desktopCam); nav.anchor.set(0, 0, 0); applyNav(); });
+}
+async function enterVR() {
+  try { await beginXR(await navigator.xr.requestSession('immersive-vr', XR_INIT)); }
+  catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; }
+}
+vrBtn.onclick = () => { if (xrSession) xrSession.end(); else enterVR(); };
+$('vrgo').onclick = enterVR;
+// Hinweis, solange die Sterne in VR noch laden
+let vrLoadSprite = null;
+function showVrLoading() {
+  const { tex, aspect } = labelTexture('Sterne werden geladen …', { size: 56, color: '#ffc46b', weight: 600 });
+  vrLoadSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  vrLoadSprite.scale.set(0.5 * aspect, 0.5, 1); vrLoadSprite.position.set(0, 1.5, -2); scene.add(vrLoadSprite);
+}
+function hideVrLoading() { if (vrLoadSprite) { scene.remove(vrLoadSprite); vrLoadSprite = null; } }
+// Früher Start: Die Quest-App wartet im Ladebildschirm auf eine VR-Sitzung. Deshalb wird sie sofort beim Seitenstart verlangt,
+// noch bevor die Sterne geladen sind. Im normalen Browser lehnt dieser Aufruf ohne Berührung ab, das ist unschädlich.
+let earlyTried = false;
+function earlyVR() {
+  if (earlyTried || !('xr' in navigator)) return false; earlyTried = true;
+  try { navigator.xr.requestSession('immersive-vr', XR_INIT).then(beginXR).catch(() => {}); } catch (e) {}
+  return true;
+}
+// Nach dem Laden: VR anbieten und große Schaltfläche zeigen, falls noch keine Sitzung läuft
+function autoVR(ok) {
+  if (!ok || xrSession) return;
+  $('vrstart').hidden = false;
+  try { if (navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', XR_INIT).then(beginXR).catch(() => {}); } catch (e) {}
+}
+
+const ctrl = [], grips = [];
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+for (let k = 0; k < 2; k++) {
+  const c = renderer.xr.getController(k); rig.add(c);
+  const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.6 })); line.scale.z = 4; c.add(line); c.userData.line = line;
+  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad; line.visible = e.data.handedness !== 'left'; attachPanel(); });
+  c.addEventListener('disconnected', () => { c.userData.hand = null; c.userData.gp = null; });
+  c.addEventListener('selectstart', () => onSelect(c));
+  ctrl.push(c);
+  const g = renderer.xr.getControllerGrip(k); rig.add(g); grips.push(g);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.1, 12), new THREE.MeshBasicMaterial({ color: 0x2a3146 })); body.rotation.x = Math.PI / 2; g.add(body);
+}
+const PW = 1024, ROWS = Math.ceil(DESTS.length / 3), EX = (ROWS - 2) * 96, PH = 990 + EX; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const px = pc.getContext('2d');
+const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace;
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.27 * PH / PW), new THREE.MeshBasicMaterial({ map: ptex, transparent: true, depthTest: false }));
+panel.position.set(0, 0.12, -0.04); panel.rotation.x = -0.6; panel.renderOrder = 20;
+let panelDirty = true, hoverBtn = null;
+const BTNS = [
+  ...DESTS.map((d, k) => ({ x: 30 + (k % 3) * 324, y: 84 + Math.floor(k / 3) * 96, w: 308, h: 80, label: d.label, act: () => flyTo(d.id), on: () => currentDest === d.id })),
+  { x: 30, y: 290 + EX, w: 230, h: 80, get label() { return NAMES_TXT[namesLevel]; }, act: toggleNames, on: () => showNames },
+  { x: 276, y: 290 + EX, w: 230, h: 80, label: 'Heller', act: () => bump(0.5) },
+  { x: 522, y: 290 + EX, w: 230, h: 80, label: 'Dunkler', act: () => bump(-0.5) },
+];
+function bump(d) { const b = $('bright'); b.value = Math.max(-3, Math.min(3, +b.value + d)); b.oninput({ target: b }); }
+function roundRect(x, y, w, h, r) { px.beginPath(); px.moveTo(x + r, y); px.arcTo(x + w, y, x + w, y + h, r); px.arcTo(x + w, y + h, x, y + h, r); px.arcTo(x, y + h, x, y, r); px.arcTo(x, y, x + w, y, r); px.closePath(); }
+function wrap(text, x, y, maxW, lh, maxLines) {
+  const words = text.split(' '); let line = '', n = 0;
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (px.measureText(t).width > maxW && line) { px.fillText(line, x, y + n * lh); n++; line = w; if (n >= maxLines) return; } else line = t; }
+  if (line && n < maxLines) px.fillText(line, x, y + n * lh);
+}
+function drawPanel() {
+  px.clearRect(0, 0, PW, PH); px.fillStyle = 'rgba(10,14,26,0.93)'; roundRect(0, 0, PW, PH, 28); px.fill();
+  px.fillStyle = '#e4e8f3'; px.font = '600 42px "IBM Plex Sans Condensed", sans-serif'; px.fillText('Milchstraßenflug', 30, 56);
+  px.fillStyle = '#8f9ab4'; px.font = '400 28px "IBM Plex Mono", monospace'; px.textAlign = 'right'; px.fillText(scaleText(), PW - 30, 56); px.textAlign = 'left';
+  for (const b of BTNS) {
+    const on = b.on && b.on();
+    px.fillStyle = on ? 'rgba(255,196,107,0.25)' : (hoverBtn === b ? 'rgba(156,195,255,0.18)' : 'rgba(255,255,255,0.06)'); roundRect(b.x, b.y, b.w, b.h, 14); px.fill();
+    px.strokeStyle = on ? '#ffc46b' : 'rgba(150,170,220,0.3)'; px.lineWidth = 2; px.stroke();
+    px.fillStyle = on ? '#ffc46b' : '#e4e8f3'; let fs = 32; px.font = `500 ${fs}px "IBM Plex Sans", sans-serif`;
+    while (px.measureText(b.label).width > b.w - 28 && fs > 20) { fs -= 2; px.font = `500 ${fs}px "IBM Plex Sans", sans-serif`; }
+    px.textAlign = 'center'; px.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 11); px.textAlign = 'left';
+  }
+  px.fillStyle = 'rgba(255,196,107,0.10)'; roundRect(30, 384 + EX, PW - 60, 72, 14); px.fill();
+  px.fillStyle = '#8f9ab4'; px.font = '500 26px "IBM Plex Sans", sans-serif'; px.fillText('Distanz von Zuhause (Sonne)', 50, 430 + EX);
+  px.fillStyle = '#ffd27a'; px.font = '500 38px "IBM Plex Mono", monospace'; px.textAlign = 'right'; px.fillText(lastHome || '–', PW - 50, 432 + EX); px.textAlign = 'left';
+  px.save(); px.translate(0, 70 + EX);
+  px.strokeStyle = 'rgba(150,170,220,0.25)'; px.beginPath(); px.moveTo(30, 400); px.lineTo(PW - 30, 400); px.stroke();
+  if (selected) {
+    const s = facts(selected);
+    px.fillStyle = '#ffc46b'; px.font = '600 40px "IBM Plex Sans Condensed", sans-serif'; px.fillText(s.title, 30, 455);
+    px.font = '400 26px "IBM Plex Mono", monospace';
+    s.facts.slice(0, 8).forEach(([k, v], j) => { const c = j % 2, r = Math.floor(j / 2); px.fillStyle = '#8f9ab4'; px.fillText(k, 30 + c * 500, 508 + r * 64); px.fillStyle = '#e4e8f3'; px.fillText(v, 30 + c * 500, 538 + r * 64); });
+  } else {
+    const d = DESTS.find(x => x.id === currentDest);
+    px.fillStyle = '#ffc46b'; px.font = '600 36px "IBM Plex Sans Condensed", sans-serif'; px.fillText(d.title, 30, 452);
+    px.fillStyle = '#e4e8f3'; px.font = '400 28px "IBM Plex Sans", sans-serif'; wrap(d.text, 30, 500, PW - 60, 40, 6);
+    px.fillStyle = '#8f9ab4'; px.font = '400 24px "IBM Plex Sans", sans-serif'; px.fillText('Linker Stick: fliegen · Rechter Stick: zoomen / drehen · Abzug: Stern wählen', 30, PH - 190 - EX);
+  }
+  px.restore();
+  px.strokeStyle = 'rgba(150,170,220,0.25)'; px.beginPath(); px.moveTo(30, PH - 92); px.lineTo(PW - 30, PH - 92); px.stroke();
+  px.fillStyle = '#8f9ab4'; px.font = '400 21px "IBM Plex Sans", sans-serif';
+  px.fillText('Daten: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO) · Entfernungen: Bailer-Jones et al. 2021', 30, PH - 58);
+  px.fillText('Sehr helle Sterne (*): Hipparcos-Katalog · Galaxie und Magellansche Wolken: Modell', 30, PH - 28);
+  ptex.needsUpdate = true; panelDirty = false;
+}
+window.__drawPanel = () => { drawPanel(); return pc.toDataURL('image/png'); };
+function attachPanel() { const li = ctrl.findIndex(c => c.userData.hand === 'left'); if (li >= 0) grips[li].add(panel); }
+const rcast = new THREE.Raycaster(); const m4 = new THREE.Matrix4();
+function ctrlRay(c) { m4.identity().extractRotation(c.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(m4)]; }
+function panelHit(c) {
+  if (!panel.parent) return null; const [o, d] = ctrlRay(c); rcast.ray.origin.copy(o); rcast.ray.direction.copy(d);
+  const hit = rcast.intersectObject(panel)[0]; if (!hit) return null;
+  const u = hit.uv.x * PW, v = (1 - hit.uv.y) * PH; return { btn: BTNS.find(b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h) || null, dist: hit.distance };
+}
+function onSelect(c) {
+  if (!near || c.userData.hand === 'left') return;
+  const h = panelHit(c); if (h) { if (h.btn) h.btn.act(); return; }
+  const [o, d] = ctrlRay(c); select(pick(o, d, 0.02));
+}
+let snapReady = true; const prevBtn = {};
+function handleGamepads(dt) {
+  const head = headWorld(new THREE.Vector3());
+  for (const c of ctrl) {
+    const gp = c.userData.gp; if (!gp) continue; const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
+    if (c.userData.hand === 'left') {
+      if (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15) {
+        flight = null;
+        const f = headDir(new THREE.Vector3()); const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+        const mv = f.multiplyScalar(-ay).addScaledVector(r, ax).multiplyScalar(1.2 * dt); // Meter pro Bild
+        nav.focus.addScaledVector(mv, 1 / nav.scale); applyNav();
+      }
+    } else {
+      if (Math.abs(ay) > 0.25) { const m = (Math.abs(ay) - 0.25) / 0.75; zoomBy(Math.exp(-Math.sign(ay) * m * m * dt * 0.6), head); }
+      if (Math.abs(ax) > 0.7 && snapReady) {
+        snapReady = false; const ang = ax > 0 ? -Math.PI / 6 : Math.PI / 6;
+        rig.position.sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(head); rig.rotation.y += ang;
+      }
+      if (Math.abs(ax) < 0.3) snapReady = true;
+      const a = gp.buttons[4] && gp.buttons[4].pressed; if (a && !prevBtn.a) { const k = DESTS.findIndex(x => x.id === currentDest); flyTo(DESTS[(k + 1) % DESTS.length].id); } prevBtn.a = a;
+      const h = panelHit(c); const nb = h ? h.btn : null; if (nb !== hoverBtn) { hoverBtn = nb; panelDirty = true; } c.userData.line.scale.z = h ? h.dist : 4;
+    }
+  }
+}
+
+// ---------- Schleife ----------
+const clock = new THREE.Clock(); const v3 = new THREE.Vector3(); const camW = new THREE.Vector3(); let lastScaleText = '', lastHome = '';
+function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt(ly, 2)) + ' Lj'; }
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (near) {
+    stepFlight(dt);
+    const vr = renderer.xr.isPresenting;
+    if (vr) handleGamepads(dt); else controls.update();
+    const pix = vr ? 1.5 : renderer.getPixelRatio();
+    headWorld(camW);
+    const s = nav.scale, ls = lg(s);
+    const camLocal = helio.worldToLocal(camW.clone());
+    const ht = fmtLy(camLocal.length() * LY);  // Standpunkt -> Sonne (Ursprung der Gaia-Koordinaten)
+    if (ht !== lastHome) { lastHome = ht; $('homeRead').textContent = ht; panelDirty = true; }
+    // Ebenen je nach Maßstab ein- und ausblenden
+    const nearA = sstep(lg(1 / 500), lg(1 / 90), ls);
+    const farA = (1 - 0.75 * sstep(lg(0.02), lg(0.15), ls)) * (1 - sstep(lg(1 / 40000), lg(1 / 150000), ls));
+    const minA = 0.03 + 0.11 * sstep(lg(1 / 3000), lg(1 / 200), ls);
+    for (const [m, a] of [[nearMat, nearA], [farMat, farA]]) {
+      m.uniforms.uCam.value.copy(camLocal); m.uniforms.uPix.value = pix; m.uniforms.uAlpha.value = a; m.uniforms.uMinAlpha.value = minA;
+    }
+    // ferne Gaia-Sterne in großen Maßstäben hervorheben, sonst wären sie aus 10.000 Lj Abstand unsichtbar
+    farMat.uniforms.uBoost.value = userBoost + 4.5 * (1 - sstep(lg(1 / 400), lg(1 / 40), ls)) - 1.5 * (1 - sstep(lg(1 / 9000), lg(1 / 2500), ls));
+    nearMat.uniforms.uBoost.value = userBoost;
+    nearPts.visible = nearA > 0.01;
+    modelMat.uniforms.uPix.value = pix;
+    modelMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 700), lg(1 / 150), ls)) * (0.35 + 0.65 * sstep(lg(1 / 90000), lg(1 / 14000), ls));
+    modelMat.uniforms.uHide.value = sstep(lg(1 / 20000), lg(1 / 4000), ls);
+    modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
+    const Hpx = vr ? 1700 : renderer.domElement.height;
+    objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx;
+    objMat.uniforms.uAlpha.value = sstep(lg(1 / 400), lg(1 / 40), ls);
+    gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
+    gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
+    m31Mat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 5000), ls);
+    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005;
+    gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
+    nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
+    for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
+    for (const L of labels) {
+      const on = (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1]; L.s.visible = on; if (!on) continue;
+      v3.copy(L.pc).multiplyScalar(s).add(world.position);
+      const d = v3.distanceTo(camW); const h = Math.max(1e-4, d * L.ang); L.s.position.copy(v3); L.s.scale.set(h * L.aspect, h, 1);
+    }
+    if (selected) { selWorld(selected, v3); selRing.position.copy(v3); const h = v3.distanceTo(camW) * 0.05; selRing.scale.set(h, h, 1); }
+    const st = scaleText(); if (st !== lastScaleText) { $('scaleRead').textContent = st; lastScaleText = st; panelDirty = true; }
+    if (panelDirty && vr) drawPanel();
+  }
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+window.__flying = () => !!flight || !near;
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+earlyVR();
+const vrReady = checkVR();
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+</script>
+</body></html>
