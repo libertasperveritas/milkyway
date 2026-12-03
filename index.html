@@ -438,11 +438,12 @@ function addLabel(text, pc, range, o = {}) {
   const { tex, aspect } = labelTexture(text, o);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
   s.center.set(o.center ?? -0.08, 0.5); s.renderOrder = 10; scene.add(s);
-  labels.push({ s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always }); return s;
+  labels.push({ s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor }); return s;
 }
 
-let near, far, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat;
-let showNames = true, selected = null;
+let near, far, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let showNames = true, namesLevel = 1, selected = null;
+const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
 // Weiche Partikel in Parsec-Größe: Nebel, Sternhaufen, Andromeda. sizePc < 0 bedeutet punktförmiger Stern.
 const objVS = `
@@ -494,7 +495,7 @@ function buildObjects() {
   // Leuchten um das Schwarze Loch im Zentrum
   const gcb = cloudBuilder(); gcb.add(0, 0, 0, [1.0, 0.85, 0.6], 450, 0.35); gcb.add(0, 0, 0, [1.0, 1.0, 0.9], 120, 0.6);
   gcPts = new THREE.Points(gcb.geo(), gcMat); gcPts.frustumCulled = false; world.add(gcPts);
-  addLabel('Sagittarius A* (Schwarzes Loch)', new THREE.Vector3(0, -600, 0), [1 / 6000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
+  addLabel('Sagittarius A* (Schwarzes Loch)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
   objPts = new THREE.Points(o.geo(), objMat); objPts.frustumCulled = false; world.add(objPts);
   // Andromeda-Galaxie (Modell)
   const m = cloudBuilder(); const c2 = objPos.m31();
@@ -512,7 +513,7 @@ function buildObjects() {
     put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 350, col, 200 + rng() * 220, 0.03 + rng() * 0.03);
   }
   m31Pts = new THREE.Points(m.geo(), m31Mat); m31Pts.frustumCulled = false; world.add(m31Pts);
-  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 600000, 1 / 15000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 600000, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
 }
 
 function initScene() {
@@ -539,7 +540,7 @@ function initScene() {
     const r = ly / LY; const vv = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; vv.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vv, 3));
     const line = new THREE.Line(g, ringMat); line.userData.r = r; helio.add(line);
-    if (ly <= 200) addLabel(fmtInt(ly) + ' Lichtjahre', SUN.clone().add(new THREE.Vector3(r, 0, 0)), [1.6 / r * 0.25, 1.6 / r * 6], { color: '#6f7fae', size: 34, ang: 0.022 });
+    addLabel(fmtInt(ly) + ' Lichtjahre', SUN.clone().add(new THREE.Vector3(r, 0, 0)), [1.6 / r * 0.25, 1.6 / r * 6], { color: '#6f7fae', size: 34, ang: 0.022, minor: ly >= 1000 });
     line.userData.range = [1.6 / r * 0.25, 1.6 / r * 6];
   }
 
@@ -547,9 +548,14 @@ function initScene() {
   const G = [1 / 30000, 1 / 2500];
   addLabel('Milchstraße', new THREE.Vector3(0, 2500, 0), [1 / 400000, 1 / 30000], { color: '#ffd49a', weight: 600 });
   addLabel('Galaktisches Zentrum', new THREE.Vector3(0, 300, 0), G, { color: '#ffd49a', weight: 600 });
-  for (const a of model.arms) if (/Perseus|Scutum/.test(a.name)) addLabel(a.name, new THREE.Vector3(...a.label), G, { color: '#b9cdf5' });
+  for (const a of model.arms) addLabel(a.name, new THREE.Vector3(...a.label), G, { color: '#b9cdf5', minor: !/Perseus|Scutum/.test(a.name) });
   { const R = 8.4, phi = Math.PI + Math.log(R / 8.25) / Math.tan(11 * Math.PI / 180) - 0.06; addLabel('Orion-Arm', new THREE.Vector3(...gal3(R * 1000 * Math.cos(phi), R * 1000 * Math.sin(phi), 0)), [1 / 6000, 1 / 600], { color: '#b9cdf5' }); }
   for (const c of model.clouds) addLabel(c.name, c.pos.clone().add(new THREE.Vector3(0, c.s * 1.5, 0)), [1 / 400000, 1 / 8000], { color: '#b9cdf5' });
+  addLabel('Gaia-Daten 2: bis ≈ 9.800 Lj · 150.000 Sterne', SUN.clone().add(new THREE.Vector3(0, 0, -3000)), [1 / 20000, 1 / 900], { color: '#ffc46b', size: 36 });
+  { const r = 218 / LY, vv = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; vv.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(vv, 3));
+    nearRing = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffc46b, transparent: true, opacity: 0.55 })); helio.add(nearRing);
+    addLabel('Gaia-Daten 1: Sterne bis 218 Lj · 108.655', SUN.clone().add(new THREE.Vector3(0, 0, -r)), [1 / 3000, 0.45], { color: '#ffc46b', size: 36 }); }
   addLabel('Sonne', SUN.clone(), [1 / 30000, 1 / 600], { color: '#ffe08a', weight: 600 });
 
   // Sternnamen (Sonnenumgebung)
@@ -626,7 +632,8 @@ renderer.domElement.addEventListener('touchend', () => { pinch = null; });
 let userBoost = 0;
 $('bright').oninput = e => { userBoost = +e.target.value; modelMat.uniforms.uBoost.value = userBoost; };
 $('names').onclick = () => toggleNames();
-function toggleNames() { showNames = !showNames; $('names').setAttribute('aria-pressed', showNames); panelDirty = true; }
+function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
+$('names').textContent = NAMES_TXT[namesLevel];
 function scaleText() {
   // Was 1 Meter im Raum gerade bedeutet
   const ly = 1 / nav.scale * LY;
@@ -776,7 +783,7 @@ panel.position.set(0, 0.12, -0.04); panel.rotation.x = -0.6; panel.renderOrder =
 let panelDirty = true, hoverBtn = null;
 const BTNS = [
   ...DESTS.map((d, k) => ({ x: 30 + (k % 3) * 324, y: 84 + Math.floor(k / 3) * 96, w: 308, h: 80, label: d.label, act: () => flyTo(d.id), on: () => currentDest === d.id })),
-  { x: 30, y: 290 + EX, w: 230, h: 80, label: 'Namen', act: toggleNames, on: () => showNames },
+  { x: 30, y: 290 + EX, w: 230, h: 80, get label() { return NAMES_TXT[namesLevel]; }, act: toggleNames, on: () => showNames },
   { x: 276, y: 290 + EX, w: 230, h: 80, label: 'Heller', act: () => bump(0.5) },
   { x: 522, y: 290 + EX, w: 230, h: 80, label: 'Dunkler', act: () => bump(-0.5) },
 ];
@@ -899,9 +906,10 @@ function frame() {
     m31Mat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 5000), ls);
     objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005;
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
+    nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
     for (const L of labels) {
-      const on = (L.always || showNames) && s > L.range[0] && s < L.range[1]; L.s.visible = on; if (!on) continue;
+      const on = (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1]; L.s.visible = on; if (!on) continue;
       v3.copy(L.pc).multiplyScalar(s).add(world.position);
       const d = v3.distanceTo(camW); const h = Math.max(1e-4, d * L.ang); L.s.position.copy(v3); L.s.scale.set(h * L.aspect, h, 1);
     }
