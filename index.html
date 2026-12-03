@@ -195,13 +195,30 @@ const DESTS = [
     title: 'Die Milchstraße von außen', text: 'Rund 100.000 Lichtjahre Durchmesser, ein Balken in der Mitte, vier große Spiralarme. Die Sonne liegt etwa 26.700 Lichtjahre vom Zentrum entfernt. Der gelbe Kreis zeigt, wie weit die Gaia-Sterne in diesem Raum reichen.', src: 'Galaxie: vereinfachtes Modell nach Reid et al. 2019. Gelber Bereich: echte Gaia-Messungen.' },
   { id: 'arm', label: 'Orion-Arm', focus: () => SUN.clone(), scale: 1 / 1600, vr: [0, -0.3, 1.6], cam: [0, 1.6, 3.4],
     title: 'Unsere Nachbarschaft im Orion-Arm', text: '150.000 leuchtstarke Sterne bis knapp 10.000 Lichtjahre, alle von Gaia vermessen. Die Scheibe ist flach: nach oben und unten reicht sie nur wenige tausend Lichtjahre. Dunkle Lücken sind Staubwolken, die das Licht dahinter verschlucken.', src: 'Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021.' },
-  { id: 'sun', label: 'Sonnenumgebung', focus: () => SUN.clone(), scale: 0.06, vr: [0, -0.15, 1.6], cam: [0, 1.4, 4.2],
-    title: 'Die Sonnenumgebung', text: '108.655 Sterne im Umkreis von 218 Lichtjahren, die meisten davon kleine rote Zwerge, die man mit bloßem Auge nicht sieht. Der nächste ist Proxima Centauri in 4,2 Lichtjahren.', src: 'Gaia DR3. Sehr helle Sterne (Sirius, Wega …) aus dem Hipparcos-Katalog ergänzt.' },
+  { id: 'sun', label: 'Sonnenumgebung', focus: () => SUN.clone(), scale: 0.104, vr: [0, -0.15, 1.6], cam: [0, 0.5, 1.5],
+    title: 'Die Sonnenumgebung', text: 'Du blickst aus 50 Lichtjahren Abstand auf die Sonne. 108.655 Sterne im Umkreis von 218 Lichtjahren, die meisten davon kleine rote Zwerge, die man mit bloßem Auge nicht sieht. Der nächste ist Proxima Centauri in 4,2 Lichtjahren.', src: 'Gaia DR3. Sehr helle Sterne (Sirius, Wega …) aus dem Hipparcos-Katalog ergänzt.' },
   { id: 'hyades', label: 'Hyaden', focus: () => { const p = lbToScene(180.05, -22.4, 47.5); return new THREE.Vector3(p[0], p[1], p[2]).add(SUN); }, scale: 0.12, vr: [0, 0, 1.2], cam: [0, 0.8, 3.0],
     title: 'Der Sternhaufen der Hyaden', text: 'Rund 150 Lichtjahre entfernt, etwa 650 Millionen Jahre alt. Hunderte Sterne, die gemeinsam entstanden sind und sich gemeinsam durch die Milchstraße bewegen. Aldebaran steht am Himmel davor, ist aber nur halb so weit weg.', src: 'Gaia DR3.' },
   { id: 'mc', label: 'Magellansche Wolken', focus: () => { const p = lbToScene(290, -38, 56000); return new THREE.Vector3(p[0], p[1], p[2]).add(SUN).multiplyScalar(0.55); }, scale: 1 / 60000, vr: [0, -0.3, 2.0], cam: [0, 1.5, 3.4],
     title: 'Die Magellanschen Wolken', text: 'Zwei kleine Nachbargalaxien in 160.000 und 200.000 Lichtjahren Entfernung. Gaia misst dort Millionen Sterne, kann ihre Entfernung aber nicht mehr einzeln bestimmen.', src: 'Position und Größe: Modell nach Literaturwerten.' },
 ];
+
+const posOf = (l, b, d) => { const p = lbToScene(l, b, d); return new THREE.Vector3(p[0], p[1], p[2]).add(SUN); };
+const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(166.57, -23.52, 136), m31: () => posOf(121.17, -21.57, 778000) };
+{
+  const extra = [
+    { id: 'gc', label: 'Galaktisches Zentrum', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 3500, vr: [0, -0.1, 1.7], cam: [0, 1.6, 3.0],
+      title: 'Das Zentrum der Milchstraße', text: 'Rund 26.700 Lichtjahre von uns entfernt, im Sternbild Schütze. Hier drängen sich Millionen alter, gelblicher Sterne um das Schwarze Loch Sagittarius A* mit etwa 4 Millionen Sonnenmassen. Der Balken ist die längliche Sternansammlung quer durchs Zentrum. Staub verdeckt den direkten Blick im sichtbaren Licht.', src: 'Entfernung: GRAVITY-Kollaboration 2019. Form von Balken und Zentrum: vereinfachtes Modell.' },
+    { id: 'pleiades', label: 'Plejaden', focus: () => objPos.pleiades(), scale: 0.1, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
+      title: 'Die Plejaden (M45)', text: 'Etwa 440 Lichtjahre entfernt und rund 100 Millionen Jahre alt. Über tausend Sterne, die gemeinsam entstanden sind. Die hellsten leuchten bläulich, mit bloßem Auge sieht man etwa sieben davon, das Siebengestirn.', src: 'Lage und Entfernung: Gaia-Ergebnisse. Verteilung der Sterne und Farben: Modell, keine einzelnen Messdaten.' },
+    { id: 'orion', label: 'Orion-Nebel', focus: () => objPos.orion(), scale: 0.12, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
+      title: 'Der Orion-Nebel (M42)', text: 'Etwa 1.340 Lichtjahre entfernt, die nächste große Sternentstehungsregion. Rotes Wasserstoffgas, türkisfarbene Sauerstoffwolken und mittendrin junge, heiße Sterne. Das bloße Auge sieht ihn als verschwommenen Fleck im Schwert des Orion.', src: 'Lage und Entfernung: Literaturwerte. Gas, Farben und Sterne: künstlerisches Modell, keine Messdaten.' },
+    { id: 'm31', label: 'Andromeda', focus: () => objPos.m31(), scale: 1 / 20000, vr: [0, -0.2, 2.4], cam: [0, 1.7, 3.2],
+      title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.' },
+  ];
+  const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'));
+}
 
 // ---------- Hilfen ----------
 function teffFromBpRp(c) { const th = 0.4929 + 0.5092 * c - 0.0353 * c * c; return Math.min(40000, Math.max(2300, 5040 / Math.max(th, 0.12))); }
@@ -350,14 +367,14 @@ $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010208);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 500);
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
-camera.position.set(0, 1.4, 4.2);
+camera.position.set(0, 0.5, 1.5);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.enableZoom = false; controls.enablePan = false; controls.target.set(0, 0, 0);
 
 // Welt: galaktozentrisch in Parsec. world.position = anchor - focus * scale
 const world = new THREE.Group(); scene.add(world);
 const helio = new THREE.Group(); helio.position.copy(SUN); world.add(helio); // Gaia-Sterne relativ zur Sonne
-const nav = { scale: 0.06, focus: SUN.clone(), anchor: new THREE.Vector3() };
+const nav = { scale: 0.104, focus: SUN.clone(), anchor: new THREE.Vector3() };
 function applyNav() { world.scale.setScalar(nav.scale); world.position.copy(nav.anchor).addScaledVector(nav.focus, -nav.scale); }
 applyNav();
 
@@ -424,14 +441,86 @@ function addLabel(text, pc, range, o = {}) {
   labels.push({ s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always }); return s;
 }
 
-let near, far, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing;
+let near, far, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat;
 let showNames = true, selected = null;
+
+// Weiche Partikel in Parsec-Größe: Nebel, Sternhaufen, Andromeda. sizePc < 0 bedeutet punktförmiger Stern.
+const objVS = `
+  attribute vec3 color; attribute float sizePc; attribute float alpha;
+  uniform float uH; uniform float uAlpha;
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    if (sizePc < 0.0) { gl_PointSize = clamp(2.2 * -sizePc, 1.8, 9.0); vAlpha = alpha * uAlpha; }
+    else {
+      float sc = length(modelViewMatrix[0].xyz);
+      float px = sizePc * sc * projectionMatrix[1][1] * uH * 0.5 / max(-mv.z, 0.01);
+      gl_PointSize = clamp(px, 1.5, 150.0);
+      vAlpha = alpha * uAlpha * (px < 1.5 ? (px * px) / 2.25 : 1.0);
+    }
+    vColor = color;
+  }`;
+const objFS = `
+  varying vec3 vColor; varying float vAlpha;
+  void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vColor, exp(-r * r * 3.2) * vAlpha); }`;
+function cloudBuilder() {
+  const P = [], C = [], Z = [], A = [];
+  return { add(x, y, z, c, size, a) { P.push(x, y, z); C.push(c[0], c[1], c[2]); Z.push(size); A.push(a); },
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.Float32BufferAttribute(Z, 1)); g.setAttribute('alpha', new THREE.Float32BufferAttribute(A, 1)); return g; } };
+}
+function buildObjects() {
+  objMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 }, uAlpha: { value: 0 } }, vertexShader: objVS, fragmentShader: objFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m31Mat = objMat.clone(); gcMat = objMat.clone();
+  const el = (sx, sy, sz) => [gauss() * sx, gauss() * sy, gauss() * sz];
+  // Orion-Nebel und Plejaden
+  const o = cloudBuilder();
+  { const c = objPos.orion(); const at = (v, k) => [c.x + v[0], c.y + v[1], c.z + v[2]];
+    for (let k = 0; k < 1800; k++) { const q = at(el(2.6, 1.8, 2.2)); o.add(q[0], q[1], q[2], [1.0, 0.28, 0.45], 0.9 + rng() * 1.4, 0.018 + rng() * 0.015); }
+    for (let k = 0; k < 1200; k++) { const v = el(1.7, 1.3, 1.5); v[0] += 1.0; v[1] -= 0.4; const q = at(v); o.add(q[0], q[1], q[2], [0.25, 0.9, 0.85], 0.7 + rng() * 0.9, 0.014 + rng() * 0.01); }
+    for (let k = 0; k < 600; k++) { const q = at(el(0.8, 0.7, 0.8)); o.add(q[0], q[1], q[2], [1.0, 0.9, 0.85], 0.4 + rng() * 0.5, 0.025 + rng() * 0.02); }
+    for (let k = 0; k < 900; k++) { const q = at(el(6, 4.5, 5)); o.add(q[0], q[1], q[2], [0.9, 0.25, 0.35], 2.5 + rng() * 1.5, 0.01 + rng() * 0.007); }
+    for (let k = 0; k < 500; k++) { const q = at(el(3.2, 2.6, 2.8)); o.add(q[0], q[1], q[2], [0.45, 0.4, 1.0], 1.5 + rng() * 1.0, 0.012); }
+    for (let k = 0; k < 350; k++) { const q = at(el(2.6, 2.2, 2.4)); o.add(q[0], q[1], q[2], [0.75, 0.85, 1.0], -1, 0.5 + rng() * 0.5); }
+    for (let k = 0; k < 4; k++) { const q = at(el(0.12, 0.12, 0.12)); o.add(q[0], q[1], q[2], [0.85, 0.9, 1.0], -2.5, 1); }
+    addLabel('Orion-Nebel (M42) · 1.340 Lj', c.clone().add(new THREE.Vector3(0, 9, 0)), [1 / 2500, 3], { color: '#ffb3c7', size: 40, ang: 0.03, center: 0.5 });
+  }
+  { const c = objPos.pleiades(); const at = (v) => [c.x + v[0], c.y + v[1], c.z + v[2]];
+    for (let k = 0; k < 520; k++) { const q = at(el(3.6, 3.2, 3.4)); o.add(q[0], q[1], q[2], rng() < 0.6 ? [0.62, 0.78, 1.0] : [0.85, 0.9, 1.0], -1.8, 0.7 + rng() * 0.3); }
+    for (let k = 0; k < 7; k++) { const q = at(el(1.3, 1.2, 1.2)); o.add(q[0], q[1], q[2], [0.7, 0.85, 1.0], -3.5, 1); }
+    for (let k = 0; k < 30; k++) { const q = at(el(2.4, 2.2, 2.3)); o.add(q[0], q[1], q[2], [0.4, 0.6, 1.0], 1.6 + rng() * 1.6, 0.02); }
+    addLabel('Plejaden (M45) · 440 Lj', c.clone().add(new THREE.Vector3(0, 8, 0)), [1 / 2500, 3], { color: '#bcd4ff', size: 40, ang: 0.03, center: 0.5 });
+  }
+  // Leuchten um das Schwarze Loch im Zentrum
+  const gcb = cloudBuilder(); gcb.add(0, 0, 0, [1.0, 0.85, 0.6], 450, 0.35); gcb.add(0, 0, 0, [1.0, 1.0, 0.9], 120, 0.6);
+  gcPts = new THREE.Points(gcb.geo(), gcMat); gcPts.frustumCulled = false; world.add(gcPts);
+  addLabel('Sagittarius A* (Schwarzes Loch)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
+  objPts = new THREE.Points(o.geo(), objMat); objPts.frustumCulled = false; world.add(objPts);
+  // Andromeda-Galaxie (Modell)
+  const m = cloudBuilder(); const c2 = objPos.m31();
+  const u = c2.clone().sub(SUN).normalize(); const e1 = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 1, 0)).normalize(); const e2 = new THREE.Vector3().crossVectors(u, e1).normalize();
+  const inc = 77 * Math.PI / 180; const n = u.clone().multiplyScalar(Math.cos(inc)).addScaledVector(e2, Math.sin(inc)).normalize(); const w = new THREE.Vector3().crossVectors(n, e1).normalize();
+  const put = (a, b, h, col, size, al) => { const x = c2.x + a * e1.x + b * w.x + h * n.x, y = c2.y + a * e1.y + b * w.y + h * n.y, z = c2.z + a * e1.z + b * w.z + h * n.z; m.add(x, y, z, col, size, al); };
+  for (let k = 0; k < 7000; k++) { const v = el(1300, 1300, 1000); put(v[0], v[1], v[2], [1.0, 0.82, 0.55], 250 + rng() * 200, 0.05 + rng() * 0.04); }
+  const tanP = Math.tan(12 * Math.PI / 180);
+  for (let k = 0; k < 40000; k++) {
+    let R, phi; const r = rng();
+    if (r < 0.38) { R = 10000 + gauss() * 1500; phi = rng() * Math.PI * 2; }
+    else { do { R = 1500 - Math.log(1 - rng()) * 6000; } while (R > 24000); phi = (rng() < 0.5 ? 0 : Math.PI) + Math.log(R / 3000) / tanP + gauss() * 0.22; }
+    const young = rng() < 0.55; const pink = young && rng() < 0.18;
+    const col = pink ? [1.0, 0.45, 0.65] : (R < 5000 ? [1.0, 0.82, 0.62] : (young ? [0.65, 0.78, 1.0] : [0.9, 0.85, 0.75]));
+    put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 350, col, 200 + rng() * 220, 0.03 + rng() * 0.03);
+  }
+  m31Pts = new THREE.Points(m.geo(), m31Mat); m31Pts.frustumCulled = false; world.add(m31Pts);
+  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 600000, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+}
 
 function initScene() {
   model = buildModel();
   const mg = new THREE.BufferGeometry();
   mg.setAttribute('position', new THREE.BufferAttribute(model.pos, 3)); mg.setAttribute('color', new THREE.BufferAttribute(model.col, 3)); mg.setAttribute('size', new THREE.BufferAttribute(model.size, 1));
   modelPts = new THREE.Points(mg, modelMat); modelPts.frustumCulled = false; world.add(modelPts);
+  buildObjects();
   const mk = (S) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(S.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(S.col, 3));
@@ -679,16 +768,16 @@ for (let k = 0; k < 2; k++) {
   const g = renderer.xr.getControllerGrip(k); rig.add(g); grips.push(g);
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.1, 12), new THREE.MeshBasicMaterial({ color: 0x2a3146 })); body.rotation.x = Math.PI / 2; g.add(body);
 }
-const PW = 1024, PH = 990; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const px = pc.getContext('2d');
+const PW = 1024, ROWS = Math.ceil(DESTS.length / 3), EX = (ROWS - 2) * 96, PH = 990 + EX; const pc = document.createElement('canvas'); pc.width = PW; pc.height = PH; const px = pc.getContext('2d');
 const ptex = new THREE.CanvasTexture(pc); ptex.colorSpace = THREE.SRGBColorSpace;
 const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.27 * PH / PW), new THREE.MeshBasicMaterial({ map: ptex, transparent: true, depthTest: false }));
 panel.position.set(0, 0.12, -0.04); panel.rotation.x = -0.6; panel.renderOrder = 20;
 let panelDirty = true, hoverBtn = null;
 const BTNS = [
   ...DESTS.map((d, k) => ({ x: 30 + (k % 3) * 324, y: 84 + Math.floor(k / 3) * 96, w: 308, h: 80, label: d.label, act: () => flyTo(d.id), on: () => currentDest === d.id })),
-  { x: 30, y: 290, w: 230, h: 80, label: 'Namen', act: toggleNames, on: () => showNames },
-  { x: 276, y: 290, w: 230, h: 80, label: 'Heller', act: () => bump(0.5) },
-  { x: 522, y: 290, w: 230, h: 80, label: 'Dunkler', act: () => bump(-0.5) },
+  { x: 30, y: 290 + EX, w: 230, h: 80, label: 'Namen', act: toggleNames, on: () => showNames },
+  { x: 276, y: 290 + EX, w: 230, h: 80, label: 'Heller', act: () => bump(0.5) },
+  { x: 522, y: 290 + EX, w: 230, h: 80, label: 'Dunkler', act: () => bump(-0.5) },
 ];
 function bump(d) { const b = $('bright'); b.value = Math.max(-3, Math.min(3, +b.value + d)); b.oninput({ target: b }); }
 function roundRect(x, y, w, h, r) { px.beginPath(); px.moveTo(x + r, y); px.arcTo(x + w, y, x + w, y + h, r); px.arcTo(x + w, y + h, x, y + h, r); px.arcTo(x, y + h, x, y, r); px.arcTo(x, y, x + w, y, r); px.closePath(); }
@@ -709,10 +798,10 @@ function drawPanel() {
     while (px.measureText(b.label).width > b.w - 28 && fs > 20) { fs -= 2; px.font = `500 ${fs}px "IBM Plex Sans", sans-serif`; }
     px.textAlign = 'center'; px.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 11); px.textAlign = 'left';
   }
-  px.fillStyle = 'rgba(255,196,107,0.10)'; roundRect(30, 384, PW - 60, 72, 14); px.fill();
-  px.fillStyle = '#8f9ab4'; px.font = '500 26px "IBM Plex Sans", sans-serif'; px.fillText('Distanz von Zuhause (Sonne)', 50, 430);
-  px.fillStyle = '#ffd27a'; px.font = '500 38px "IBM Plex Mono", monospace'; px.textAlign = 'right'; px.fillText(lastHome || '–', PW - 50, 432); px.textAlign = 'left';
-  px.save(); px.translate(0, 70);
+  px.fillStyle = 'rgba(255,196,107,0.10)'; roundRect(30, 384 + EX, PW - 60, 72, 14); px.fill();
+  px.fillStyle = '#8f9ab4'; px.font = '500 26px "IBM Plex Sans", sans-serif'; px.fillText('Distanz von Zuhause (Sonne)', 50, 430 + EX);
+  px.fillStyle = '#ffd27a'; px.font = '500 38px "IBM Plex Mono", monospace'; px.textAlign = 'right'; px.fillText(lastHome || '–', PW - 50, 432 + EX); px.textAlign = 'left';
+  px.save(); px.translate(0, 70 + EX);
   px.strokeStyle = 'rgba(150,170,220,0.25)'; px.beginPath(); px.moveTo(30, 400); px.lineTo(PW - 30, 400); px.stroke();
   if (selected) {
     const s = facts(selected);
@@ -723,7 +812,7 @@ function drawPanel() {
     const d = DESTS.find(x => x.id === currentDest);
     px.fillStyle = '#ffc46b'; px.font = '600 36px "IBM Plex Sans Condensed", sans-serif'; px.fillText(d.title, 30, 452);
     px.fillStyle = '#e4e8f3'; px.font = '400 28px "IBM Plex Sans", sans-serif'; wrap(d.text, 30, 500, PW - 60, 40, 6);
-    px.fillStyle = '#8f9ab4'; px.font = '400 24px "IBM Plex Sans", sans-serif'; px.fillText('Linker Stick: fliegen · Rechter Stick: zoomen / drehen · Abzug: Stern wählen', 30, PH - 190);
+    px.fillStyle = '#8f9ab4'; px.font = '400 24px "IBM Plex Sans", sans-serif'; px.fillText('Linker Stick: fliegen · Rechter Stick: zoomen / drehen · Abzug: Stern wählen', 30, PH - 190 - EX);
   }
   px.restore();
   px.strokeStyle = 'rgba(150,170,220,0.25)'; px.beginPath(); px.moveTo(30, PH - 92); px.lineTo(PW - 30, PH - 92); px.stroke();
@@ -788,7 +877,7 @@ function frame() {
     if (ht !== lastHome) { lastHome = ht; $('homeRead').textContent = ht; panelDirty = true; }
     // Ebenen je nach Maßstab ein- und ausblenden
     const nearA = sstep(lg(1 / 500), lg(1 / 90), ls);
-    const farA = 1 - 0.75 * sstep(lg(0.02), lg(0.15), ls);
+    const farA = (1 - 0.75 * sstep(lg(0.02), lg(0.15), ls)) * (1 - sstep(lg(1 / 40000), lg(1 / 150000), ls));
     const minA = 0.03 + 0.11 * sstep(lg(1 / 3000), lg(1 / 200), ls);
     for (const [m, a] of [[nearMat, nearA], [farMat, farA]]) {
       m.uniforms.uCam.value.copy(camLocal); m.uniforms.uPix.value = pix; m.uniforms.uAlpha.value = a; m.uniforms.uMinAlpha.value = minA;
@@ -801,6 +890,13 @@ function frame() {
     modelMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 700), lg(1 / 150), ls)) * (0.35 + 0.65 * sstep(lg(1 / 90000), lg(1 / 14000), ls));
     modelMat.uniforms.uHide.value = sstep(lg(1 / 20000), lg(1 / 4000), ls);
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
+    const Hpx = vr ? 1700 : renderer.domElement.height;
+    objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx;
+    objMat.uniforms.uAlpha.value = sstep(lg(1 / 400), lg(1 / 40), ls);
+    gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
+    gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
+    m31Mat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 5000), ls);
+    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005;
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
     for (const L of labels) {
