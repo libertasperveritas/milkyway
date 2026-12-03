@@ -470,17 +470,7 @@ function initScene() {
     const i = near.byHip.get(+h); if (i === undefined || seen.has(i)) continue; seen.add(i);
     addLabel(name + (near.src[i] === 1 ? ' *' : ''), SUN.clone().add(new THREE.Vector3(near.pos[i * 3], near.pos[i * 3 + 1], near.pos[i * 3 + 2])), [Math.max(0.012, 0.35 / near.dist[i]), 50], { name: true });
   }
-  addLabel('Sonne', SUN.clone(), [0.4, 50], { color: '#ffe08a', weight: 600, name: true });
-  addLabel('Unser Sonnensystem', SUN.clone().add(new THREE.Vector3(0, 6, 0)), [0.012, 2.5], { color: '#ffd27a', weight: 600, size: 54, ang: 0.05, center: 0.5, always: true });
-  { // leuchtender Marker an der Position der Sonne
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.18, 'rgba(255,214,120,0.95)'); g.addColorStop(0.5, 'rgba(255,170,70,0.28)'); g.addColorStop(1, 'rgba(255,150,50,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
-    m.center.set(0.5, 0.5); m.renderOrder = 9; scene.add(m);
-    labels.push({ s: m, pc: SUN.clone(), range: [0.012, 2.5], aspect: 1, ang: 0.045, always: true });
-  }
+  addLabel('Sonne', SUN.clone(), [0.004, 50], { color: '#ffe08a', weight: 600, name: true });
   addLabel('Hyaden', DESTS[3].focus().add(new THREE.Vector3(0, 9, 0)), [0.006, 0.6], { color: '#ffc46b', weight: 600 });
 
   const rc = document.createElement('canvas'); rc.width = rc.height = 128; const rx = rc.getContext('2d');
@@ -501,7 +491,7 @@ function flyTo(id) {
   currentDest = id; setStory(d);
   for (const b of document.querySelectorAll('#dests button')) b.setAttribute('aria-pressed', b.dataset.id === id);
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: 4.2, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? vrAnchor(d.vr) : new THREE.Vector3(),
+  flight = { t: 0, dur: 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? vrAnchor(d.vr) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
   panelDirty = true;
 }
@@ -626,7 +616,7 @@ function flyToStar(sel) {
   const f1 = SUN.clone().add(new THREE.Vector3(S.pos[sel.i * 3], S.pos[sel.i * 3 + 1], S.pos[sel.i * 3 + 2]));
   const s1 = Math.max(nav.scale, sel.set === 'near' ? 0.25 : 0.01);
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: 3, s0: nav.scale, s1, f0: nav.focus.clone(), f1, a0: nav.anchor.clone(), a1: vr ? vrAnchor([0, 0, 0.8]) : new THREE.Vector3(), c0: camera.position.clone(), c1: vr ? null : camera.position.clone().setLength(3) };
+  flight = { t: 0, dur: 6, s0: nav.scale, s1, f0: nav.focus.clone(), f1, a0: nav.anchor.clone(), a1: vr ? vrAnchor([0, 0, 0.8]) : new THREE.Vector3(), c0: camera.position.clone(), c1: vr ? null : camera.position.clone().setLength(3) };
 }
 
 // ---------- VR ----------
