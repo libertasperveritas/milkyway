@@ -189,6 +189,8 @@ const SUPPLEMENT = [
 ];
 
 // ---------- Ziele ----------
+const TOUR_X0 = -16000, TOUR_X1 = 16000, TOUR_V = 50 / 3.26156; // pc, pc pro Sekunde (50 Lj/s)
+let tourOn = false, tourT = 0;
 const TAGS = { mess: 'MESSDATEN', modell: 'MODELL', beides: 'MESSDATEN + MODELL' };
 const DESTS = [
   { id: 'galaxy', label: 'Milchstraße', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 9000, vr: [0, -0.55, 2.3], cam: [0, 2.6, 3.0],
@@ -209,6 +211,8 @@ const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(
   const extra = [
     { id: 'gc', label: 'Galaktisches Zentrum', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 3500, vr: [0, -0.1, 1.7], cam: [0, 1.6, 3.0],
       title: 'Das Zentrum der Milchstraße', text: 'Rund 26.700 Lichtjahre von uns entfernt, im Sternbild Schütze. Hier drängen sich Millionen alter, gelblicher Sterne um das Schwarze Loch Sagittarius A* mit etwa 4 Millionen Sonnenmassen. Der Balken ist die längliche Sternansammlung quer durchs Zentrum. Staub verdeckt den direkten Blick im sichtbaren Licht. Drück die Taste noch einmal für den Infrarot-Blick.', src: 'Entfernung: GRAVITY-Kollaboration 2019. Form von Balken und Zentrum: vereinfachtes Modell.', data: 'modell' },
+    { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
+      title: 'Sternenflug durch die Milchstraße', text: 'Mit 50 Lichtjahren pro Sekunde geradeaus durch die Scheibe: vom äußeren Rand hinter der Sonne an der Sonne vorbei, durch das Zentrum bis zum anderen Rand. Rund 104.000 Lichtjahre, der Flug dauert etwa 35 Minuten. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne bis 9.800 Lj um die Sonne: Gaia DR3. Spiralarme, Balken und Zentrum: Modell.', data: 'beides' },
     { id: 'gcir', label: 'Infrarot-Zentrum', hidden: true, focus: () => new THREE.Vector3(-300, 0, 0), scale: 1 / 500, vr: [0, 0, 1.3], cam: [-3.0, 0.25, 0.01],
       title: 'Das Zentrum im Infrarot', text: 'So sieht das Teleskop 2MASS die Mitte der Milchstraße, ein Ausschnitt von rund 2.700 Lichtjahren: 160.000 echte Sterne im nahen Infrarot, das den Staub durchdringt. Rote Sterne liegen hinter viel Staub, bläuliche davor. Achtung: Die Entfernung der einzelnen Sterne ist unbekannt. Alle stehen hier auf einer Fläche in 26.700 Lichtjahren, auch die vielen Vordergrundsterne.', src: 'Sterne: 2MASS Point Source Catalog (Skrutskie et al. 2006), hellste Sterne bis Ks ≈ 9 mag im Umkreis von 2,9° um Sgr A*. Entfernung: Annahme, nicht gemessen.', data: 'mess' },
     { id: 'pleiades', label: 'Plejaden', focus: () => objPos.pleiades(), scale: 0.1, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
@@ -219,7 +223,7 @@ const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'), e('gcir'));
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'), e('tour'), e('gcir'));
 }
 
 // ---------- Hilfen ----------
@@ -634,19 +638,22 @@ function vrAnchor(off) {
   return h.addScaledVector(f, off[2]).add(new THREE.Vector3(0, off[1], 0));
 }
 function pressDest(id) {
+  if (id === 'tour' && currentDest === 'tour' && (tourOn || flight)) { tourOn = false; flight = null; panelDirty = true; relabel(); return; }
   // Zentrums-Taste: erster Druck fliegt hin, weitere Drücke schalten den Infrarot-Blick ein und aus
   if (id === 'gc' && (currentDest === 'gc' || currentDest === 'gcir')) { flyTo(currentDest === 'gc' ? 'gcir' : 'gc'); return; }
   flyTo(id);
 }
 function destLabel(d) {
+  if (d.id === 'tour') return currentDest === 'tour' && (tourOn || flight) ? 'Sternenflug stoppen' : d.label;
   if (d.id !== 'gc') return d.label;
   return currentDest === 'gcir' ? 'Infrarot aus' : currentDest === 'gc' ? 'Infrarot an' : d.label;
 }
 function flyTo(id) {
   const d = DESTS.find(x => x.id === id); if (!d) return;
-  irOn = id === 'gcir';
+  irOn = id === 'gcir'; tourOn = false;
+  const faceX = irOn || id === 'tour';
   const vr0 = renderer.xr.isPresenting;
-  if (irOn && vr0) {
+  if (faceX && vr0) {
     // Blick aus Richtung Sonne: Rig um den Kopf drehen, bis man in Richtung Zentrum (+x) schaut
     const h = headWorld(new THREE.Vector3()), f = headDir(new THREE.Vector3()); f.y = 0;
     if (f.lengthSq() > 1e-6) { const ang = Math.atan2(f.z, f.x); rig.position.sub(h).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(h); rig.rotation.y += ang; }
@@ -655,8 +662,9 @@ function flyTo(id) {
   const currentDestPrev = currentDest; currentDest = id; setStory(d);
   for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (id === 'gcir' && b.dataset.id === 'gc'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: (id === 'gcir' || (id === 'gc' && currentDestPrev === 'gcir')) ? 5 : 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (irOn ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
+  flight = { t: 0, dur: (id === 'gcir' || (id === 'gc' && currentDestPrev === 'gcir')) ? 5 : 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
+  if (id === 'tour') flight.onDone = () => { tourOn = true; tourT = performance.now(); relabel(); };
   panelDirty = true;
 }
 function stepFlight(dt) {
@@ -680,7 +688,7 @@ function stepFlight(dt) {
   nav.anchor.lerpVectors(flight.a0, flight.a1, e);
   if (flight.c1) { const dir = flight.c0.clone().normalize().lerp(flight.c1.clone().normalize(), e).normalize(); const len = flight.c0.length() + (flight.c1.length() - flight.c0.length()) * e; camera.position.copy(dir.multiplyScalar(len)); }
   applyNav();
-  if (flight.t >= 1) flight = null;
+  if (flight.t >= 1) { const cb = flight.onDone; flight = null; if (cb) cb(); }
 }
 function zoomBy(k, anchorW) {
   flight = null;
@@ -702,7 +710,16 @@ $('bright').oninput = e => { userBoost = +e.target.value; modelMat.uniforms.uBoo
 $('names').onclick = () => toggleNames();
 function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
 $('names').textContent = NAMES_TXT[namesLevel];
+function relabel() { for (const b of document.querySelectorAll('#dests button')) b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); panelDirty = true; }
+function stepTour() {
+  if (!tourOn) return;
+  // echte Zeit statt gedeckelter Bildzeit, damit es auch bei ruckelnder Bildrate 50 Lj/s bleiben
+  const now = performance.now(), dts = Math.min(1, (now - tourT) / 1000); tourT = now;
+  nav.focus.x += TOUR_V * dts; applyNav();
+  if (nav.focus.x >= TOUR_X1) { tourOn = false; relabel(); }
+}
 function scaleText() {
+  if (currentDest === 'tour' && tourOn) return 'Sternenflug: ' + fmtInt(Math.max(0, nav.focus.x - TOUR_X0) * LY) + ' von ' + fmtInt((TOUR_X1 - TOUR_X0) * LY) + ' Lj';
   // Was 1 Meter im Raum gerade bedeutet
   const ly = 1 / nav.scale * LY;
   return '1 m ≙ ' + (ly >= 1000 ? fmtInt(ly) : ly >= 10 ? fmtInt(ly) : fmt(ly, 1)) + ' Lj';
@@ -785,6 +802,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 });
 renderer.domElement.addEventListener('dblclick', () => { if (selected) flyToStar(selected); });
 function flyToStar(sel) {
+  tourOn = false; relabel();
   const S = SETS[sel.set];
   const f1 = SUN.clone().add(new THREE.Vector3(S.pos[sel.i * 3], S.pos[sel.i * 3 + 1], S.pos[sel.i * 3 + 2]));
   const s1 = Math.max(nav.scale, sel.set === 'near' ? 0.25 : 0.01);
@@ -952,7 +970,7 @@ function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (near) {
-    stepFlight(dt);
+    stepFlight(dt); stepTour();
     const vr = renderer.xr.isPresenting;
     if (vr) handleGamepads(dt); else controls.update();
     const pix = vr ? 1.5 : renderer.getPixelRatio();
