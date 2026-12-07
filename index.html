@@ -196,6 +196,11 @@ const SUPPLEMENT = [
 ];
 
 // ---------- Ziele ----------
+// Sagittarius A*: Maßstäbe (Meter pro Parsec) und Grundgrößen
+const EHT_SGRA_PNG = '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';
+const AU_PC = 1 / 206264.8, SGRA_D = 8277, SGRA_M = 4.297e6;     // GRAVITY 2022
+const RG_AU = SGRA_M * 1.4766 / 1.495979e8;                        // GM/c² in AE (≈ 0,042 AE)
+const SGRA_S1 = 1 / (2500 * AU_PC), SGRA_S2 = 1 / (0.6 * AU_PC);  // 1 m ≙ 2.500 AE bzw. 0,6 AE
 const TOUR_X0 = -8178 - 3000, TOUR_X1 = -8178 + 3000, TOUR_V = 50 / 3.26156; // pc, pc pro Sekunde (50 Lj/s)
 let tourOn = false, tourT = 0;
 const TAGS = { mess: 'MESSDATEN', modell: 'MODELL', beides: 'MESSDATEN + MODELL' };
@@ -218,6 +223,10 @@ const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(
   const extra = [
     { id: 'gc', label: 'Galaktisches Zentrum', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 3500, vr: [0, -0.1, 1.7], cam: [0, 1.6, 3.0],
       title: 'Das Zentrum der Milchstraße', text: 'Rund 26.700 Lichtjahre von uns entfernt, im Sternbild Schütze. Hier drängen sich Millionen alter, gelblicher Sterne um das Schwarze Loch Sagittarius A* mit etwa 4 Millionen Sonnenmassen. Der Balken ist die längliche Sternansammlung quer durchs Zentrum. Staub verdeckt den direkten Blick im sichtbaren Licht. Drück die Taste noch einmal für den Infrarot-Blick.', src: 'Entfernung: GRAVITY-Kollaboration 2019. Form von Balken und Zentrum: vereinfachtes Modell.', data: 'modell' },
+    { id: 'sgra', label: 'Schwarzes Loch', focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S1, vr: [0, -0.05, 1.4], cam: [-0.8, 1.0, 3.2],
+      title: 'Sagittarius A*: Sterne um das Schwarze Loch', text: 'Du blickst auf die innersten 0,1 Lichtjahre der Milchstraße. Die S-Sterne kreisen hier um ein unsichtbares Objekt mit 4,3 Millionen Sonnenmassen. S2 braucht 16 Jahre für eine Runde, kommt dem Schwarzen Loch bis auf 120 Astronomische Einheiten nahe und rast dort mit 2,6 % der Lichtgeschwindigkeit. Zeitraffer: 1 Jahr pro Sekunde. Drück die Taste noch einmal für den Schatten.', src: 'Bahnen: GRAVITY-Kollaboration 2022 (S2, S29, S38, S55) und Gillessen et al. 2017 (übrige), gemessen mit VLT und Keck. Masse 4,297 Mio. Sonnenmassen, Abstand 8.277 pc: GRAVITY 2022. Sternfarben grob nach Spektraltyp.', data: 'mess' },
+    { id: 'sgra2', label: 'Schatten', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S2, vr: [0, 0, 1.3], cam: [-0.2, 0.25, 2.4],
+      title: 'Der Schatten von Sagittarius A*', text: 'Das ist das echte Bild des Event Horizon Telescope, aus seinen Messdaten berechnet: ein leuchtender Ring von 51,8 Mikrobogensekunden, so groß wie ein Donut auf dem Mond von der Erde aus gesehen. Der dunkle Schatten ist rund fünfmal so groß wie der Ereignishorizont, weil das Schwarze Loch das Licht um sich herum ablenkt. Der helle Fleck ist ein Hotspot, wie ihn GRAVITY in etwa 50 Minuten umlaufen sah. Bei einem Röntgenflare (Chandra, etwa einmal am Tag) leuchtet die Umgebung auf. Zeitraffer: 1 Minute pro Sekunde.', src: 'Bild: aus den öffentlichen EHT-Messdaten vom 7. April 2017 (EHT-Kollaboration 2022, Datensatz 2022-D02-01) mit der EHT-Software eht-imaging nachgerechnet, Mittel aus 9 Bildrechnungen. Schwarze Kugel: Modell. Hotspot: GRAVITY 2018 (Radius, Umlaufzeit). Röntgenflares: Chandra (Häufigkeit, Stärke), Ablauf im Zeitraffer: Modell.', data: 'beides' },
     { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
       title: 'Sternenflug durch die Milchstraße', text: 'Mit 50 Lichtjahren pro Sekunde geradeaus durch den Bereich, den Gaia vermessen hat: von 9.800 Lichtjahren hinter der Sonne an der Sonne vorbei bis 9.800 Lichtjahre Richtung Zentrum. Rund 19.600 Lichtjahre, der Flug dauert etwa 6,5 Minuten. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne: Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
     { id: 'gcir', label: 'Infrarot-Zentrum', hidden: true, focus: () => new THREE.Vector3(-300, 0, 0), scale: 1 / 500, vr: [0, 0, 1.3], cam: [-3.0, 0.25, 0.01],
@@ -230,7 +239,7 @@ const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'), e('tour'), e('gcir'));
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'), e('sgra'), e('tour'), e('gcir'), e('sgra2'));
 }
 
 // ---------- Hilfen ----------
@@ -631,6 +640,7 @@ function initScene() {
   addLabel('Sonne', SUN.clone(), [0.004, 50], { color: '#ffe08a', weight: 700, ang: 0.055, name: true });
   addLabel('Hyaden', DESTS[3].focus().add(new THREE.Vector3(0, 9, 0)), [0.006, 0.6], { color: '#ffc46b', weight: 600 });
 
+  buildSgrA();
   const rc = document.createElement('canvas'); rc.width = rc.height = 128; const rx = rc.getContext('2d');
   rx.strokeStyle = '#ffc46b'; rx.lineWidth = 7; rx.beginPath(); rx.arc(64, 64, 52, 0, Math.PI * 2); rx.stroke();
   selRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(rc), depthTest: false, transparent: true })); selRing.visible = false; selRing.renderOrder = 11; scene.add(selRing);
@@ -645,12 +655,14 @@ function vrAnchor(off) {
   return h.addScaledVector(f, off[2]).add(new THREE.Vector3(0, off[1], 0));
 }
 function pressDest(id) {
+  if (id === 'sgra' && (currentDest === 'sgra' || currentDest === 'sgra2')) { flyTo(currentDest === 'sgra' ? 'sgra2' : 'sgra'); return; }
   if (id === 'tour' && currentDest === 'tour' && (tourOn || flight)) { tourOn = false; flight = null; panelDirty = true; relabel(); return; }
   // Zentrums-Taste: erster Druck fliegt hin, weitere Drücke schalten den Infrarot-Blick ein und aus
   if (id === 'gc' && (currentDest === 'gc' || currentDest === 'gcir')) { flyTo(currentDest === 'gc' ? 'gcir' : 'gc'); return; }
   flyTo(id);
 }
 function destLabel(d) {
+  if (d.id === 'sgra') return currentDest === 'sgra' ? 'Schatten zeigen' : currentDest === 'sgra2' ? 'S-Sterne zeigen' : d.label;
   if (d.id === 'tour') return currentDest === 'tour' && (tourOn || flight) ? 'Sternenflug stoppen' : d.label;
   if (d.id !== 'gc') return d.label;
   return currentDest === 'gcir' ? 'Infrarot aus' : currentDest === 'gc' ? 'Infrarot an' : d.label;
@@ -667,7 +679,7 @@ function flyTo(id) {
     d._anchor = h.clone().add(new THREE.Vector3(d.vr[2], d.vr[1], 0));
   }
   const currentDestPrev = currentDest; currentDest = id; setStory(d);
-  for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (id === 'gcir' && b.dataset.id === 'gc'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
+  for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (id === 'gcir' && b.dataset.id === 'gc') || (id === 'sgra2' && b.dataset.id === 'sgra'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
   const vr = renderer.xr.isPresenting;
   flight = { t: 0, dur: (id === 'gcir' || (id === 'gc' && currentDestPrev === 'gcir')) ? 5 : 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
@@ -701,7 +713,7 @@ function zoomBy(k, anchorW) {
   flight = null;
   const a = anchorW || nav.anchor;
   nav.focus.add(a.clone().sub(nav.anchor).divideScalar(nav.scale)); nav.anchor.copy(a);
-  nav.scale = Math.min(2, Math.max(1 / 600000, nav.scale * k)); applyNav();
+  nav.scale = Math.min(4e6, Math.max(1 / 600000, nav.scale * k)); applyNav();
 }
 function setStory(d) { $('sTag').textContent = TAGS[d.data] || ''; $('sTag').className = 'tag ' + (d.data || ''); $('sTitle').textContent = d.title; $('sText').textContent = d.text; $('sSrc').textContent = d.src; }
 for (const d of DESTS) { if (d.hidden) continue; const b = document.createElement('button'); b.textContent = d.label; b.dataset.id = d.id; b.setAttribute('aria-pressed', d.id === 'sun'); b.onclick = () => pressDest(d.id); $('dests').append(b); }
@@ -717,6 +729,100 @@ $('bright').oninput = e => { userBoost = +e.target.value; modelMat.uniforms.uBoo
 $('names').onclick = () => toggleNames();
 function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
 $('names').textContent = NAMES_TXT[namesLevel];
+// ---------- Sagittarius A* ----------
+// Bahnelemente: Name, a ["], e, i [°], Ω [°], ω [°], tPeri [Jahr], Spektraltyp grob (B = blau, K/M = rot), K-Helligkeit
+const SSTARS = [
+  ['S2', 0.12495, 0.88441, 134.70, 228.19, 66.25, 2018.3789, 'B', 13.95], ['S38', 0.14254, 0.8145, 166.65, 109.45, 27.17, 2022.7044, 'M', 17.0],
+  ['S29', 0.3975, 0.9693, 144.37, 7.00, 205.79, 2021.4104, 'B', 16.7], ['S55', 0.10440, 0.7267, 158.52, 314.94, 322.78, 2021.6940, 'B', 17.5],
+  ['S1', 0.5950, 0.5560, 119.14, 342.04, 122.30, 2001.80, 'B', 14.7], ['S4', 0.3570, 0.3905, 80.33, 258.84, 290.80, 1957.4, 'B', 14.4],
+  ['S6', 0.6574, 0.8400, 87.24, 85.07, 116.23, 2108.61, 'B', 15.4], ['S8', 0.4047, 0.8031, 74.37, 315.43, 346.70, 1983.64, 'B', 14.5],
+  ['S9', 0.2724, 0.6440, 82.41, 156.60, 150.60, 1976.71, 'B', 15.1], ['S12', 0.2987, 0.8883, 33.56, 230.10, 317.90, 1995.59, 'B', 15.5],
+  ['S13', 0.2641, 0.4250, 24.70, 74.50, 245.20, 2004.86, 'B', 15.8], ['S14', 0.2863, 0.9761, 100.59, 226.38, 334.59, 2000.12, 'B', 15.7],
+  ['S17', 0.3559, 0.3970, 96.83, 191.62, 326.00, 1991.19, 'K', 15.3], ['S18', 0.2379, 0.4710, 110.67, 49.11, 349.46, 1993.86, 'B', 16.7],
+  ['S19', 0.5200, 0.7500, 71.96, 344.60, 155.20, 2005.39, 'K', 16.0], ['S21', 0.2190, 0.7640, 58.80, 259.64, 166.40, 2027.40, 'B', 16.9],
+  ['S31', 0.4490, 0.5497, 109.03, 137.16, 308.00, 2018.07, 'B', 15.7], ['S39', 0.3700, 0.9236, 89.36, 159.03, 23.30, 2000.06, 'B', 16.8],
+  ['S60', 0.3877, 0.7179, 126.87, 170.54, 29.37, 2023.89, 'B', 16.3], ['S175', 0.4140, 0.9867, 88.53, 326.83, 68.52, 2009.51, 'B', 17.5],
+];
+let sgraYear = 2000, sgraMin = 0, sgra = null;
+function buildSgrA() {
+  // Himmelsrichtungen am Ort von Sgr A* in Szenenkoordinaten
+  const ra = 266.41684, de = -29.00781, d = 1e-4, v = (a, b) => new THREE.Vector3(...icrsToScene(a, b, 1));
+  const los = v(ra, de).normalize(), north = v(ra, de + d).sub(v(ra, de)).normalize(), east = v(ra + d / Math.cos(de * Math.PI / 180), de).sub(v(ra, de)).normalize();
+  const g = new THREE.Group(); world.add(g);
+  const asPc = SGRA_D * AU_PC; // 1 Bogensekunde in pc
+  const stars = SSTARS.map(([name, a, e, inc, Om, om, tp, typ, K]) => {
+    const r = Math.PI / 180, I = inc * r, O = Om * r, w = om * r, A = a * asPc;
+    const aAU = a * SGRA_D, P = Math.sqrt(aAU * aAU * aAU / SGRA_M);
+    // Thiele-Innes: x = Dec-Versatz (Nord), y = RA-Versatz (Ost), z = Sichtlinie
+    const TA = A * (Math.cos(w) * Math.cos(O) - Math.sin(w) * Math.sin(O) * Math.cos(I)), TB = A * (Math.cos(w) * Math.sin(O) + Math.sin(w) * Math.cos(O) * Math.cos(I));
+    const TF = A * (-Math.sin(w) * Math.cos(O) - Math.cos(w) * Math.sin(O) * Math.cos(I)), TG = A * (-Math.sin(w) * Math.sin(O) + Math.cos(w) * Math.cos(O) * Math.cos(I));
+    const TC = A * Math.sin(w) * Math.sin(I), TH = A * Math.cos(w) * Math.sin(I);
+    const pos = (t, out) => {
+      const M = 2 * Math.PI * (t - tp) / P; let E = M + e * Math.sin(M); for (let k = 0; k < 8; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+      const X = Math.cos(E) - e, Y = Math.sqrt(1 - e * e) * Math.sin(E);
+      return out.copy(north).multiplyScalar(TA * X + TF * Y).addScaledVector(east, TB * X + TG * Y).addScaledVector(los, TC * X + TH * Y);
+    };
+    const col = typ === 'B' ? [0.7, 0.82, 1.0] : [1.0, 0.68, 0.42];
+    const pts = []; const q = new THREE.Vector3(); for (let k = 0; k <= 360; k++) { const M = k / 360; pos(tp + M * P, q); pts.push(q.x, q.y, q.z); }
+    const lg2 = new THREE.BufferGeometry(); lg2.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const line = new THREE.Line(lg2, new THREE.LineBasicMaterial({ color: new THREE.Color(...col), transparent: true, opacity: name === 'S2' ? 0.75 : 0.32 })); g.add(line);
+    return { name, P, pos, col, K, typ, cur: new THREE.Vector3(), lbl: null };
+  });
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(stars.length * 3), 3));
+  sg.setAttribute('color', new THREE.Float32BufferAttribute(stars.flatMap(s => s.col), 3)); sg.setAttribute('ks', new THREE.Float32BufferAttribute(stars.map(s => s.K - 13), 1));
+  const sp = new THREE.Points(sg, irMat.clone()); sp.material.uniforms.uAlpha.value = 1; sp.frustumCulled = false; g.add(sp);
+  const LR = [SGRA_S1 / 10, SGRA_S1 * 10];
+  for (const st of stars) if (['S2', 'S29', 'S38', 'S55', 'S14', 'S175'].includes(st.name)) st.lbl = addLabel(st.name, st.cur, LR, { color: st.typ === 'B' ? '#bcd4ff' : '#ffc08a', size: 34, ang: 0.022 });
+  addLabel('Sgr A* · 4,3 Mio. Sonnenmassen', new THREE.Vector3(0, 0, 0), LR, { color: '#ffe0a0', size: 34, ang: 0.024 });
+  addLabel('Sternbahnen: Messdaten', new THREE.Vector3(0, 5000 * AU_PC, 0), LR, { color: '#8ee6aa', weight: 600, center: 0.5, always: true });
+  // Schatten-Ebene
+  const h = new THREE.Group(); world.add(h);
+  const ringAU = 51.8e-6 * SGRA_D;                     // Ringdurchmesser aus EHT 2022 in AE
+  const shadowR = Math.sqrt(27) * RG_AU * AU_PC;        // Schattenradius (Modell: nicht rotierendes Loch)
+  const hole = new THREE.Mesh(new THREE.SphereGeometry(shadowR * 0.92, 48, 32), new THREE.MeshBasicMaterial({ color: 0x000000 })); h.add(hole);
+  const tex = (draw, n = 512) => { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  // Echtes EHT-Bild (Graustufen, 150 µas Bildfeld, Norden oben, Osten links), eingefärbt wie im EHT-Bild
+  const ringTex = new THREE.Texture(); ringTex.colorSpace = THREE.SRGBColorSpace;
+  { const img = new Image(); img.onload = () => { const n = 512, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, n, n); const d = x.getImageData(0, 0, n, n);
+      for (let i = 0; i < d.data.length; i += 4) { const v = Math.max(0, d.data[i] / 255 - 0.06) / 0.94;
+        d.data[i] = 255 * Math.min(1, v * 1.15); d.data[i + 1] = 255 * Math.min(1, Math.max(0, v * 1.05 - 0.2)); d.data[i + 2] = 255 * Math.min(1, Math.max(0, v * 1.3 - 0.85)); d.data[i + 3] = 255 * Math.min(1, v * 1.1); }
+      x.putImageData(d, 0, 0); ringTex.image = c; ringTex.needsUpdate = true; };
+    img.src = 'data:image/png;base64,' + EHT_SGRA_PNG; }
+  const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+  ring.scale.setScalar(150e-6 * SGRA_D * AU_PC); ring.renderOrder = 2; h.add(ring);  // Bildfeld 150 µas
+  const glowTex = tex((x, n) => { const gr = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, n, n); }, 128);
+  const hot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff0d0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hot.scale.setScalar(3 * RG_AU * AU_PC); h.add(hot);
+  const xray = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x9a7bff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); xray.scale.setScalar(40 * RG_AU * AU_PC); h.add(xray);
+  const L2 = [2e4, 4e6];
+  addLabel('Bild: EHT-Messdaten April 2017', new THREE.Vector3(0, 0.55 * AU_PC, 0), L2, { color: '#ffc46b', size: 32, center: 0.5, always: true });
+  const flareLbl = addLabel('Röntgenflare (Chandra): bis 100-mal heller', new THREE.Vector3(0, -0.55 * AU_PC, 0), L2, { color: '#b9a6ff', size: 32, center: 0.5, always: true });
+  const hotLbl = addLabel('Hotspot (GRAVITY)', new THREE.Vector3(), L2, { color: '#fff0d0', size: 30, ang: 0.022 });
+  const HS_R = 8 * RG_AU * AU_PC, HS_P = 2 * Math.PI * Math.pow(8, 1.5) * SGRA_M * 4.9255e-6 / 60; // Umlaufzeit in Minuten (≈ 50)
+  sgra = { g, h, stars, sp, hot, xray, flareLbl, hotLbl, north, east, HS_R, HS_P };
+}
+function stepSgrA(dt) {
+  if (!sgra) return;
+  const ls = lg(nav.scale);
+  const aS = sstep(lg(SGRA_S1 / 30), lg(SGRA_S1 / 3), ls) * (1 - sstep(lg(SGRA_S2 / 300), lg(SGRA_S2 / 30), ls)), aH = sstep(lg(SGRA_S2 / 30), lg(SGRA_S2 / 3), ls);
+  sgra.g.visible = aS > 0.01; sgra.h.visible = aH > 0.01;
+  if (sgra.g.visible) {
+    sgraYear += dt; if (sgraYear > 2040) sgraYear = 1995;
+    const pa = sgra.sp.geometry.attributes.position;
+    sgra.stars.forEach((st, k) => { st.pos(sgraYear, st.cur); pa.setXYZ(k, st.cur.x, st.cur.y, st.cur.z); });
+    pa.needsUpdate = true; sgra.sp.material.uniforms.uPix.value = renderer.xr.isPresenting ? 1.5 : renderer.getPixelRatio(); sgra.sp.material.uniforms.uAlpha.value = aS;
+  }
+  if (sgra.h.visible) {
+    sgraMin += dt * 1;   // 1 Minute pro Sekunde
+    const ph = -2 * Math.PI * sgraMin / sgra.HS_P;   // im Uhrzeigersinn am Himmel (GRAVITY 2018)
+    sgra.hot.position.copy(sgra.north).multiplyScalar(Math.cos(ph) * sgra.HS_R).addScaledVector(sgra.east, -Math.sin(ph) * sgra.HS_R);
+    sgra.hotLbl.pc.copy(sgra.hot.position);
+    // Zeitraffer: alle 80 Minuten ein Flare von etwa 25 Minuten (in Wirklichkeit etwa einmal pro Tag)
+    const t = sgraMin % 80, fl = t < 25 ? Math.sin(Math.PI * t / 25) : 0;
+    sgra.xray.material.opacity = 0.55 * fl * aH; sgra.hot.material.opacity = (0.45 + 0.55 * fl) * aH;
+    sgra.flareLbl.s.material.opacity = fl > 0.1 ? 1 : 0;
+  }
+}
 function relabel() { for (const b of document.querySelectorAll('#dests button')) b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); panelDirty = true; }
 function stepTour() {
   if (!tourOn) return;
@@ -727,8 +833,11 @@ function stepTour() {
 }
 function scaleText() {
   if (currentDest === 'tour' && tourOn) return 'Sternenflug: ' + fmtInt(Math.max(0, nav.focus.x - TOUR_X0) * LY) + ' von ' + fmtInt((TOUR_X1 - TOUR_X0) * LY) + ' Lj';
+  if (currentDest === 'sgra' && !flight) return 'Jahr ' + sgraYear.toFixed(1).replace('.', ',') + ' · 1 Jahr pro Sekunde';
+  if (currentDest === 'sgra2' && !flight) return 'Zeitraffer: 1 Minute pro Sekunde';
   // Was 1 Meter im Raum gerade bedeutet
   const ly = 1 / nav.scale * LY;
+  if (ly < 0.2) { const au = 1 / nav.scale / AU_PC; return '1 m ≙ ' + (au >= 10 ? fmtInt(au) : fmt(au, 2)) + ' AE'; }
   return '1 m ≙ ' + (ly >= 1000 ? fmtInt(ly) : ly >= 10 ? fmtInt(ly) : fmt(ly, 1)) + ' Lj';
 }
 
@@ -883,7 +992,7 @@ const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.27 * PH / PW), new 
 panel.position.set(0, 0.12, -0.04); panel.rotation.x = -0.6; panel.renderOrder = 20;
 let panelDirty = true, hoverBtn = null;
 const BTNS = [
-  ...DESTS.filter(d => !d.hidden).map((d, k) => ({ x: 30 + (k % 3) * 324, y: 84 + Math.floor(k / 3) * 96, w: 308, h: 80, get label() { return destLabel(d); }, act: () => pressDest(d.id), on: () => currentDest === d.id || (d.id === 'gc' && currentDest === 'gcir') })),
+  ...DESTS.filter(d => !d.hidden).map((d, k) => ({ x: 30 + (k % 3) * 324, y: 84 + Math.floor(k / 3) * 96, w: 308, h: 80, get label() { return destLabel(d); }, act: () => pressDest(d.id), on: () => currentDest === d.id || (d.id === 'gc' && currentDest === 'gcir') || (d.id === 'sgra' && currentDest === 'sgra2') })),
   { x: 30, y: 290 + EX, w: 230, h: 80, get label() { return NAMES_TXT[namesLevel]; }, act: toggleNames, on: () => showNames },
   { x: 276, y: 290 + EX, w: 230, h: 80, label: 'Heller', act: () => bump(0.5) },
   { x: 522, y: 290 + EX, w: 230, h: 80, label: 'Dunkler', act: () => bump(-0.5) },
@@ -965,7 +1074,7 @@ function handleGamepads(dt) {
         rig.position.sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(head); rig.rotation.y += ang;
       }
       if (Math.abs(ax) < 0.3) snapReady = true;
-      const a = gp.buttons[4] && gp.buttons[4].pressed; if (a && !prevBtn.a) { const k = DESTS.findIndex(x => x.id === currentDest); const vis = DESTS.filter(x => !x.hidden); const k2 = vis.findIndex(x => x.id === (currentDest === 'gcir' ? 'gc' : currentDest)); flyTo(vis[(k2 + 1) % vis.length].id); } prevBtn.a = a;
+      const a = gp.buttons[4] && gp.buttons[4].pressed; if (a && !prevBtn.a) { const k = DESTS.findIndex(x => x.id === currentDest); const vis = DESTS.filter(x => !x.hidden); const k2 = vis.findIndex(x => x.id === (currentDest === 'gcir' ? 'gc' : currentDest === 'sgra2' ? 'sgra' : currentDest)); flyTo(vis[(k2 + 1) % vis.length].id); } prevBtn.a = a;
       const h = panelHit(c); const nb = h ? h.btn : null; if (nb !== hoverBtn) { hoverBtn = nb; panelDirty = true; } c.userData.line.scale.z = h ? h.dist : 4;
     }
   }
@@ -977,7 +1086,7 @@ function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   if (near) {
-    stepFlight(dt); stepTour();
+    stepFlight(dt); stepTour(); stepSgrA(dt);
     const vr = renderer.xr.isPresenting;
     if (vr) handleGamepads(dt); else controls.update();
     const pix = vr ? 1.5 : renderer.getPixelRatio();
