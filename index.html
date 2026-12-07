@@ -228,7 +228,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
 {
   const extra = [
     { id: 'gc', label: 'Galaktisches Zentrum', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 3500, vr: [0, -0.1, 1.7], cam: [0, 1.6, 3.0],
-      title: 'Das Zentrum der Milchstraße', text: 'Rund 26.700 Lichtjahre von uns entfernt, im Sternbild Schütze. Hier drängen sich Millionen alter, gelblicher Sterne um das Schwarze Loch Sagittarius A* mit etwa 4 Millionen Sonnenmassen. Der Balken ist die längliche Sternansammlung quer durchs Zentrum. Staub verdeckt den direkten Blick im sichtbaren Licht. Drück die Taste noch einmal für den Infrarot-Blick. Willst du das Schwarze Loch sehen, zoome weit hinein: in der Brille den rechten Stick nach vorn halten (etwa 10 Sekunden), am Bildschirm mit dem Mausrad oder der Plus-Taste.', src: 'Entfernung: GRAVITY-Kollaboration 2019. Form von Balken und Zentrum: vereinfachtes Modell.', data: 'modell' },
+      title: 'Das Zentrum der Milchstraße', text: 'Rund 26.700 Lichtjahre von uns entfernt, im Sternbild Schütze. Hier drängen sich Millionen alter, gelblicher Sterne um das Schwarze Loch Sagittarius A* mit etwa 4 Millionen Sonnenmassen. Der Balken ist die längliche Sternansammlung quer durchs Zentrum. Staub verdeckt den direkten Blick im sichtbaren Licht. Drück die Taste noch einmal: ein schneller Flug bringt dich direkt vor das Schwarze Loch. Du kannst auch selbst hineinzoomen: in der Brille den rechten Stick nach vorn halten, am Bildschirm mit dem Mausrad oder der Plus-Taste.', src: 'Entfernung: GRAVITY-Kollaboration 2019. Form von Balken und Zentrum: vereinfachtes Modell.', data: 'modell' },
     { id: 'sgra', label: 'Schwarzes Loch', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S1, vr: [0, -0.05, 1.4], cam: [-0.8, 1.0, 3.2],
       title: 'Sagittarius A*: Sterne um das Schwarze Loch', text: 'Du blickst auf die innersten 0,1 Lichtjahre der Milchstraße. Die S-Sterne kreisen hier um ein unsichtbares Objekt mit 4,3 Millionen Sonnenmassen. S2 braucht 16 Jahre für eine Runde, kommt dem Schwarzen Loch bis auf 120 Astronomische Einheiten nahe und rast dort mit 2,6 % der Lichtgeschwindigkeit. Zeitraffer: 1 Jahr pro Sekunde. Zoom weiter hinein, dann siehst du das Schwarze Loch selbst.', src: 'Bahnen: GRAVITY-Kollaboration 2022 (S2, S29, S38, S55) und Gillessen et al. 2017 (übrige), gemessen mit VLT und Keck. Masse 4,297 Mio. Sonnenmassen, Abstand 8.277 pc: GRAVITY 2022. Sternfarben grob nach Spektraltyp.', data: 'mess' },
     { id: 'sgra2', label: 'Schatten', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S2, vr: [0, 0, 1.3], cam: [-0.2, 0.25, 2.4],
@@ -251,7 +251,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Die Säulen der Schöpfung (M16)', text: 'Im Adlernebel, rund 5.700 Lichtjahre entfernt. Drei Säulen aus Gas und Staub, die größte etwa 4 Lichtjahre hoch. Das Licht junger, heißer Sterne frisst sie langsam weg, an den Spitzen entstehen neue Sterne. Gehe in die Lücken zwischen den Säulen: Die Tiefe ist nicht gemessen, die Säulen sind hier Schicht für Schicht nachgebaut.', src: 'Lage: Literatur, Entfernung nach Gaia-Sternhaufen NGC 6611 (rund 1,7 kpc). Form und Farbe: Modell nach den Hubble- und Webb-Aufnahmen, die Tiefe ist erfunden.', data: 'modell' },
     { id: 'crab', label: 'Krebsnebel', focus: () => NEBPOS.crab(), scale: 0.32, vr: [0, -0.05, 1.5], cam: nebCam(NEBPOS.crab(), 1.8),
       title: 'Der Krebsnebel (M1)', text: 'Rund 6.500 Lichtjahre entfernt, die Überreste einer Sternexplosion, die chinesische Astronomen im Jahr 1054 sahen. Rote Gasfäden bilden die Hülle, im Inneren leuchtet blaues Licht schnell fliegender Elektronen. In der Mitte sitzt ein Neutronenstern, der 30-mal pro Sekunde blitzt, hier verlangsamt gezeigt.', src: 'Lage, Entfernung (Gaia-Parallaxe des Pulsars, rund 2 kpc), Größe: Literatur. Gestalt der Fäden und Tiefe: Modell nach Hubble- und Webb-Aufnahmen.', data: 'modell' },
-    { id: 'carina', label: 'Carinanebel', focus: () => NEBPOS.carina(), scale: 0.02, vr: [0, -0.05, 1.5], cam: nebCam(NEBPOS.carina(), 1.8),
+    { id: 'carina', label: 'Carinanebel ♥', focus: () => NEBPOS.carina(), scale: 0.02, vr: [0, -0.05, 1.5], cam: nebCam(NEBPOS.carina(), 1.8),
       title: 'Der Carinanebel (NGC 3372)', text: 'Rund 7.500 Lichtjahre entfernt und etwa 300 Lichtjahre groß, einer der größten Nebel am Himmel. In der Mitte Eta Carinae, ein Stern mit mehr als 100 Sonnenmassen, der kurz vor einer Explosion steht. Dazu zwei große Sternhaufen und Staubsäulen, an deren Spitzen neue Sterne entstehen.', src: 'Lage und Entfernung: Literatur (Davidson & Humphreys, rund 2,35 kpc). Form, Farben und Tiefe: Modell nach Hubble- und Webb-Aufnahmen.', data: 'modell' },
     { id: 'tarantula', label: 'Tarantelnebel', focus: () => NEBPOS.tarantula(), scale: 0.0123, vr: [0, -0.05, 1.5], cam: nebCam(NEBPOS.tarantula(), 1.8),
       title: 'Der Tarantelnebel (30 Doradus)', text: 'In der Großen Magellanschen Wolke, 162.000 Lichtjahre entfernt, und mit rund 650 Lichtjahren der größte bekannte Sternentstehungsnebel der Lokalen Gruppe. In der Mitte der Haufen R136 mit den massereichsten Sternen, die wir kennen, bis zu 200 Sonnenmassen. Aus der Nähe säße er mit Abstand der hellste Nebel am Himmel.', src: 'Lage und Entfernung: Literatur (LMC-Abstand Pietrzyński et al. 2019). Gestalt der Gasfäden und Tiefe: Modell nach Hubble- und Webb-Aufnahmen.', data: 'modell' },
@@ -261,7 +261,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), e('pillars'), e('crab'), e('carina'), e('tarantula'), by('mc'), e('m31'), e('lg'), e('ng'), e('antennae'), e('sgra'), e('tour'), e('gcir'), e('sgra2'), e('sgra3'));
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('sun'), by('hyades'), e('pleiades'), e('orion'), e('pillars'), e('crab'), e('carina'), e('tarantula'), by('mc'), e('m31'), e('lg'), e('ng'), e('antennae'), e('sgra'), e('tour'), e('gcir'), e('sgra2'), e('sgra3'));
 }
 
 // ---------- Hilfen ----------
@@ -427,7 +427,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 6'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 7'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -875,14 +875,14 @@ function pressDest(id) {
   if (id === 'gc' && (currentDest === 'sgra' || currentDest === 'sgra3')) { flyTo('gc'); return; }
   if (id === 'tour' && currentDest === 'tour' && (tourOn || flight)) { tourOn = false; flight = null; panelDirty = true; relabel(); return; }
   // Zentrums-Taste: erster Druck fliegt hin, weitere Drücke schalten den Infrarot-Blick ein und aus
-  if (id === 'gc' && (currentDest === 'gc' || currentDest === 'gcir')) { flyTo(currentDest === 'gc' ? 'gcir' : 'gc'); return; }
+  if (id === 'gc' && currentDest === 'gc') { flyTo('sgra3'); return; }
   flyTo(id);
 }
 function destLabel(d) {
   if (d.id === 'sgra') return currentDest === 'sgra' ? 'Schatten zeigen' : currentDest === 'sgra2' ? 'Interstellar-Ansicht' : currentDest === 'sgra3' ? 'S-Sterne zeigen' : d.label;
   if (d.id === 'tour') return currentDest === 'tour' && (tourOn || flight) ? 'Sternenflug stoppen' : d.label;
   if (d.id !== 'gc') return d.label;
-  return currentDest === 'gcir' ? 'Infrarot aus' : currentDest === 'gc' ? 'Infrarot an' : d.label;
+  return currentDest === 'gc' ? 'Zum Schwarzen Loch' : (currentDest === 'sgra3' || currentDest === 'sgra') ? 'Zurück zum Zentrum' : d.label;
 }
 function flyTo(id) {
   const d = DESTS.find(x => x.id === id); if (!d) return;
@@ -898,7 +898,7 @@ function flyTo(id) {
   const currentDestPrev = currentDest; currentDest = id; setStory(d);
   for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (GCFAM.includes(id) && b.dataset.id === 'gc'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: (id === 'gcir' || (id === 'gc' && currentDestPrev === 'gcir')) ? 5 : 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
+  flight = { t: 0, dur: id === 'sgra3' ? 5 : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9, s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourT = performance.now(); relabel(); };
   panelDirty = true;
