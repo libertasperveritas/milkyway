@@ -405,6 +405,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+const XR_SCALE = 1.3; renderer.xr.setFramebufferScaleFactor(XR_SCALE); renderer.xr.setFoveation(0.25);
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010208);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 500);
@@ -426,7 +427,7 @@ const lg = Math.log10;
 const starVS = `
   attribute vec3 color; attribute float absMag; attribute float unc;
   uniform vec3 uCam; uniform float uPix; uniform float uBoost; uniform float uAlpha; uniform float uMaxSize; uniform float uMinAlpha;
-  varying vec3 vColor; varying float vAlpha;
+  varying vec3 vColor; varying float vAlpha; varying float vGlow;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
@@ -434,16 +435,20 @@ const starVS = `
     float dpc = max(distance(position, uCam), 0.02);
     float m = absMag + 5.0 * log(dpc) / log(10.0) - 5.0;
     float f = pow(10.0, -0.4 * (m - 7.0 - uBoost));
-    gl_PointSize = clamp(3.0 * sqrt(f), 1.5, uMaxSize) * uPix;
+    float base = clamp(3.0 * sqrt(f), 1.5, uMaxSize);
+    vGlow = clamp(log(max(f, 1.0)) * 0.22, 0.0, 1.0);          // nur helle Sterne bekommen ein Leuchten
+    gl_PointSize = base * (1.0 + 2.2 * vGlow) * uPix;
     vAlpha = clamp(f * 3.0, uMinAlpha, 1.0) * uAlpha * (1.0 - 0.6 * unc);
     vColor = color;
   }`;
 const starFS = `
-  varying vec3 vColor; varying float vAlpha;
+  varying vec3 vColor; varying float vAlpha; varying float vGlow;
   void main(){
     float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
-    float core = exp(-r * r * 7.0); float halo = exp(-r * 2.6) * 0.45;
-    gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.5), (core + halo) * vAlpha);
+    float k = 1.0 + 2.2 * vGlow, rc = r * k;                  // Kern bleibt so groß wie vorher
+    float core = exp(-rc * rc * 7.0); float halo = exp(-rc * 2.6) * 0.45;
+    float glow = vGlow * 0.35 * exp(-r * 4.0) * (1.0 - r);    // weiches Leuchten bis zum Rand
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.5), (core + halo + glow) * vAlpha);
   }`;
 function starMaterial() {
   return new THREE.ShaderMaterial({ uniforms: { uCam: { value: new THREE.Vector3() }, uPix: { value: 1 }, uBoost: { value: 0 }, uAlpha: { value: 1 }, uMaxSize: { value: 26 }, uMinAlpha: { value: 0.14 } },
@@ -868,7 +873,7 @@ function stepSgrA(dt) {
     sgraYear += dt; if (sgraYear > 2040) sgraYear = 1995;
     const pa = sgra.sp.geometry.attributes.position;
     sgra.stars.forEach((st, k) => { st.pos(sgraYear, st.cur); pa.setXYZ(k, st.cur.x, st.cur.y, st.cur.z); });
-    pa.needsUpdate = true; sgra.sp.material.uniforms.uPix.value = renderer.xr.isPresenting ? 1.5 : renderer.getPixelRatio(); sgra.sp.material.uniforms.uAlpha.value = aS;
+    pa.needsUpdate = true; sgra.sp.material.uniforms.uPix.value = renderer.xr.isPresenting ? 1.5 * XR_SCALE : renderer.getPixelRatio(); sgra.sp.material.uniforms.uAlpha.value = aS;
   }
   if (sgra.h.visible) {
     sgraMin += dt * 1;   // 1 Minute pro Sekunde
@@ -994,11 +999,26 @@ async function checkVR() {
   catch (e) { return no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); }
 }
 let xrSession = null, desktopCam = null;
+// Bildrate: 90 Hz versuchen, bei Ruckeln zurück auf 72 Hz
+const fps = { hz: 72, t0: 0, n: 0, slow: 0, tried: false };
+function startFps(s) {
+  fps.hz = 72; fps.n = 0; fps.slow = 0; fps.t0 = performance.now(); fps.tried = false;
+  const r = s.supportedFrameRates; if (!r || !s.updateTargetFrameRate) return;
+  if ([...r].includes(90)) s.updateTargetFrameRate(90).then(() => { fps.hz = 90; fps.t0 = performance.now(); fps.n = 0; }).catch(() => {});
+}
+function checkFps() {
+  if (!xrSession || fps.hz !== 90) return;
+  fps.n++; const now = performance.now(), span = now - fps.t0;
+  if (span < 3000) return;
+  const rate = fps.n * 1000 / span; fps.n = 0; fps.t0 = now;
+  fps.slow = rate < 82 ? fps.slow + 1 : 0;
+  if (fps.slow >= 2) { fps.hz = 72; xrSession.updateTargetFrameRate(72).catch(() => {}); }
+}
 const XR_INIT = { optionalFeatures: ['local-floor', 'bounded-floor'] };
 async function beginXR(s) {
   if (xrSession) { try { s.end(); } catch (e) {} return; }
   xrSession = s; desktopCam = camera.position.clone();
-  await renderer.xr.setSession(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
+  await renderer.xr.setSession(s); renderer.xr.setFoveation(0.25); startFps(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
   camera.position.set(0, 0, 0);
   if (!near) showVrLoading();
   setTimeout(() => { const d = DESTS.find(x => x.id === currentDest); nav.anchor.copy(vrAnchor(d.vr)); applyNav(); }, 300);
@@ -1143,12 +1163,13 @@ function handleGamepads(dt) {
 const clock = new THREE.Clock(); const v3 = new THREE.Vector3(); const camW = new THREE.Vector3(); let lastScaleText = '', lastHome = '';
 function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt(ly, 2)) + ' Lj'; }
 function frame() {
+  checkFps();
   const dt = Math.min(0.05, clock.getDelta());
   if (near) {
     stepFlight(dt); stepTour(); stepSgrA(dt);
     const vr = renderer.xr.isPresenting;
     if (vr) handleGamepads(dt); else controls.update();
-    const pix = vr ? 1.5 : renderer.getPixelRatio();
+    const pix = vr ? 1.5 * XR_SCALE : renderer.getPixelRatio();
     headWorld(camW);
     const s = nav.scale, ls = lg(s);
     const camLocal = helio.worldToLocal(camW.clone());
