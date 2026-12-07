@@ -222,6 +222,8 @@ const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(
       title: 'Der Schatten von Sagittarius A*', text: 'Das ist das echte Bild des Event Horizon Telescope, aus seinen Messdaten berechnet: ein leuchtender Ring von 51,8 Mikrobogensekunden, so groß wie ein Donut auf dem Mond von der Erde aus gesehen. Der dunkle Schatten ist rund fünfmal so groß wie der Ereignishorizont, weil das Schwarze Loch das Licht um sich herum ablenkt. Der helle Fleck ist ein Hotspot, wie ihn GRAVITY in etwa 50 Minuten umlaufen sah. Bei einem Röntgenflare (Chandra, etwa einmal am Tag) leuchtet die Umgebung auf. Zeitraffer: 1 Minute pro Sekunde.', src: 'Bild: aus den öffentlichen EHT-Messdaten vom 7. April 2017 (EHT-Kollaboration 2022, Datensatz 2022-D02-01) mit der EHT-Software eht-imaging nachgerechnet, Mittel aus 9 Bildrechnungen. Schwarze Kugel: Modell. Hotspot: GRAVITY 2018 (Radius, Umlaufzeit). Röntgenflares: Chandra (Häufigkeit, Stärke), Ablauf im Zeitraffer: Modell.', data: 'beides' },
     { id: 'sgra3', label: 'Interstellar-Ansicht', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S3, vr: [0, 0, 1.4], cam: [0, 0.08, 1.6],
       title: 'Das Schwarze Loch Sagittarius A*', text: 'So würdest du das Schwarze Loch aus der Nähe sehen, wenn eine flache, heiße Gasscheibe es umkreist. Alle Größen folgen aus der gemessenen Masse: Der Ereignishorizont misst 25 Millionen km, der Schatten 66 Millionen km, kleiner als die Bahn des Merkur. Die Scheibe beginnt 38 Millionen km vom Zentrum und dreht sich innen in 33 Minuten einmal herum, außen langsamer (Zeitraffer: 1 Minute pro Sekunde). Die Schwerkraft biegt das Licht: Die Rückseite der Scheibe erscheint als Bogen über und unter dem Schatten, die Sterne dahinter werden verzerrt. Genau so wurde Gargantua im Film berechnet. Beim echten Sgr A* schauen wir aber fast von oben drauf und das Gas ist eine dünne, heiße Wolke, deshalb sieht das EHT-Bild wie ein Ring aus. Wie beim Film fehlt hier der Effekt, dass die auf dich zukommende Seite heller leuchtet.', src: 'Lichtablenkung: allgemeine Relativitätstheorie (Schwarzschild-Loch), hier für jeden Bildpunkt berechnet. Masse 4,297 Mio. Sonnenmassen (GRAVITY 2022), daraus Horizont, Schatten, Scheiben-Innenrand (6 GM/c²) und Umlaufzeiten. Ob es die Scheibe so gibt, ihre Neigung und Farben: Modell. Vorbild: James et al. 2015 (Interstellar).', data: 'modell' },
+    { id: 'lg', label: 'Lokale Gruppe', focus: () => objPos.m31().multiplyScalar(0.5), scale: 1 / 5e5, vr: [0, -0.1, 1.5], cam: [0.4, 0.3, 0.9],
+      title: 'Die Lokale Gruppe', text: 'Unsere Heimat im Universum: rund 3 Millionen Lichtjahre Durchmesser, zusammengehalten von der Schwerkraft. Zwei große Spiralgalaxien dominieren sie, die Milchstraße und Andromeda (M31), dazu kommt der Dreiecksnebel (M33). Um sie kreisen über 700 kleine Zwerggalaxien aus der Datenbank, die du hier als Lichtpunkte siehst. Blau schimmern Zwerge mit Gas, gelb die alten ohne Gas. Andromeda fliegt mit etwa 110 km/s auf uns zu. Zoom heran, dann siehst du die Galaxien selbst.', src: 'Orte, Entfernungen, Helligkeiten und Größen: Local Volume Database (Pace 2025, gesammelte Messungen aus der Fachliteratur). M31 und M33: McConnachie 2012. Das Aussehen von M31 und M33 ist ein Modell. Zwerge sind als Lichtpunkte mit ihrer gemessenen Größe gezeichnet.', data: 'beides' },
     { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
       title: 'Sternenflug durch die Milchstraße', text: 'Mit 50 Lichtjahren pro Sekunde geradeaus durch den Bereich, den Gaia vermessen hat: von 9.800 Lichtjahren hinter der Sonne an der Sonne vorbei bis 9.800 Lichtjahre Richtung Zentrum. Rund 19.600 Lichtjahre, der Flug dauert etwa 6,5 Minuten. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne: Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
     { id: 'gcir', label: 'Infrarot-Zentrum', hidden: true, focus: () => new THREE.Vector3(-300, 0, 0), scale: 1 / 500, vr: [0, 0, 1.3], cam: [-3.0, 0.25, 0.01],
@@ -234,7 +236,7 @@ const objPos = { orion: () => posOf(209.01, -19.38, 412), pleiades: () => posOf(
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'), e('sgra'), e('tour'), e('gcir'), e('sgra2'), e('sgra3'));
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('arm'), by('sun'), by('hyades'), e('pleiades'), e('orion'), by('mc'), e('m31'), e('lg'), e('sgra'), e('tour'), e('gcir'), e('sgra2'), e('sgra3'));
 }
 
 // ---------- Hilfen ----------
@@ -515,7 +517,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { when: o.when, s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -544,6 +546,52 @@ function cloudBuilder() {
   return { add(x, y, z, c, size, a) { P.push(x, y, z); C.push(c[0], c[1], c[2]); Z.push(size); A.push(a); },
     geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.Float32BufferAttribute(Z, 1)); g.setAttribute('alpha', new THREE.Float32BufferAttribute(A, 1)); return g; } };
 }
+const lgVS = `
+  attribute float mv; attribute float rpc; attribute float hi; attribute float dist;
+  uniform float uH; uniform float uAlpha; uniform float uDmax;
+  varying vec3 vColor; varying float vAlpha;
+  void main(){
+    vec4 q = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * q;
+    float sc = length(modelViewMatrix[0].xyz);
+    float px = rpc * 3.5 * sc * projectionMatrix[1][1] * uH * 0.5 / max(-q.z, 0.01);
+    float br = clamp((-mv - 5.0) / 15.0, 0.0, 1.0);
+    float minPx = 2.5 + 5.0 * br;
+    gl_PointSize = clamp(max(px, minPx), 1.0, 160.0);
+    float big = px > minPx ? clamp(minPx * 3.0 / px, 0.05, 1.0) : 1.0;
+    vAlpha = uAlpha * (0.3 + 0.7 * br) * big * (1.0 - smoothstep(30.0, 140.0, px)) * (1.0 - smoothstep(0.8 * uDmax, uDmax, dist));
+    vColor = hi > 0.5 ? vec3(0.72, 0.84, 1.0) : vec3(1.0, 0.86, 0.62);
+  }`;
+const lgFS = `
+  varying vec3 vColor; varying float vAlpha;
+  void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vColor, (exp(-r * r * 3.2) + 0.6 * exp(-r * r * 40.0)) * vAlpha); }`;
+function buildLG() {
+  const { n, cols } = lgD;
+  const g = new THREE.BufferGeometry(), P = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { P[i * 3] = cols.x[i]; P[i * 3 + 1] = cols.y[i]; P[i * 3 + 2] = cols.z[i]; }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('mv', new THREE.BufferAttribute(cols.mv, 1)); g.setAttribute('rpc', new THREE.BufferAttribute(cols.rpc, 1)); g.setAttribute('hi', new THREE.BufferAttribute(cols.hi, 1)); g.setAttribute('dist', new THREE.BufferAttribute(cols.d, 1));
+  lgMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 }, uAlpha: { value: 1 }, uDmax: { value: 1.2e6 } }, vertexShader: lgVS, fragmentShader: lgFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  lgPts = new THREE.Points(g, lgMat); lgPts.frustumCulled = false; helio.add(lgPts);
+  const LABELS = [[0, "Milchstraße"], [4, "Sagittarius"], [19, "LMC"], [23, "SMC"], [26, "Ursa Minor"], [31, "Draco"], [34, "Sculptor"], [36, "Sextans"], [42, "Carina"], [50, "Antlia II"], [55, "Fornax"], [64, "Leo II"], [65, "Canes Venatici I"], [67, "Leo I"], [75, "NGC 6822"], [79, "NGC 185"], [86, "IC 1613"], [87, "NGC 147"], [101, "IC 10"], [104, "M 32"], [107, "M 31"], [111, "M 33"], [114, "Andromeda VII"], [117, "NGC 205"], [124, "WLM"], [128, "NGC 3109"], [132, "Sextans B"], [133, "Sextans A"], [138, "NGC 55"], [139, "IC 5152"], [142, "NGC 300"], [147, "UKS 2323-326"], [149, "IC 3104"], [152, "IC 4662"], [155, "DDO 125"], [157, "UGC 8508"], [158, "DDO 99"], [161, "ESO 274-001"], [162, "NGC 4190"], [163, "DDO 190"], [165, "NGC 4214"], [167, "NGC 4163"], [170, "DDO 147"], [173, "DDO 44"], [174, "UGCA 86"], [175, "NGC 404"], [176, "NGC 1560"], [180, "DDO 181"], [183, "ESO 222-010"], [185, "NGC 5206"], [186, "ESO 383-087"], [187, "NGC 1569"], [190, "NGC 5237"], [192, "NGC 3741"], [193, "UGCA 92"], [195, "NGC 2366"], [198, "DDO 183"], [199, "ESO 321-014"], [206, "UGCA 105"], [207, "ESO 325-011"], [211, "DDO 6"], [213, "NGC 5253"], [215, "UGC 8833"], [216, "HIPASS J1247-77"], [217, "Holmberg II"], [220, "DDO 78"], [227, "NGC 6789"], [228, "Camelopardalis A"], [230, "UGC 4483"], [232, "KKs 59"], [239, "PGC 51659"], [244, "NGC 7793"], [245, "KDG 63"], [248, "F8D1"], [249, "KDG 61"], [250, "NGC2976"], [251, "NGC 5102"], [253, "DDO 53"], [256, "UGC 5497"], [259, "NGC 247"], [262, "NGC 5011C"], [264, "ESO 269-058"], [265, "IKN"], [266, "KDG 64"], [272, "ESO 324-024"], [278, "KK 77"], [279, "ESO 269-066"], [282, "d0958+66"], [283, "KK 197"], [287, "Holmberg IX"], [289, "NGC 3077"], [291, "CenA-MM-Dw3"], [294, "NGC 4151"], [296, "CenA-MM-Dw1"], [299, "ESO 272-025"], [302, "DDO 82"], [303, "IC 2574"], [305, "KK 196"], [308, "Holmberg I"], [309, "NGC 625"], [311, "DDO 154"], [315, "LV J1228+4358"], [317, "KK 35"], [321, "NGC 4424"], [326, "CGCG 189-050"], [327, "NGC 1042"], [330, "UGC 6541"], [331, "DDO 167"], [332, "DDO 168"], [333, "NGC 4449"], [334, "NGC 2915"], [335, "UGC 8638"], [336, "NGC 1313"], [337, "NGC 4244"], [343, "IC 4182"], [344, "IC 4316"], [348, "UGCA 442"], [350, "NGC 4068"], [351, "DDO 169"], [353, "NGC 4236"], [354, "UGC 2773"], [355, "UGC 7929"], [356, "ESO 384-016"], [359, "Cassiopea dIrr 1"], [362, "NGC 5238"], [364, "ESO 245-005"], [365, "IC 3687"], [366, "UGC 8215"], [367, "NGC 5204"], [368, "UGC 7596"], [369, "ESO 444-084"], [370, "MCG+09-20-131"], [371, "UGC 6757"], [372, "ESO 059-001"], [373, "UGC 6456"], [374, "DDO 127"], [376, "UGC 8245"], [378, "UGC 7605"], [379, "KK 200"], [380, "NGC 4395"], [381, "ESO219-010"], [382, "KKH 18"], [383, "NGC 5264"], [386, "UGC 685"], [387, "DDO 165"], [388, "KDG 215"], [389, "KK 177"], [390, "MCG+06-27-017"], [391, "DDO 133"], [394, "NGC 59"], [395, "PGC 170257"], [396, "PGC 725719"], [397, "DDO 226"], [399, "DDO 126"], [402, "KK 208"], [406, "ESO 115-021"], [409, "NGC 5068"], [410, "PGC 39646"], [411, "IC 4247"], [412, "UGC 7636"], [413, "UGC 1281"], [414, "KKH 5"], [415, "NGC 3738"], [416, "PGC 20125"], [418, "NGC 5408"], [419, "AGC 238890"], [420, "NGC 784"], [422, "UGCA 365"], [423, "ESO 379-007"], [424, "ESO 381-018"], [425, "UGC 7242"], [426, "ESO 215-009"], [427, "ESO 379-024"], [428, "ESO 381-020"], [432, "IC 5052"], [433, "PGC 138836"], [434, "NGC1311"], [436, "KKH 12"], [437, "dw1343+58"], [438, "HIPASS J1133-32"], [440, "KK 16"], [443, "NGC4765"], [445, "UGCA 281"], [447, "NGC 1705"], [448, "UGCA 319"], [449, "HIZSS-021"], [450, "UGC 9405"], [451, "UGC 2905"], [452, "ESO 137-018"], [453, "ESO 154-023"], [455, "KK 182"], [461, "ESO 320-014"], [462, "KK 144"], [463, "DDO 161"], [464, "ESO 199-007"], [465, "NGC 5023"], [466, "ESO 121-020"], [468, "KKH 11"], [469, "SBS 1224+533"], [470, "IC1959"], [472, "LV J1241+3251"], [473, "NGC 6503"], [477, "NGC 4455"], [480, "NGC4707"], [482, "UGC 11411"], [483, "NGC 45"], [484, "PGC1242"], [486, "UGC 2716"], [487, "NGC 5477"], [488, "NGC 5474"], [489, "UGC 288"], [493, "Holm IV"], [494, "NGC 4627"], [495, "NGC 4248"], [496, "UGC 8882"], [497, "NGC 5585"], [498, "dw0237p3855"], [501, "UGC 7950"], [502, "N1291-DW3"], [503, "UGC 2684"], [505, "Andromeda IV"], [506, "NGC 672"], [508, "KK 176"], [509, "KKH 34"], [511, "UGC 7356"], [512, "ESO 472-015"], [514, "NGC 24"], [522, "UGC 4918"], [524, "UGC 1104"], [525, "MAPS 1249+44"], [526, "NGC 5194"], [527, "UGCA 337"], [528, "GALFA Dw3"], [529, "NGC 4242"], [531, "NGC 4618"], [532, "NGC 5195"], [533, "ESO 301-010"], [534, "Cepheus1"], [535, "PGC 166192"], [536, "PGC 166193"], [537, "PGC 2601822"], [542, "BTS151"], [543, "KK 151"], [544, "NGC 1800"], [547, "UGC 64"], [554, "LV J1218+4655"], [555, "N1291-DW4"], [557, "NGC 4517"], [558, "dw1227p0136"], [559, "KDG 171"], [561, "NGC 2188"], [563, "LeG17"], [564, "UGC 5086"], [566, "dw0138+1458"], [567, "KDG010"], [572, "MCG-04-31-038"], [575, "UGC 8313"], [576, "ESO 301-007"], [577, "dw1240-1118"], [579, "ESO364-029"], [580, "MAGE J0609-3225"], [581, "UGC 5423"], [582, "UGC07678"], [583, "JKB129"], [585, "dw1000-0741"], [586, "Pisces B"], [587, "UGC 5983"], [589, "dw1007m0715"], [591, "KKSG 32"], [592, "CGCG 217-018"], [593, "KDG 56"], [596, "N1291-DW8"], [597, "UGC 1176"], [598, "UGC 12894"], [599, "NGC 4592"], [600, "NGC 1592"], [601, "KK 70"], [603, "LV J1157+5638"], [609, "KK 69"], [610, "dw1000m0821"], [611, "ESO 300-016"], [612, "NGC 925"], [614, "LSBC D565-09"], [616, "NGC 4594-DW1"], [617, "dw1231p0140"], [618, "dw0136p1628"], [619, "dw1119p1404"], [620, "KK 93"], [621, "DDO 153"], [623, "KKSG 31"], [624, "KKSG 33"], [625, "KKSG 37"], [626, "LV J1235-1104"], [627, "PGC 42730"], [628, "UGCA 287"], [630, "KKSG 18"], [631, "MCG -01-26-009"], [632, "dw1118p1233"], [633, "ESO104-044"], [635, "NGC4861"], [636, "PGC 101479"], [637, "UGCA 309"], [638, "KK 152"], [639, "dw0132+1422"], [640, "dw0134+1438"], [643, "dw0507m3744"], [644, "NGC 2683"], [646, "KKSG 29"], [647, "ESO 290-028"], [648, "ESO 346-007"], [651, "ESO 273-014"], [653, "PGC 34671"], [654, "IC 2791"], [655, "NGC 891"], [656, "KKSG 17"], [657, "NGC 3351"], [658, "UGC 1807"], [659, "KK96"], [660, "LeG13"], [664, "dw0508m3808"], [665, "UGC 1171"], [666, "Leo I 09"], [669, "KK94"], [670, "LeG09"], [672, "KKSG 20"], [673, "UGC 3600"], [675, "[TT2009] 25"], [676, "[TT2009] 30"], [677, "LeG26"], [678, "DDO 46"], [679, "N1291-DW5"], [680, "IC239"], [681, "UGC 2157"], [684, "NGC 3377"], [685, "NGC 3384"], [686, "IC 2782"], [687, "NGC 1792"], [690, "dw0134p1544"], [700, "NGC 3521-sat"], [702, "UGC 2165"], [706, "NGC 3593"], [709, "LSBC D640-11"], [711, "NGC 1827"], [714, "LeG16"], [715, "NGC 3628"], [716, "IC 2787"], [718, "NGC 4562"], [719, "UGC 7490"], [720, "IC 2684"], [721, "dw1044p1356"], [722, "dw1114p1238"], [723, "dw1119p1417"], [724, "dw1120p1337"], [725, "dw1123p1342"], [728, "dw0240p3854"], [730, "UGC 3698"], [732, "dw1051p1406"], [733, "dw1052p1102"], [734, "FS04"], [735, "LeG05"], [736, "NGC 3412"], [738, "UGC 5812"], [739, "UGC 5944"], [740, "dw1110+0037"], [746, "dw0240p3922"], [747, "KKSG 22"], [748, "dw1122p1258"], [749, "dw0235p3850"], [752, "dw1119p1157"], [753, "dw1119p1419"], [754, "IC3571"], [757, "NGC 3489"], [758, "dw1234p2531"], [763, "NGC 3623"], [765, "NGC 3521-dwTBG"], [766, "dw0241p3904"], [767, "dw1048p1407"]];
+  for (const [i, name] of LABELS) {
+    const big = cols.mv[i] < -14.5, d = cols.d[i];
+    addLabel(name, new THREE.Vector3(cols.x[i], cols.y[i] + Math.max(cols.rpc[i] * 2.5, d * 0.012), cols.z[i]).add(SUN), [1 / 6e6, d > 1.3e6 ? 1 / 3.5e6 : big ? 1 / 40000 : 1 / 150000], { color: big ? '#cfd8ff' : '#a9b4d6', size: big ? 34 : 28, ang: big ? 0.026 : 0.02, center: 0.5, minor: !big });
+  }
+  // M33 (Dreiecksnebel) als Modellscheibe: Neigung 56°, Radius 8,5 kpc
+  const m = cloudBuilder(); const c3 = posOf(133.61, -31.33, 809000);
+  const u = c3.clone().sub(SUN).normalize(), e1 = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 1, 0)).normalize(), e2 = new THREE.Vector3().crossVectors(u, e1).normalize();
+  const inc = 56 * Math.PI / 180, nn = u.clone().multiplyScalar(Math.cos(inc)).addScaledVector(e2, Math.sin(inc)).normalize(), w = new THREE.Vector3().crossVectors(nn, e1).normalize();
+  const put = (a, b, h, col, size, al) => m.add(c3.x + a * e1.x + b * w.x + h * nn.x, c3.y + a * e1.y + b * w.y + h * nn.y, c3.z + a * e1.z + b * w.z + h * nn.z, col, size, al);
+  const tanP = Math.tan(20 * Math.PI / 180);
+  for (let k = 0; k < 700; k++) { const v = [gauss() * 450, gauss() * 450, gauss() * 300]; put(v[0], v[1], v[2], [1.0, 0.86, 0.6], 170 + rng() * 120, 0.05 + rng() * 0.04); }
+  for (let k = 0; k < 15000; k++) {
+    let R, phi; if (rng() < 0.25) { R = 400 + rng() * 2500; phi = rng() * Math.PI * 2; } else { do { R = 600 - Math.log(1 - rng()) * 2300; } while (R > 8500); phi = (rng() < 0.5 ? 0 : Math.PI) + Math.log(R / 800) / tanP + gauss() * 0.3; }
+    const young = rng() < 0.6, hii = young && rng() < 0.12;
+    put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 220, hii ? [1.0, 0.4, 0.6] : young ? [0.62, 0.78, 1.0] : [0.92, 0.86, 0.76], 100 + rng() * 110, 0.03 + rng() * 0.03);
+  }
+  m33Mat = objMat.clone(); m33Pts = new THREE.Points(m.geo(), m33Mat); m33Pts.frustumCulled = false; world.add(m33Pts);
+  addLabel('Dreiecksnebel (M33) · 2,7 Mio. Lj', c3.clone().add(new THREE.Vector3(0, 11000, 0)), [1 / 6e6, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+}
 function buildObjects() {
   objMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 }, uAlpha: { value: 0 } }, vertexShader: objVS, fragmentShader: objFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   m31Mat = objMat.clone(); gcMat = objMat.clone();
@@ -571,6 +619,7 @@ function buildObjects() {
   gcPts = new THREE.Points(gcb.geo(), gcMat); gcPts.frustumCulled = false; world.add(gcPts);
   addLabel('Sagittarius A* (Schwarzes Loch)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
   objPts = new THREE.Points(o.geo(), objMat); objPts.frustumCulled = false; world.add(objPts);
+  buildLG();
   // Andromeda-Galaxie (Modell)
   const m = cloudBuilder(); const c2 = objPos.m31();
   const u = c2.clone().sub(SUN).normalize(); const e1 = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 1, 0)).normalize(); const e2 = new THREE.Vector3().crossVectors(u, e1).normalize();
@@ -587,7 +636,7 @@ function buildObjects() {
     put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 350, col, 200 + rng() * 220, 0.03 + rng() * 0.03);
   }
   m31Pts = new THREE.Points(m.geo(), m31Mat); m31Pts.frustumCulled = false; world.add(m31Pts);
-  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 600000, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 6e6, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
 }
 
 function initScene() {
@@ -663,6 +712,7 @@ function vrAnchor(off) {
   const h = headWorld(new THREE.Vector3()); const f = headDir(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
   return h.addScaledVector(f, off[2]).add(new THREE.Vector3(0, off[1], 0));
 }
+const MIN_SCALE = 1 / 6e6;
 const GCFAM = ['gc', 'gcir', 'sgra', 'sgra2', 'sgra3'];
 function pressDest(id) {
   if (id === 'gc' && (currentDest === 'sgra' || currentDest === 'sgra3')) { flyTo('gc'); return; }
@@ -723,7 +773,7 @@ function zoomBy(k, anchorW) {
   flight = null;
   const a = anchorW || nav.anchor;
   nav.focus.add(a.clone().sub(nav.anchor).divideScalar(nav.scale)); nav.anchor.copy(a);
-  nav.scale = Math.min(4e6, Math.max(1 / 600000, nav.scale * k)); applyNav();
+  nav.scale = Math.min(4e6, Math.max(MIN_SCALE, nav.scale * k)); applyNav();
 }
 function setStory(d) { $('sTag').textContent = TAGS[d.data] || ''; $('sTag').className = 'tag ' + (d.data || ''); $('sTitle').textContent = d.title; $('sText').textContent = d.text; $('sSrc').textContent = d.src; }
 for (const d of DESTS) { if (d.hidden) continue; const b = document.createElement('button'); b.textContent = d.label; b.dataset.id = d.id; b.setAttribute('aria-pressed', d.id === 'sun'); b.onclick = () => pressDest(d.id); $('dests').append(b); }
@@ -1206,11 +1256,14 @@ function frame() {
     modelMat.uniforms.uAlpha.value *= 1 - 0.85 * irFade;
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
     const Hpx = vr ? 1700 : renderer.domElement.height;
-    objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx;
+    objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; m33Mat.uniforms.uH.value = Hpx;
+    modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
+    lgMat.uniforms.uDmax.value = 1.2e6 * (1 + 12 * sstep(lg(1 / 2.5e6), lg(1 / 6e6), ls)); lgMat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 3000), ls); lgPts.visible = lgMat.uniforms.uAlpha.value > 0.005;
+    m33Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls); m33Pts.visible = m33Mat.uniforms.uAlpha.value > 0.005;
     objMat.uniforms.uAlpha.value = sstep(lg(1 / 400), lg(1 / 40), ls);
     gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
     gcMat.uniforms.uAlpha.value *= 1 - irFade; gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
-    m31Mat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 5000), ls);
+    m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);
     objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005;
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
@@ -1232,5 +1285,5 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
