@@ -104,7 +104,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
 
 <div class="top">
   <div class="brand">
-    <h1>Milchstraßenflug</h1>
+    <h1>Milchstraßenflug <small id="ver" style="font:400 11px var(--font-ui);opacity:.6;margin-left:6px"></small></h1>
     <p>Gaia-DR3- und 2MASS-Messdaten im Modell der Milchstraße</p>
     <p class="credit">Sterndaten: ESA/Gaia/DPAC (CC BY-SA 3.0 IGO) · Entfernungen: Bailer-Jones et al. 2021 · Infrarot: 2MASS (UMass/IPAC-Caltech, NASA/NSF)</p>
   </div>
@@ -412,7 +412,16 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const XR_SCALE = 1.3; renderer.xr.setFramebufferScaleFactor(XR_SCALE); renderer.xr.setFoveation(0.25);
+const APP_VERSION = '7.12.2026 · Nr. 3'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const XR_SCALE = 1.3;
+(function autoUpdate() {
+  let etag = null, busy = false;
+  const head = () => fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(r => r.headers.get('etag') || r.headers.get('last-modified')).catch(() => null);
+  head().then(e => { etag = e; });
+  const check = async () => { if (busy || !etag || (typeof xrSession !== 'undefined' && xrSession)) return; busy = true; const e = await head(); busy = false; if (e && e !== etag) location.reload(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setInterval(check, 120000);
+})(); renderer.xr.setFramebufferScaleFactor(XR_SCALE); renderer.xr.setFoveation(0.25);
 $('stage').appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x010208);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 500);
@@ -1092,7 +1101,7 @@ function wrap(text, x, y, maxW, lh, maxLines) {
 }
 function drawPanel() {
   px.clearRect(0, 0, PW, PH); px.fillStyle = 'rgba(10,14,26,0.93)'; roundRect(0, 0, PW, PH, 28); px.fill();
-  px.fillStyle = '#e4e8f3'; px.font = '600 42px "IBM Plex Sans Condensed", sans-serif'; px.fillText('Milchstraßenflug', 30, 56);
+  px.fillStyle = '#e4e8f3'; px.font = '600 42px "IBM Plex Sans Condensed", sans-serif'; px.fillText('Milchstraßenflug', 30, 56); px.fillStyle = '#6b7590'; px.font = '400 20px "IBM Plex Mono", monospace'; px.fillText(APP_VERSION, 372, 56); px.fillStyle = '#e4e8f3';
   px.fillStyle = '#8f9ab4'; px.font = '400 28px "IBM Plex Mono", monospace'; px.textAlign = 'right'; px.fillText(scaleText(), PW - 30, 56); px.textAlign = 'left';
   for (const b of BTNS) {
     const on = b.on && b.on();
@@ -1154,7 +1163,7 @@ function handleGamepads(dt) {
         nav.focus.addScaledVector(mv, 1 / nav.scale); applyNav();
       }
     } else {
-      if (Math.abs(ay) > 0.25) { const m = (Math.abs(ay) - 0.25) / 0.75; const gcz = GCFAM.includes(currentDest); if (gcz) { nav.focus.set(0, 0, 0); applyNav(); } zoomBy(Math.exp(-Math.sign(ay) * m * m * dt * (gcz ? 1.8 : 0.6)), gcz ? world.position.clone() : head); }
+      if (Math.abs(ay) > 0.25) { const m = (Math.abs(ay) - 0.25) / 0.75; const gcz = GCFAM.includes(currentDest); if (gcz && nav.focus.lengthSq() > 1e-12) { nav.anchor.copy(world.position); nav.focus.set(0, 0, 0); applyNav(); } zoomBy(Math.exp(-Math.sign(ay) * m * m * dt * (gcz ? 1.8 : 0.6)), gcz ? world.position.clone() : head); }
       if (Math.abs(ax) > 0.7 && snapReady) {
         snapReady = false; const ang = ax > 0 ? -Math.PI / 6 : Math.PI / 6;
         rig.position.sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(head); rig.rotation.y += ang;
