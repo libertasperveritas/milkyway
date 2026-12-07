@@ -33,10 +33,17 @@ for name,cl in (("lmc",1),("smc",2)):
         ra0,de0,D0,inc,th=81.28,-69.78,49590.,math.radians(26.2),math.radians(154.5)
         rho,phi=angsep(ra,dec,ra0,de0)
         d=D0*math.cos(inc)/(math.cos(inc)*np.cos(rho)-math.sin(inc)*np.sin(rho)*np.sin(phi-th))
+        # Dicke der Scheibe (Modell): junge/blaue Sterne dünn (σ 0,3 kpc), alte/rote dicker (σ 0,8 kpc); Gaia-Cepheiden zeigen eine dünne Scheibe
+        rng=np.random.default_rng(11); sg=np.where(a[:,3]>1.0,800.,300.); d=d+rng.normal(0,1,len(d))*sg
         pm0=(1.85,0.33); keep=rho<np.radians(9.5)
     else:
         # SMC: alle Sterne in der mittleren Entfernung 62,44 kpc (Graczyk et al. 2020)
-        d=np.full(len(a),62440.); pm0=(0.69,-1.23); keep=angsep(ra,dec,13.19,-72.83)[0]<np.radians(5)
+        # SMC in 3D: Entfernungsebene aus Gaia-Cepheiden (Perioden-Leuchtkraft-Beziehung, an der LMC geeicht, Mittel auf 62,44 kpc nach Graczyk 2020 gesetzt),
+        # dazu Tiefe (Modell) mit σ 4,9 kpc, wie aus der Streuung der Cepheiden folgt (Ripepi et al. 2017: ~5 kpc)
+        rho,phi=angsep(ra,dec,13.19,-72.83); xw=-np.degrees(rho)*np.sin(phi); yn=np.degrees(rho)*np.cos(phi)
+        f=62.44/65.29; rng=np.random.default_rng(12)
+        d=1000*f*(65.98+2.02*xw-0.92*yn)+rng.normal(0,4900.,len(a))
+        pm0=(0.69,-1.23); keep=rho<np.radians(5)
     keep&=np.hypot(a[:,4]-pm0[0],a[:,5]-pm0[1])<(0.9 if cl==1 else 0.7)
     a,d=a[keep],d[keep]
     print(name,len(R),"->",len(a))
