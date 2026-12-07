@@ -6,5 +6,5 @@ const { chromium } = require('playwright'); const path=require('path'); const T=
  await p.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
  await p.goto('file://'+html); await p.waitForFunction(()=>window.__flying && !window.__flying(),null,{timeout:180000});
  await p.evaluate(i=>window.__dbg.flyTo(i),id);
- for (const t of ts.split(',')) { await p.evaluate(t=>window.__dbg.skip(parseFloat(t)),t); await p.waitForTimeout(1500); await p.screenshot({path:`/home/user/shots/${pre}_${t}.png`}); console.log(t, await p.evaluate(()=>document.getElementById('scaleRead')&&document.getElementById('scaleRead').textContent)); }
+ for (const t of ts.split(',')) { await p.evaluate(t=>window.__dbg.skip(parseFloat(t)),t); await p.waitForTimeout(1500); if (process.env.ZOOM) { await p.evaluate(k=>window.__dbg.zoomBy(parseFloat(k)),process.env.ZOOM); await p.waitForTimeout(1500); } await p.screenshot({path:`/home/user/shots/${pre}_${t}.png`}); console.log(t, await p.evaluate(()=>document.getElementById('scaleRead')&&document.getElementById('scaleRead').textContent)); }
  await b.close(); })();
