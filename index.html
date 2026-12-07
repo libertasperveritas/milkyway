@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drehstrommotor-Werkstatt</title>
+<meta name="theme-color" content="#14171d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* Vollbild-WebGL; schmale Kopfzeile. Werkstatt-Look: dunkles Grau, Signalgelb wie Sicherheitsmarkierungen. */
+:root { color-scheme: dark; --bg:#14171d; --panel:rgba(20,24,32,.86); --line:rgba(200,210,230,.18); --ink:#eceff5; --muted:#9aa3b5; --amber:#ffc23d;
+  --font-ui:"IBM Plex Sans",system-ui,sans-serif; --font-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,monospace; }
+[hidden] { display:none !important; }
+html,body { height:100%; margin:0; }
+body { background:var(--bg); color:var(--ink); font-family:var(--font-ui); overflow:hidden; }
+#stage { position:fixed; inset:0; }
+#stage canvas { display:block; width:100%; height:100%; touch-action:none; }
+.top { position:fixed; top:calc(env(safe-area-inset-top,0px) + 12px); left:max(16px,env(safe-area-inset-left,0px)); right:max(16px,env(safe-area-inset-right,0px));
+  display:flex; justify-content:space-between; align-items:flex-start; gap:12px; pointer-events:none; }
+.brand h1 { font:600 1.3rem var(--font-head); letter-spacing:.02em; margin:0; }
+.brand p { margin:2px 0 0; font:400 .74rem var(--font-data); color:var(--muted); }
+.right { display:flex; flex-direction:column; align-items:flex-end; pointer-events:auto; }
+.vrbtn { font:600 .95rem var(--font-head); letter-spacing:.04em; background:var(--amber); color:#1d1500; border:0; border-radius:6px; padding:10px 16px; cursor:pointer; }
+.vrbtn:disabled { background:#2a303c; color:var(--muted); cursor:not-allowed; }
+.vrnote { font-size:.72rem; color:var(--muted); max-width:250px; text-align:right; margin-top:6px; }
+.hint { position:fixed; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); left:50%; transform:translateX(-50%); background:var(--panel); border:1px solid var(--line);
+  border-radius:8px; padding:6px 12px; font-size:.76rem; color:var(--muted); white-space:nowrap; pointer-events:none; }
+#vrstart { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(10,12,16,.55); }
+#vrstart button { font:600 1.6rem var(--font-head); background:var(--amber); color:#1d1500; border:0; border-radius:10px; padding:22px 40px; cursor:pointer; }
+</style></head><body>
+<div id="stage"></div>
+<div class="top">
+  <div class="brand"></div>
+  <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><div class="vrnote" id="vrnote"></div></div>
+</div>
+<div class="hint" id="hint"><b style="color:#eceff5">Drehstrommotor-Werkstatt</b> · Klicken: Teil oder Schaltfläche wählen · Ziehen: Blick drehen · Mausrad: näher/weiter</div>
+<div id="vrstart" hidden><button id="vrgo">VR starten</button></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+const $ = id => document.getElementById(id);
+
+// =====================================================================
+// DATEN
+// Typenschild: Herstellerdaten Innomotics (ehem. Siemens) SIMOTICS GP 1LE1003-0DB32-2AB4, IEC 80M, 4-polig.
+// Δ-Strom 3,03 A und cos φ 0,75 sind aus den Herstellerwerten berechnet (1,75 A·√3 bzw. P/(η·√3·U·I)).
+// Klemmenbezeichnung U1 V1 W1 / U2 V2 W2 und Drehrichtung: DIN EN 60034-8.
+// Grenzwerte: Isolationswiderstand ≥ 1 MΩ bei 500 V DC (DIN VDE 0100-600), Schutzleiterwiderstand ≤ 0,3 Ω (DIN VDE 0701-0702).
+// MODELL: Wicklungswiderstand 10,6 Ω je Strang, Leerlaufstrom 1,0 A, alle 3D-Formen.
+// =====================================================================
+const MOTOR = [
+  ['3~ Mot.', '1LE1003-0DB32-2AB4'], ['Baugröße', 'IEC 80M · B3'], ['Leistung', '0,75 kW  S1'], ['Spannung', '230/400 V  Δ/Y'],
+  ['Strom', '3,03*/1,75 A'], ['Drehzahl', '1450 min⁻¹'], ['Frequenz', '50 Hz'], ['Wirkungsgrad', 'IE3 · 82,5 %'],
+  ['cos φ', '0,75*'], ['Schutzart', 'IP55 · Th.Cl. F'], ['Lager', '6004-2Z-C3'], ['Masse', '14 kg'],
+];
+const R_PH = 10.6, I_N = 1.75, I_LEER = 1.0, I_DELTA = 3.0;
+const ISO_OK = 2e9, ISO_FAULT = 6e4;
+
+// ---------- Renderer & Szene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1b1f27);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.02, 60);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+camera.position.set(0.1, 1.78, 0.75);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0.12, 1.22, -0.85); controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 0.35; controls.maxDistance = 2.6;
+controls.update();
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3530, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(1.2, 3, 1.5); scene.add(sun);
+const fill = new THREE.DirectionalLight(0xbfd0ff, 0.5); fill.position.set(-2, 1.5, 0.5); scene.add(fill);
+
+// ---------- Hilfen ----------
+function mat(color, metal = 0.1, rough = 0.6, extra = {}) { return new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, ...extra }); }
+function mesh(geo, m, parent, pos, rot) { const o = new THREE.Mesh(geo, m.clone()); if (pos) o.position.set(...pos); if (rot) o.rotation.set(...rot); if (parent) parent.add(o); return o; }
+const C = { alu: 0x9aa1aa, gray: 0x4d5560, dark: 0x262a31, steel: 0xb9bec6, copper: 0xc7773a, brass: 0xd4ad4a, blue: 0x3d6ea8, wood: 0x8a6a45 };
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); draw(x, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { tex: t, ctx: x, canvas: c }; }
+function rr(x, X, Y, W, H, R) { x.beginPath(); x.moveTo(X + R, Y); x.arcTo(X + W, Y, X + W, Y + H, R); x.arcTo(X + W, Y + H, X, Y + H, R); x.arcTo(X, Y + H, X, Y, R); x.arcTo(X, Y, X + W, Y, R); x.closePath(); }
+function label(text, h, { color = '#eceff5', bg = 'rgba(20,24,32,0.85)', weight = 600, font = 'IBM Plex Sans' } = {}) {
+  const fs = 64, pad = 18; const c0 = document.createElement('canvas').getContext('2d'); c0.font = `${weight} ${fs}px "${font}"`;
+  const w = Math.ceil(c0.measureText(text).width) + pad * 2, H = fs + pad * 1.2;
+  const { tex } = canvasTex(w, H, (x) => { if (bg) { x.fillStyle = bg; rr(x, 0, 0, w, H, 14); x.fill(); } x.font = `${weight} ${fs}px "${font}"`; x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(text, pad, H / 2 + 3); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(h * w / H, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.userData.redraw = text; return m;
+}
+const hlMeshes = new Map(); // root -> meshes
+function setGlow(root, hex) { root.traverse(o => { if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setHex(hex); }); }
+
+// ---------- Werkstatt ----------
+const floor = mesh(new THREE.PlaneGeometry(12, 12), mat(0x3a3f47, 0, 0.95), scene, [0, 0, 0], [-Math.PI / 2, 0, 0]);
+{ // Sicherheitsmarkierung am Boden
+  const { tex } = canvasTex(512, 64, (x, w, h) => { for (let i = -2; i < 20; i++) { x.fillStyle = i % 2 ? '#ffc23d' : '#1d1f22'; x.beginPath(); x.moveTo(i * 40, h); x.lineTo(i * 40 + 40, h); x.lineTo(i * 40 + 80, 0); x.lineTo(i * 40 + 40, 0); x.fill(); } });
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.08), new THREE.MeshBasicMaterial({ map: tex })); s.rotation.x = -Math.PI / 2; s.position.set(0, 0.002, -0.05); scene.add(s);
+}
+const wall = mesh(new THREE.PlaneGeometry(12, 4), mat(0x4a505a, 0, 0.9), scene, [0, 2, -1.75]);
+mesh(new THREE.PlaneGeometry(12, 1.1), mat(0x3b6b5a, 0, 0.85), scene, [0, 0.55, -1.745]);
+const BENCH_Y = 0.9;
+mesh(new THREE.BoxGeometry(1.8, 0.05, 0.9), mat(C.wood, 0, 0.75), scene, [0, BENCH_Y - 0.025, -0.62]);
+mesh(new THREE.BoxGeometry(1.8, 0.02, 0.9), mat(0x5b6470, 0.4, 0.5), scene, [0, BENCH_Y - 0.06, -0.62]);
+for (const [x, z] of [[-0.85, -0.22], [0.85, -0.22], [-0.85, -1.02], [0.85, -1.02]]) mesh(new THREE.BoxGeometry(0.05, BENCH_Y - 0.07, 0.05), mat(0x5b6470, 0.4, 0.5), scene, [x, (BENCH_Y - 0.07) / 2, z]);
+mesh(new THREE.BoxGeometry(1.7, 0.03, 0.8), mat(0x5b6470, 0.4, 0.5), scene, [0, 0.18, -0.62]);
+// Gummimatte am Montageplatz
+mesh(new THREE.BoxGeometry(0.62, 0.004, 0.42), mat(0x23272d, 0, 0.95), scene, [0, BENCH_Y + 0.002, -0.66]);
+
+// ---------- Motor-Teile (Koordinaten im Motorrahmen: Achse = x, A-Seite = +x) ----------
+const R = 0.075, L = 0.2;
+const MOT = new THREE.Group(); MOT.position.set(0, BENCH_Y + R + 0.027, -0.66); scene.add(MOT);
+const X = new THREE.Euler(0, 0, Math.PI / 2); // Zylinder-Achse y -> x
+function cylX(r1, r2, len, m, parent, x, opts = {}) { const g = new THREE.CylinderGeometry(r1, r2, len, opts.seg || 40, 1, !!opts.open); g.rotateZ(Math.PI / 2); return mesh(g, m, parent, [x, opts.y || 0, opts.z || 0]); }
+
+function buildStator() {
+  const g = new THREE.Group();
+  cylX(R, R, L, mat(C.blue, 0.2, 0.5, { side: THREE.DoubleSide }), g, 0, { open: true });
+  cylX(0.047, 0.047, L, mat(0x30343a, 0.5, 0.6, { side: THREE.BackSide }), g, 0, { open: true });
+  for (const s of [-1, 1]) { const ring = new THREE.RingGeometry(0.047, R, 40); ring.rotateY(Math.PI / 2 * s); mesh(ring, mat(0x7a828c, 0.5, 0.5, { side: THREE.DoubleSide }), g, [s * L / 2, 0, 0]);
+    const t = new THREE.TorusGeometry(0.058, 0.011, 10, 32); t.rotateY(Math.PI / 2); mesh(t, mat(C.copper, 0.6, 0.35), g, [s * (L / 2 + 0.004), 0, 0]); }
+  for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; const deg = (a * 180 / Math.PI);
+    if (Math.abs(deg - 90) < 30 || Math.abs(deg - 270) < 22 || deg < 22 || deg > 338) continue; // oben Klemmkasten, unten Füße, vorn Typenschild
+    const f = mesh(new THREE.BoxGeometry(L * 0.94, 0.014, 0.004), mat(C.blue, 0.2, 0.5), g, [0, Math.sin(a) * (R + 0.006), Math.cos(a) * (R + 0.006)]); f.rotation.x = -a; }
+  for (const x of [-0.065, 0.065]) { mesh(new THREE.BoxGeometry(0.035, 0.03, 0.15), mat(C.blue, 0.2, 0.5), g, [x, -R - 0.008, 0]); mesh(new THREE.BoxGeometry(0.04, 0.006, 0.16), mat(C.blue, 0.2, 0.5), g, [x, -R - 0.024, 0]); }
+  // Klemmkasten-Unterteil (offen)
+  const kb = new THREE.Group(); kb.position.set(0, R + 0.004, 0); g.add(kb);
+  mesh(new THREE.BoxGeometry(0.1, 0.006, 0.1), mat(C.blue, 0.2, 0.5), kb, [0, 0, 0]);
+  for (const [x, z, w, d] of [[0, 0.047, 0.1, 0.006], [0, -0.047, 0.1, 0.006], [0.047, 0, 0.006, 0.1], [-0.047, 0, 0.006, 0.1]]) mesh(new THREE.BoxGeometry(w, 0.045, d), mat(C.blue, 0.2, 0.5), kb, [x, 0.0225, z]);
+  cylX(0.009, 0.009, 0.02, mat(0x222222), kb, -0.06, { y: 0.02, z: 0.02 }); // Kabelverschraubung
+  // Typenschild vorn
+  const { tex } = canvasTex(800, 520, (x, w, h) => drawPlate(x, 0, 0, w, h, true));
+  mesh(new THREE.PlaneGeometry(0.085, 0.055), new THREE.MeshStandardMaterial({ map: tex, metalness: 0.3, roughness: 0.45 }), g, [0, 0, R + 0.004]);
+  return g;
+}
+function buildRotor() {
+  const g = new THREE.Group();
+  cylX(0.0095, 0.0095, 0.33, mat(C.steel, 0.85, 0.3), g, -0.005);
+  cylX(0.044, 0.044, 0.15, mat(0x6b7078, 0.7, 0.45), g, 0);
+  for (let k = -6; k <= 6; k++) cylX(0.0442, 0.0442, 0.002, mat(0x50555c, 0.7, 0.5), g, k * 0.011);
+  for (const s of [-1, 1]) { const t = new THREE.TorusGeometry(0.034, 0.006, 8, 28); t.rotateY(Math.PI / 2); mesh(t, mat(0xc9ced6, 0.8, 0.35), g, [s * 0.077, 0, 0]); }
+  return g;
+}
+function buildBearing() { const g = new THREE.Group(); cylX(0.021, 0.021, 0.012, mat(C.steel, 0.9, 0.25), g, 0); cylX(0.0175, 0.0175, 0.0125, mat(0x1a1c20, 0.2, 0.6), g, 0); cylX(0.0125, 0.0125, 0.013, mat(C.steel, 0.9, 0.25), g, 0); return g; }
+function buildShield(side) {
+  const g = new THREE.Group();
+  cylX(R + 0.003, R + 0.003, 0.016, mat(C.blue, 0.2, 0.5), g, 0);
+  cylX(0.03, 0.03, 0.03, mat(C.blue, 0.2, 0.5), g, side * 0.01);
+  cylX(0.0098, 0.0098, 0.032, mat(0x111111), g, side * 0.011);
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; cylX(0.006, 0.006, 0.006, mat(C.steel, 0.9, 0.3), g, side * 0.011, { y: Math.sin(a) * 0.062, z: Math.cos(a) * 0.062, seg: 6 }); }
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; const b = mesh(new THREE.BoxGeometry(0.01, 0.035, 0.004), mat(C.blue, 0.2, 0.5), g, [side * 0.012, Math.sin(a) * 0.045, Math.cos(a) * 0.045]); b.rotation.x = -a; }
+  return g;
+}
+function buildFan() {
+  const g = new THREE.Group(); cylX(0.014, 0.014, 0.022, mat(0x2b2b2b, 0.1, 0.7), g, 0);
+  for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; const b = mesh(new THREE.BoxGeometry(0.02, 0.052, 0.003), mat(0x303030, 0.1, 0.7), g, [0, Math.sin(a) * 0.04, Math.cos(a) * 0.04]); b.rotation.x = -a; }
+  return g;
+}
+function buildCover() {
+  const g = new THREE.Group();
+  cylX(R + 0.006, R + 0.006, 0.075, mat(C.blue, 0.25, 0.5, { side: THREE.DoubleSide }), g, 0, { open: true });
+  const { tex } = canvasTex(256, 256, (x, w) => { x.clearRect(0, 0, w, w); x.strokeStyle = '#2f5a8c'; x.lineWidth = 10; for (let r = 18; r < 128; r += 22) { x.beginPath(); x.arc(128, 128, r, 0, 7); x.stroke(); } for (let k = 0; k < 8; k++) { x.save(); x.translate(128, 128); x.rotate(k * Math.PI / 4); x.fillStyle = '#2f5a8c'; x.fillRect(-5, 0, 10, 128); x.restore(); } });
+  const d = new THREE.CircleGeometry(R + 0.006, 40); d.rotateY(-Math.PI / 2);
+  mesh(d, new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.25, roughness: 0.5 }), g, [-0.0375, 0, 0]);
+  return g;
+}
+function buildKey() { const g = new THREE.Group(); mesh(new THREE.BoxGeometry(0.03, 0.006, 0.006), mat(C.steel, 0.9, 0.3), g, [0, 0, 0]); return g; }
+function buildBoard() {
+  const g = new THREE.Group(); mesh(new THREE.BoxGeometry(0.07, 0.008, 0.05), mat(0x3a2b22, 0.05, 0.7), g, [0, 0, 0]);
+  for (const [x, z] of [[-0.02, -0.012], [0, -0.012], [0.02, -0.012], [-0.02, 0.012], [0, 0.012], [0.02, 0.012]]) { mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 0.016, 10), mat(C.brass, 0.8, 0.3), g, [x, 0.008, z]); mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.003, 6), mat(C.brass, 0.8, 0.3), g, [x, 0.006, z]); }
+  return g;
+}
+function buildLid() { const g = new THREE.Group(); mesh(new THREE.BoxGeometry(0.104, 0.012, 0.104), mat(C.blue, 0.2, 0.5), g, [0, 0, 0]); for (const [x, z] of [[-0.042, -0.042], [0.042, -0.042], [-0.042, 0.042], [0.042, 0.042]]) mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.004, 6), mat(C.steel, 0.9, 0.3), g, [x, 0.008, z]); return g; }
+function buildMarker() {
+  const g = new THREE.Group();
+  const { tex } = canvasTex(256, 256, (x) => { x.fillStyle = '#f2f2f2'; x.beginPath(); x.arc(128, 128, 126, 0, 7); x.fill(); x.fillStyle = '#d0302a'; x.beginPath(); x.moveTo(128, 128); x.arc(128, 128, 126, -Math.PI / 2 - 0.35, -Math.PI / 2 + 0.35); x.fill(); x.fillStyle = '#222'; x.beginPath(); x.arc(128, 128, 22, 0, 7); x.fill(); });
+  const d = new THREE.CircleGeometry(0.03, 40); d.rotateY(Math.PI / 2); mesh(d, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide }), g, [0.004, 0, 0]);
+  cylX(0.03, 0.03, 0.008, mat(0xdddddd), g, 0);
+  return g;
+}
+
+const stator = buildStator(), rotor = buildRotor();
+const PARTS = [
+  { id: 'stator', name: 'Ständer mit Wicklung', obj: stator, home: [-0.52, BENCH_Y + R + 0.027, -0.78], homeRot: [0, 0.4, 0], parent: 'mot', at: [0, 0, 0], why: 'Der Ständer ist das Grundteil. Er kommt zuerst auf den Montageplatz.' },
+  { id: 'lagerA', name: 'Kugellager A-Seite auf die Welle', obj: buildBearing(), home: [-0.2, BENCH_Y + 0.006, -0.3], homeRot: [0, 0, Math.PI / 2], parent: 'rotor', at: [0.105, 0, 0], via: [0.12, 0, 0], why: 'Die Lager werden auf die Welle gezogen, solange der Läufer noch frei auf dem Tisch liegt.' },
+  { id: 'lagerB', name: 'Kugellager B-Seite auf die Welle', obj: buildBearing(), home: [-0.13, BENCH_Y + 0.006, -0.3], homeRot: [0, 0, Math.PI / 2], parent: 'rotor', at: [-0.105, 0, 0], via: [-0.12, 0, 0], why: 'Erst beide Lager auf die Welle, dann kommt der Läufer in den Ständer.' },
+  { id: 'rotor', name: 'Läufer in den Ständer einführen', obj: rotor, home: [-0.45, BENCH_Y + 0.044, -0.36], homeRot: [0, 0, 0], parent: 'mot', at: [0, 0, 0], via: [0.36, 0, 0], why: 'Der Läufer geht nur in den Ständer, solange noch kein Lagerschild sitzt – und mit beiden Lagern auf der Welle.' },
+  { id: 'schildA', name: 'Lagerschild A-Seite (Antrieb)', obj: buildShield(1), home: [0.12, BENCH_Y + 0.008, -0.32], homeRot: [0, 0, Math.PI / 2], parent: 'mot', at: [L / 2 + 0.008, 0, 0], via: [0.14, 0, 0], why: 'Die Lagerschilde schließen den Ständer und halten die Lager. Vorher muss der Läufer drin sein.' },
+  { id: 'schildB', name: 'Lagerschild B-Seite', obj: buildShield(-1), home: [0.3, BENCH_Y + 0.008, -0.32], homeRot: [0, 0, Math.PI / 2], parent: 'mot', at: [-L / 2 - 0.008, 0, 0], via: [-0.14, 0, 0], why: 'Erst A-Seite, dann B-Seite. Ohne Läufer im Ständer geht das nicht.' },
+  { id: 'luefter', name: 'Lüfterrad auf Wellenende B', obj: buildFan(), home: [0.46, BENCH_Y + 0.01, -0.3], homeRot: [0, 0, Math.PI / 2], parent: 'rotor', at: [-0.15, 0, 0], via: [-0.12, 0, 0], why: 'Das Lüfterrad sitzt auf der Welle hinter dem B-Lagerschild.' },
+  { id: 'haube', name: 'Lüfterhaube', obj: buildCover(), home: [0.62, BENCH_Y + 0.04, -0.34], homeRot: [0, 0, Math.PI / 2], parent: 'mot', at: [-0.1435, 0, 0], via: [-0.15, 0, 0], why: 'Die Haube deckt das Lüfterrad ab – erst muss das Lüfterrad drauf sein.' },
+  { id: 'passfeder', name: 'Passfeder in die Wellennut (A-Seite)', obj: buildKey(), home: [0.02, BENCH_Y + 0.004, -0.27], homeRot: [0, 0.7, 0], parent: 'rotor', at: [0.14, 0.0105, 0], via: [0, 0.06, 0], why: 'Die Passfeder kommt in die Nut am freien Wellenende A, wenn der Motor geschlossen ist.' },
+  { id: 'klemmbrett', name: 'Klemmbrett in den Klemmkasten', obj: buildBoard(), home: [0.66, BENCH_Y + 0.004, -0.55], homeRot: [0, 0, 0], parent: 'mot', at: [0, R + 0.012, 0], via: [0, 0.12, 0], why: 'Das Klemmbrett kommt zum Schluss in den Klemmkasten.' },
+];
+const lid = { id: 'deckel', name: 'Klemmkastendeckel', obj: buildLid(), home: [0.66, BENCH_Y + 0.006, -0.74], homeRot: [0, 0, 0], parent: 'mot', at: [0, R + 0.055, 0], via: [0, 0.1, 0] };
+const marker = buildMarker(); marker.position.set(0.155, 0, 0); marker.visible = false; rotor.add(marker);
+for (const p of [...PARTS, lid]) {
+  p.obj.position.set(...p.home); p.obj.rotation.set(...p.homeRot); scene.add(p.obj); p.done = false;
+  p.obj.userData.pick = () => pickPart(p); p.obj.userData.hoverable = true;
+}
+// Montageplatz-Markierung
+const ghost = mesh(new THREE.RingGeometry(0.11, 0.125, 48), new THREE.MeshBasicMaterial({ color: 0xffc23d, transparent: true, opacity: 0.6, side: THREE.DoubleSide }), scene, [0, BENCH_Y + 0.006, -0.66], [-Math.PI / 2, 0, 0]);
+const ghostLbl = label('Montageplatz', 0.03, { color: '#ffc23d' }); ghostLbl.position.set(0, BENCH_Y + 0.006, -0.5); ghostLbl.rotation.x = -Math.PI / 2; scene.add(ghostLbl);
+
+// ---------- Hauptschalter / Schaltkasten ----------
+const box = new THREE.Group(); box.position.set(1.05, 1.25, -0.62); box.rotation.y = -0.95; scene.add(box);
+mesh(new THREE.BoxGeometry(0.22, 0.32, 0.12), mat(0xd9dcdf, 0.1, 0.6), box, [0, 0, 0]);
+mesh(new THREE.BoxGeometry(0.06, 1.25, 0.06), mat(0x5b6470, 0.4, 0.5), box, [0, -0.62, -0.03]);
+const sw = new THREE.Group(); sw.position.set(0, 0.03, 0.061); box.add(sw);
+mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.008, 32), mat(0xf0c419, 0.1, 0.5), sw, [0, 0, 0], [Math.PI / 2, 0, 0]);
+const knob = mesh(new THREE.BoxGeometry(0.018, 0.085, 0.03), mat(0xc8231d, 0.1, 0.5), sw, [0, 0, 0.018]);
+sw.userData.pick = () => toggleMain(); sw.userData.hoverable = true;
+const swLbl = label('Q1 Hauptschalter', 0.024); swLbl.position.set(0, 0.125, 0.062); box.add(swLbl);
+const swState = label('AUS', 0.03, { color: '#8ee6aa' }); swState.position.set(0, -0.08, 0.062); box.add(swState);
+const lamp = mesh(new THREE.SphereGeometry(0.012, 16, 12), new THREE.MeshStandardMaterial({ color: 0x334433, emissive: 0x000000 }), box, [0.07, -0.12, 0.06]);
+const mssLbl = label('Motorschutz: 1,75 A', 0.018, { color: '#9aa3b5' }); mssLbl.position.set(0, -0.125, 0.062); box.add(mssLbl);
+function setLabel(m, text, color) { const n = label(text, m.geometry.parameters.height, { color }); m.geometry.dispose(); m.geometry = n.geometry; m.material.map.dispose(); m.material.map = n.material.map; m.material.needsUpdate = true; }
+
+// ---------- Klemmkasten-Großansicht ----------
+const KB = new THREE.Group(); KB.position.set(0.62, 1.2, -0.92); KB.rotation.set(-0.15, -0.5, 0); scene.add(KB);
+const PW = 0.66, PH = 0.46, PCX = 0, PCY = -0.05, PXM = 2000;
+const STUD = { W2: [-0.12, 0.06], U2: [0, 0.06], V2: [0.12, 0.06], U1: [-0.12, -0.06], V1: [0, -0.06], W1: [0.12, -0.06], PE: [-0.24, -0.06] };
+const PROBE_EXTRA = { G: [0.24, -0.06], PEz: [-0.27, -0.22] };
+const plateTex = canvasTex(Math.round(PW * PXM), Math.round(PH * PXM), drawKBPlate);
+function kp(x, y) { return [(x - (PCX - PW / 2)) * PXM, ((PCY + PH / 2) - y) * PXM]; }
+function drawKBPlate(x, w, h) {
+  x.fillStyle = '#1f2630'; rr(x, 0, 0, w, h, 30); x.fill(); x.strokeStyle = 'rgba(255,194,61,0.6)'; x.lineWidth = 4; rr(x, 2, 2, w - 4, h - 4, 30); x.stroke();
+  x.fillStyle = '#ffc23d'; x.font = '600 46px "IBM Plex Sans Condensed"'; x.fillText('Klemmkasten · Großansicht', 34, 62);
+  x.fillStyle = '#9aa3b5'; x.font = '400 30px "IBM Plex Sans"'; x.textAlign = 'right'; x.fillText('Netz: 400 V 3~ 50 Hz · TN-S', w - 34, 60); x.textAlign = 'left';
+  // Klemmbrett
+  const [bx, by] = kp(-0.19, 0.12); x.fillStyle = '#3a2b22'; rr(x, bx, by, 0.38 * PXM, 0.24 * PXM, 18); x.fill();
+  x.font = '600 40px "IBM Plex Mono"'; x.textAlign = 'center';
+  for (const [n, [sx, sy]] of Object.entries(STUD)) { const [px, py] = kp(sx, sy); x.fillStyle = n === 'PE' ? '#8ee6aa' : '#eceff5'; x.fillText(n, px, py + (sy > 0 ? -58 : 92)); }
+  { const [px, py] = kp(...STUD.PE); x.strokeStyle = '#3cb050'; x.lineWidth = 10; x.setLineDash([16, 12]); x.beginPath(); x.arc(px, py, 42, 0, 7); x.stroke(); x.setLineDash([]); }
+  { const [px, py] = kp(...PROBE_EXTRA.G); x.fillStyle = '#c0c6cf'; x.fillRect(px - 36, py - 36, 72, 72); x.fillStyle = '#eceff5'; x.font = '500 30px "IBM Plex Sans"'; x.fillText('Gehäuse', px, py + 82); x.fillText('(blank)', px, py + 114); }
+  { const [px, py] = kp(...PROBE_EXTRA.PEz); x.fillStyle = '#9aa3b5'; x.font = '500 26px "IBM Plex Sans"'; x.fillText('PE am', px, py + 66); x.fillText('Stecker', px, py + 94); }
+  { const [px, py] = kp(0, -0.235); x.fillStyle = '#9aa3b5'; x.font = '400 26px "IBM Plex Sans"'; x.fillText('Zuleitung H07RN-F 5G1,5', px + 150, py + 24); }
+  x.textAlign = 'left';
+}
+mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: plateTex.tex }), KB, [PCX, PCY, 0]);
+const KBtag = label('Großansicht', 0.03); KBtag.visible = false;
+const studs = {};
+for (const [n, [x, y]] of Object.entries(STUD)) {
+  const s = new THREE.Group(); s.position.set(x, y, 0); KB.add(s);
+  mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 16), mat(n === 'PE' ? 0x9fc79a : C.brass, 0.8, 0.3), s, [0, 0, 0.015], [Math.PI / 2, 0, 0]);
+  mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 6), mat(n === 'PE' ? 0x9fc79a : C.brass, 0.8, 0.3), s, [0, 0, 0.033], [Math.PI / 2, 0, 0]);
+  s.userData.pick = () => pickStud(n); s.userData.hoverable = true; s.userData.node = n; studs[n] = s;
+}
+const probePts = {};
+for (const [n, [x, y]] of Object.entries(PROBE_EXTRA)) {
+  const s = mesh(n === 'G' ? new THREE.BoxGeometry(0.036, 0.036, 0.008) : new THREE.CylinderGeometry(0.012, 0.012, 0.03, 16), mat(n === 'G' ? 0xc0c6cf : 0x9fc79a, 0.8, 0.3), KB, [x, y, n === 'G' ? 0.004 : 0.015], n === 'G' ? null : [Math.PI / 2, 0, 0]);
+  s.userData.pick = () => pickStud(n); s.userData.hoverable = true; probePts[n] = s;
+}
+// Brücken
+const SLOTS = { v1: ['U1', 'W2'], v2: ['V1', 'U2'], v3: ['W1', 'V2'], h1: ['W2', 'U2'], h2: ['U2', 'V2'] };
+const bridges = {};
+for (const [id, [a, b]] of Object.entries(SLOTS)) {
+  const pa = new THREE.Vector2(...STUD[a]), pb = new THREE.Vector2(...STUD[b]); const mid = pa.clone().add(pb).multiplyScalar(0.5); const len = pa.distanceTo(pb) + 0.04; const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x);
+  const g = new THREE.Group(); g.position.set(mid.x, mid.y, 0.04); g.rotation.z = ang; KB.add(g);
+  const bar = mesh(new THREE.BoxGeometry(len, 0.022, 0.006), mat(C.brass, 0.85, 0.3, { transparent: true }), g);
+  const hit = mesh(new THREE.BoxGeometry(len - 0.05, 0.03, 0.02), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), g);
+  g.userData.pick = () => toggleBridge(id); g.userData.hoverable = true; bridges[id] = { g, bar, on: false };
+}
+function showBridge(id) { const b = bridges[id]; b.bar.visible = b.on || hovered === b.g; b.bar.material.opacity = b.on ? 1 : 0.35; }
+// Leiter
+const CABLES = [
+  { id: 'L1', color: 0x6b3d1e, css: '#8a5a33', home: [-0.07, -0.19] }, { id: 'L2', color: 0x111111, css: '#bbbbbb', home: [0.01, -0.19] },
+  { id: 'L3', color: 0x8a8d91, css: '#cfd3d8', home: [0.09, -0.19] }, { id: 'PE', color: 0x3cb050, css: '#8ee6aa', home: [-0.15, -0.19] },
+];
+const GLAND = new THREE.Vector3(0.01, -0.27, 0.01);
+for (const c of CABLES) {
+  c.at = null;
+  c.end = new THREE.Group(); KB.add(c.end);
+  mesh(new THREE.SphereGeometry(0.011, 16, 12), mat(c.color, 0.2, 0.5), c.end, [0, 0, 0]);
+  mesh(new THREE.TorusGeometry(0.009, 0.003, 8, 16), mat(0xd0b060, 0.8, 0.3), c.end, [0, 0, 0.006]);
+  const lb = c.lbl = label(c.id, 0.026, { color: c.id === 'PE' ? '#8ee6aa' : '#eceff5' }); lb.position.set(0, 0.026, 0.01); c.end.add(lb);
+  c.end.userData.pick = () => pickCable(c); c.end.userData.hoverable = true;
+  c.tube = null; placeCable(c);
+}
+function cableEndPos(c) { if (c.at) { const s = STUD[c.at] || PROBE_EXTRA[c.at]; return new THREE.Vector3(s[0], s[1] - 0.004, 0.05); } return new THREE.Vector3(c.home[0], c.home[1], 0.03); }
+function placeCable(c) {
+  const e = cableEndPos(c); c.end.position.copy(e); c.lbl.visible = !c.at;
+  if (c.tube) { KB.remove(c.tube); c.tube.geometry.dispose(); }
+  const a = GLAND.clone(), m1 = new THREE.Vector3(e.x * 0.5 + a.x * 0.5, Math.min(e.y, -0.15) - 0.03, 0.05);
+  const curve = new THREE.CatmullRomCurve3([a, new THREE.Vector3(a.x + (e.x - a.x) * 0.2, a.y + 0.04, 0.03), m1, e]);
+  c.tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, c.id === 'PE' ? 0.0045 : 0.004, 8), mat(c.color, 0.1, 0.6)); KB.add(c.tube);
+  if (c.id === 'PE') c.tube.material.color.setHex(0x3cb050);
+}
+// gelber Streifen am PE: zweite, gestrichelte Röhre spart man sich; Farbe grün genügt in der Großansicht.
+// Messspitzen
+const probes = [0xd0302a, 0x222222].map(col => { const g = new THREE.Group(); mesh(new THREE.ConeGeometry(0.008, 0.03, 12), mat(col, 0.2, 0.4), g, [0, 0, 0.03], [-Math.PI / 2, 0, 0]); mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 12), mat(col, 0.2, 0.4), g, [0, 0, 0.075], [Math.PI / 2, 0, 0]); g.visible = false; KB.add(g); return g; });
+
+// ---------- Infotafel ----------
+const BW = 1600, BH = 1000;
+const board = canvasTex(BW, BH, () => {});
+const boardMesh = mesh(new THREE.PlaneGeometry(1.36, 1.36 * BH / BW), new THREE.MeshBasicMaterial({ map: board.tex }), scene, [-0.3, 1.66, -1.32]);
+boardMesh.rotation.x = -0.08;
+boardMesh.userData.pick = (hit) => { const u = hit.uv.x * BW, v = (1 - hit.uv.y) * BH; const b = BTNS.find(b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h); if (b && !b.off) b.act(); };
+boardMesh.userData.board = true;
+
+// =====================================================================
+// ZUSTAND
+// =====================================================================
+const S = {
+  stage: 0, step: 0, msg: { t: 'Klicke die Teile in der richtigen Reihenfolge an. Sie fliegen dann an ihren Platz.', k: 'info' },
+  errors: 0, t0: performance.now(), hint: false,
+  sel: null, mode: 'R', p: [], val: null, prot: {}, fault: null, faultFixed: false, phaseFault: false, faultMenu: false,
+  on: false, trip: false, running: 0, dirAnswer: null, lidDone: false, swapped: false, reached: [0, 0, 0, 0, 0],
+};
+const STAGES = ['Zusammenbauen', 'Anschließen', 'Prüfen', 'Fehler beheben', 'In Betrieb nehmen'];
+function say(t, k = 'info') { S.msg = { t, k }; dirty = true; }
+let dirty = true;
+function pickFault() {
+  const opts = ['pe', 'iso', 'open'];
+  if (Object.values(bridges).some(b => b.on)) opts.push('bridge');
+  S.fault = opts[Math.floor(Math.random() * opts.length)]; S.faultFixed = false;
+  S.looseBridge = S.fault === 'bridge' ? Object.keys(bridges).filter(k => bridges[k].on)[0] : null;
+  S.phaseFault = Math.random() < 0.5;
+}
+
+// ---------- Teile ----------
+const tweens = [];
+function worldTarget(p) {
+  const par = p.parent === 'rotor' ? rotor : MOT; par.updateMatrixWorld(true);
+  const pos = par.localToWorld(new THREE.Vector3(...p.at)); const q = par.getWorldQuaternion(new THREE.Quaternion());
+  const via = par.localToWorld(new THREE.Vector3(p.at[0] + (p.via || [0, 0, 0])[0], p.at[1] + (p.via || [0, 0, 0])[1], p.at[2] + (p.via || [0, 0, 0])[2]));
+  return { pos, q, via, par };
+}
+function fly(p, after) {
+  const o = p.obj; scene.attach(o);
+  const { pos, q, via, par } = worldTarget(p);
+  const seg2 = () => tweens.push({ o, p0: o.position.clone(), q0: o.quaternion.clone(), p1: pos, q1: q, t: 0, dur: 0.7, arc: 0, done: () => { par.attach(o); after && after(); } });
+  tweens.push({ o, p0: o.position.clone(), q0: o.quaternion.clone(), p1: via, q1: q, t: 0, dur: 1.0, arc: 0.12, done: seg2 });
+}
+function stepTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt / w.dur; const t = Math.min(1, w.t), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    w.o.position.lerpVectors(w.p0, w.p1, e); w.o.position.y += Math.sin(Math.PI * e) * w.arc; w.o.quaternion.slerpQuaternions(w.q0, w.q1, e);
+    if (t >= 1) { tweens.splice(i, 1); w.done && w.done(); } }
+}
+function shake(o) { const p = o.position.clone(); let k = 0; const id = setInterval(() => { o.position.x = p.x + (k % 2 ? 0.008 : -0.008); if (++k > 6) { clearInterval(id); o.position.copy(p); } }, 50); }
+function pickPart(p) {
+  if (tweens.length) return;
+  if (p === lid) { if (S.stage !== 4) return say('Den Deckel brauchst du erst bei der Inbetriebnahme.', 'info');
+    if (S.lidDone) return; if (S.on) return say('Erst ausschalten!', 'err'); S.lidDone = true; fly(lid, () => say('Deckel ist zu. Jetzt kannst du einschalten (Hauptschalter rechts).', 'ok')); return; }
+  if (S.stage !== 0 || p.done) return;
+  const next = PARTS[S.step];
+  if (p !== next) { S.errors++; shake(p.obj); return say(`Noch nicht: „${p.name}“. ${p.why}`, 'err'); }
+  p.done = true; S.step++; say(`Richtig: ${p.name}.`, 'ok');
+  fly(p, () => { if (S.step === 1) { ghost.visible = false; ghostLbl.visible = false; }
+    if (S.step >= PARTS.length) { S.stage = 1; S.reached[1] = 1; say('Motor ist montiert. Lies das Typenschild, setze die Brücken und klemme die Leiter an (Großansicht rechts).', 'ok'); } dirty = true; });
+}
+function autoBuild(done) { // Lehrer-Demo
+  const rest = PARTS.filter(p => !p.done); if (!rest.length) return done && done();
+  for (const p of rest) { p.done = true; const { pos, q, par } = worldTarget(p); if (p.parent === 'rotor') { } p.obj.position.copy(pos); p.obj.quaternion.copy(q); par.attach(p.obj); }
+  // Teile am Läufer erneut ausrichten, weil der Läufer erst danach an seinen Platz kam
+  for (const p of PARTS) { const { pos, q, par } = worldTarget(p); scene.attach(p.obj); p.obj.position.copy(pos); p.obj.quaternion.copy(q); par.attach(p.obj); }
+  S.step = PARTS.length; S.stage = 1; S.reached[1] = 1; ghost.visible = false; ghostLbl.visible = false; S.errors += 0;
+  say('Motor ist montiert (Demo). Weiter mit dem Anschließen.', 'info'); done && done();
+}
+function placeRotorFirst() { const p = PARTS.find(x => x.id === 'rotor'); }
+
+// ---------- Anschließen ----------
+function toggleBridge(id) {
+  if (S.stage !== 1) return say(S.stage < 1 ? 'Erst den Motor zusammenbauen.' : 'Brücken änderst du nur im Schritt „Anschließen“.', 'info');
+  const b = bridges[id];
+  if (b.on) { b.on = false; if (S.looseBridge === id) S.looseBridge = null; }
+  else { if (Object.values(bridges).filter(x => x.on).length >= 3) return say('Du hast nur 3 Brücken. Nimm erst eine weg.', 'err'); b.on = true; }
+  say(`Brücke ${SLOTS[id].join('–')} ${b.on ? 'gesetzt' : 'entfernt'}.`, 'info');
+}
+function pickCable(c) {
+  if (S.stage !== 1) return say(S.stage < 1 ? 'Erst den Motor zusammenbauen.' : 'Die Leiter klemmst du im Schritt „Anschließen“.', 'info');
+  S.sel = S.sel === c ? null : c; say(S.sel ? `${c.id} aufgenommen. Klicke jetzt die Klemme an.` : 'Leiter abgelegt.', 'info');
+}
+function pickStud(n) {
+  if (S.stage === 2) return probe(n);
+  if (S.stage !== 1) return;
+  if (!S.sel) { const c = CABLES.find(c => c.at === n); if (c) { S.sel = c; return say(`${c.id} aufgenommen. Klicke die neue Klemme an.`, 'info'); } return say('Nimm erst einen Leiter (L1, L2, L3 oder PE) auf.', 'info'); }
+  if (n === 'G' || n === 'PEz') return say('Dort wird nichts angeklemmt.', 'info');
+  const other = CABLES.find(c => c.at === n && c !== S.sel); if (other) return say(`Auf ${n} liegt schon ${other.id}. Pro Klemme ein Leiter.`, 'err');
+  S.sel.at = n; placeCable(S.sel); say(`${S.sel.id} auf ${n} geklemmt.`, 'info'); S.sel = null;
+}
+function finishConnect() {
+  const miss = CABLES.filter(c => !c.at).map(c => c.id);
+  if (miss.length) return say(`Es fehlen noch: ${miss.join(', ')}.`, 'err');
+  S.stage = 2; S.reached[2] = 1; S.prot = {}; S.p = []; S.val = null; probes.forEach(p => p.visible = false);
+  if (!S.fault) pickFault();
+  say('Spannungsfrei prüfen: Hauptschalter ist AUS. Wähle die Messart und tippe zwei Messpunkte an.', 'info');
+}
+
+// ---------- Messen ----------
+const ROWS = [
+  { id: 'pe', name: 'Schutzleiter: PE-Stecker ↔ Gehäuse', mode: 'R', pts: ['PEz', 'G'], lim: '≤ 0,3 Ω' },
+  { id: 'iu', name: 'Isolation: U1 ↔ Gehäuse', mode: 'ISO', pts: ['U1', 'G'], lim: '≥ 1 MΩ' },
+  { id: 'iv', name: 'Isolation: V1 ↔ Gehäuse', mode: 'ISO', pts: ['V1', 'G'], lim: '≥ 1 MΩ' },
+  { id: 'iw', name: 'Isolation: W1 ↔ Gehäuse', mode: 'ISO', pts: ['W1', 'G'], lim: '≥ 1 MΩ' },
+  { id: 'uv', name: 'Wicklung: U1 ↔ V1', mode: 'R', pts: ['U1', 'V1'], lim: 'gleich' },
+  { id: 'vw', name: 'Wicklung: V1 ↔ W1', mode: 'R', pts: ['V1', 'W1'], lim: 'gleich' },
+  { id: 'wu', name: 'Wicklung: W1 ↔ U1', mode: 'R', pts: ['W1', 'U1'], lim: 'gleich' },
+];
+const NODES = ['U1', 'V1', 'W1', 'U2', 'V2', 'W2', 'PE', 'G', 'PEz', 'Mu', 'Mv', 'Mw'];
+function network() {
+  const e = []; const f = S.faultFixed ? null : S.fault;
+  e.push(['U1', 'Mu', R_PH / 2], ['Mu', 'U2', R_PH / 2], ['W1', 'Mw', R_PH / 2], ['Mw', 'W2', R_PH / 2]);
+  if (f !== 'open') e.push(['V1', 'Mv', R_PH / 2], ['Mv', 'V2', R_PH / 2]);
+  e.push(['Mu', 'G', ISO_OK], ['Mv', 'G', ISO_OK], ['Mw', 'G', ISO_OK]);
+  if (f === 'iso') e.push(['U1', 'G', ISO_FAULT]);
+  for (const [id, b] of Object.entries(bridges)) if (b.on && !(f === 'bridge' && S.looseBridge === id)) e.push([...SLOTS[id], 0.002]);
+  e.push(['PE', 'G', 0.01]);
+  const pe = CABLES.find(c => c.id === 'PE'); if (pe.at && !(f === 'pe' && pe.at === 'PE')) e.push(['PEz', pe.at, 0.16]);
+  return e;
+}
+function resistance(a, b) {
+  const idx = Object.fromEntries(NODES.map((n, i) => [n, i])); const n = NODES.length;
+  const G = Array.from({ length: n }, () => new Float64Array(n));
+  const add = (i, j, g) => { G[i][i] += g; G[j][j] += g; G[i][j] -= g; G[j][i] -= g; };
+  for (const [p, q, r] of network()) add(idx[p], idx[q], 1 / r);
+  const bi = idx[b]; for (let i = 0; i < n; i++) if (i !== bi) add(i, bi, 1e-13);
+  const keep = [...Array(n).keys()].filter(i => i !== bi); const m = keep.length;
+  const A = keep.map(i => [...keep.map(j => G[i][j]), i === idx[a] ? 1 : 0]);
+  for (let c = 0; c < m; c++) { let p = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < m; r++) if (r !== c) { const k = A[r][c] / A[c][c]; for (let j = c; j <= m; j++) A[r][j] -= k * A[c][j]; } }
+  return A[keep.indexOf(idx[a])][m] / A[keep.indexOf(idx[a])][keep.indexOf(idx[a])];
+}
+const fmt = (v, d) => v.toFixed(d).replace('.', ',');
+function reading(a, b, mode) {
+  const r = resistance(a, b);
+  if (mode === 'ISO') { if (r > 999e6) return { txt: '> 999 MΩ', v: Infinity }; return { txt: `${fmt(r / 1e6, r < 1e7 ? 2 : 0)} MΩ`, v: r }; }
+  if (r > 2e6) return { txt: 'OL', v: Infinity }; if (r < 10) return { txt: `${fmt(r, 2)} Ω`, v: r }; return { txt: `${fmt(r, 1)} Ω`, v: r };
+}
+function probe(n) {
+  if (S.p.length >= 2) S.p = [];
+  S.p.push(n); const pos = n in STUD ? STUD[n] : PROBE_EXTRA[n];
+  const pr = probes[S.p.length - 1]; pr.visible = true; pr.position.set(pos[0] + (S.p.length === 2 ? 0.006 : -0.006), pos[1], 0.04);
+  if (S.p.length === 1) { probes[1].visible = false; S.val = null; return say(`Rote Spitze auf ${nameOf(n)}. Jetzt den zweiten Punkt.`, 'info'); }
+  if (S.p[0] === S.p[1]) { S.p = [S.p[0]]; probes[1].visible = false; return say('Zwei verschiedene Punkte wählen.', 'info'); }
+  const r = reading(S.p[0], S.p[1], S.mode); S.val = r;
+  const row = ROWS.find(w => w.mode === S.mode && w.pts.includes(S.p[0]) && w.pts.includes(S.p[1]));
+  if (row) { S.prot[row.id] = r; say(`${row.name}: ${r.txt} – ins Protokoll übernommen.`, 'info'); }
+  else say(`${S.mode === 'ISO' ? 'Isolation' : 'Widerstand'} ${nameOf(S.p[0])} ↔ ${nameOf(S.p[1])}: ${r.txt} (nicht im Protokoll gefordert).`, 'info');
+  evalProt();
+}
+function nameOf(n) { return n === 'G' ? 'Gehäuse' : n === 'PEz' ? 'PE am Stecker' : n; }
+function rowOk(id) {
+  const r = S.prot[id]; if (!r) return null;
+  if (id === 'pe') return r.v <= 0.3; if (id[0] === 'i') return r.v >= 1e6;
+  const vals = ['uv', 'vw', 'wu'].map(k => S.prot[k]); if (vals.some(v => !v)) return r.v !== Infinity ? null : false;
+  if (vals.some(v => v.v === Infinity)) return r.v !== Infinity && Math.max(...vals.filter(v => v.v !== Infinity).map(v => v.v)) / r.v < 1.05 ? null : false;
+  const mx = Math.max(...vals.map(v => v.v)), mn = Math.min(...vals.map(v => v.v)); return mx / mn < 1.05;
+}
+function protState() { const st = ROWS.map(w => rowOk(w.id)); return { done: st.every(x => x !== null), bad: st.some(x => x === false), st }; }
+function evalProt() {
+  const p = protState();
+  if (p.bad) { S.reached[3] = 1; if (!S.faultMenu) say(S.msg.t + ' Achtung: Ein Wert liegt außerhalb. Finde die Ursache und wähle „Fehler beheben …“.', 'err'); }
+  else if (p.done) say('Alle Messwerte in Ordnung. Weiter zur Inbetriebnahme.', 'ok');
+  dirty = true;
+}
+const REPAIRS = [
+  { id: 'pe', label: 'Schutzleiter-Klemme festziehen', ok: 'Die PE-Klemme war nicht angezogen. Jetzt fest.' },
+  { id: 'iso', label: 'Beschädigte Aderisolation erneuern', ok: 'Die Aderisolation an U1 war gequetscht und hatte Kontakt zum Gehäuse. Ader erneuert.' },
+  { id: 'bridge', label: 'Brücken-Muttern festziehen', ok: 'Eine Brücke lag lose auf. Muttern angezogen.' },
+  { id: 'open', label: 'Motor tauschen: Wicklung unterbrochen', ok: 'Strang V war unterbrochen. Motor ausgesondert, baugleicher Ersatz eingebaut.' },
+  { id: 'back', label: 'Zurück zum Anschließen', ok: '' },
+  { id: 'none', label: 'Abbrechen', ok: '' },
+];
+function repair(r) {
+  S.faultMenu = false;
+  if (r.id === 'none') return say('Weiter messen.', 'info');
+  if (r.id === 'back') { S.stage = 1; S.prot = {}; S.p = []; probes.forEach(p => p.visible = false); return say('Ändere Brücken oder Leiter und tippe dann „Anschluss fertig“.', 'info'); }
+  if (!S.faultFixed && S.fault === r.id && !(r.id === 'bridge' && !S.looseBridge)) { S.faultFixed = true; S.prot = {}; S.p = []; probes.forEach(p => p.visible = false); S.val = null; S.found = r.label; return say(r.ok + ' Miss jetzt alles noch einmal.', 'ok'); }
+  S.errors++; say('Das passt nicht zu deinen Messwerten. Schau dir an, welcher Wert abweicht und zwischen welchen Punkten.', 'err');
+}
+function toInbetrieb() { const p = protState(); if (!p.done || p.bad) return say('Erst muss das Protokoll vollständig und in Ordnung sein.', 'err'); S.stage = 4; S.reached[4] = 1; probes.forEach(p => p.visible = false); say('Schließe zuerst den Klemmkastendeckel (liegt rechts auf dem Tisch). Dann Hauptschalter EIN.', 'info'); }
+
+// ---------- Inbetriebnahme ----------
+function connection() {
+  const on = Object.fromEntries(Object.entries(bridges).map(([k, b]) => [k, b.on]));
+  if (on.h1 && on.h2 && !on.v1 && !on.v2 && !on.v3) return 'Y'; if (on.v1 && on.v2 && on.v3) return 'D'; return '?';
+}
+function rotationCW() {
+  const seq = ['L1', 'L2', 'L3'].map(id => ['U1', 'V1', 'W1'].indexOf(CABLES.find(c => c.id === id).at));
+  const even = (seq[0] + 1) % 3 === seq[1]; let cw = even; if (S.phaseFault) cw = !cw; return cw;
+}
+function toggleMain() {
+  if (S.stage < 4) return say('Halt! Einschalten erst bei der Inbetriebnahme – nach bestandener Prüfung.', 'err');
+  if (S.on) { S.on = false; S.trip = false; S.running = 0; updateSwitch(); return say('Hauptschalter AUS.', 'info'); }
+  if (!S.lidDone) return say('Erst den Klemmkastendeckel schließen (Berührungsschutz).', 'err');
+  S.on = true; S.trip = false; S.dirAnswer = null; updateSwitch(); marker.visible = true;
+  const Ls = CABLES.filter(c => c.id !== 'PE'), pe = CABLES.find(c => c.id === 'PE');
+  if (Ls.some(c => c.at === 'PE') || (pe.at && pe.at !== 'PE')) return trip('Kurzschluss gegen PE: Der Leitungsschutzschalter löst sofort aus. Außenleiter gehören nie auf die PE-Klemme.');
+  if (Ls.some(c => !['U1', 'V1', 'W1'].includes(c.at))) return trip('Der Motor brummt nur und läuft nicht an. Die Außenleiter gehören auf U1, V1 und W1.', 2);
+  const k = connection();
+  if (k === '?') return trip('Die Brücken sind weder Stern noch Dreieck. Der Motor brummt, der Motorschutz löst aus.', 2);
+  S.conn = k; S.running = 0.01;
+  if (k === 'D') { S.current = I_DELTA; setTimeout(() => { if (S.on) trip('Motorschutz hat ausgelöst: 3,0 A statt höchstens 1,75 A. Im Dreieck liegt jeder Strang an 400 V – ausgelegt ist er laut Typenschild nur für 230 V. Bei 400-V-Netz: Stern!'); }, 2500); }
+  else S.current = I_LEER;
+  say(k === 'D' ? 'Motor läuft an … Strom beobachten!' : 'Motor läuft. Schau von rechts auf das Wellenende (A-Seite): In welche Richtung dreht die Markierungsscheibe?', 'info');
+}
+function trip(t, delay = 0) { const f = () => { S.on = false; S.trip = true; S.running = 0; updateSwitch(); say(t + ' → Zurück zum Anschließen.', 'err'); S.errors++; }; if (delay) { S.running = 0; S.hum = true; setTimeout(() => { S.hum = false; if (S.on) f(); }, delay * 1000); } else f(); }
+function updateSwitch() { knob.rotation.z = S.on ? -Math.PI / 2 : 0; setLabel(swState, S.on ? 'EIN' : 'AUS', S.on ? '#ffc23d' : '#8ee6aa'); lamp.material.emissive.setHex(S.on ? 0x22ff44 : (S.trip ? 0xff2211 : 0)); dirty = true; }
+function answerDir(cw) {
+  if (!S.on || S.running < 0.5) return say('Der Motor muss laufen, damit du die Drehrichtung siehst.', 'info');
+  const real = rotationCW();
+  if (cw !== real) { S.errors++; return say('Schau noch einmal genau: Blick von rechts direkt auf das Wellenende, folge dem roten Keil.', 'err'); }
+  if (real) { S.stage = 5; S.on = false; S.running = 0; updateSwitch(); S.t1 = performance.now(); return say('Richtig: Rechtslauf, wie gefordert. Der Motor ist in Betrieb genommen.', 'ok'); }
+  say('Richtig erkannt: Linkslauf. Gefordert ist Rechtslauf. Was tust du? (Vorher ausschalten!)', 'err');
+}
+function swapPhases() {
+  if (S.on) { S.errors++; return say('Halt! Erst ausschalten und gegen Wiedereinschalten sichern (5 Sicherheitsregeln).', 'err'); }
+  const a = CABLES[1], b = CABLES[2]; [a.at, b.at] = [b.at, a.at]; placeCable(a); placeCable(b); S.swapped = true;
+  say('L2 und L3 getauscht. Das Drehfeld ist jetzt umgekehrt. Wieder einschalten und prüfen.', 'info');
+}
+function backToConnect() { S.stage = 1; S.on = false; S.trip = false; S.running = 0; S.lidDone = false; updateSwitch(); marker.visible = false;
+  const { obj } = lid; scene.attach(obj); obj.position.set(...lid.home); obj.rotation.set(...lid.homeRot);
+  S.prot = {}; say('Deckel ist wieder offen. Korrigiere Brücken oder Leiter, dann „Anschluss fertig“ – danach wird neu gemessen.', 'info'); }
+function restart() { location.reload(); }
+
+// =====================================================================
+// TAFEL
+// =====================================================================
+let BTNS = [];
+const bx = board.ctx;
+function wrap(text, x, y, maxW, lh, maxLines = 9) {
+  const words = text.split(' '); let line = '', n = 0;
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (bx.measureText(t).width > maxW && line) { bx.fillText(line, x, y + n * lh); n++; line = w; if (n >= maxLines) return n; } else line = t; }
+  if (line && n < maxLines) { bx.fillText(line, x, y + n * lh); n++; } return n;
+}
+function drawPlate(x, X, Y, W, H, onMotor) {
+  const s = W / 800;
+  x.save(); x.translate(X, Y); x.scale(s, s);
+  x.fillStyle = '#d8dbe0'; rr(x, 0, 0, 800, 520, 24); x.fill(); x.strokeStyle = '#7b828c'; x.lineWidth = 6; rr(x, 6, 6, 788, 508, 20); x.stroke();
+  x.fillStyle = '#1b1f27'; x.font = '600 40px "IBM Plex Sans Condensed"'; x.fillText('3~ Motor  ·  IEC/EN 60034', 30, 58);
+  x.font = '500 30px "IBM Plex Mono"';
+  MOTOR.slice(1).forEach(([k, v], i) => { const c = i % 2, r = Math.floor(i / 2); x.fillStyle = '#5a616c'; x.font = '400 22px "IBM Plex Sans"'; x.fillText(k, 30 + c * 390, 104 + r * 66); x.fillStyle = '#111'; x.font = '600 30px "IBM Plex Mono"'; x.fillText(v, 30 + c * 390, 136 + r * 66); });
+  x.fillStyle = '#5a616c'; x.font = '400 20px "IBM Plex Sans"'; x.fillText('* aus Herstellerwerten berechnet', 30, 500);
+  x.restore();
+}
+function btn(x, y, w, h, label, act, opt = {}) { BTNS.push({ x, y, w, h, label, act, ...opt }); }
+function drawBtn(b) {
+  const on = b.on, hov = hoverBtn === b;
+  bx.fillStyle = b.off ? 'rgba(255,255,255,0.03)' : on ? 'rgba(255,194,61,0.28)' : b.primary ? 'rgba(255,194,61,0.9)' : hov ? 'rgba(160,190,255,0.22)' : 'rgba(255,255,255,0.08)';
+  rr(bx, b.x, b.y, b.w, b.h, 14); bx.fill(); bx.strokeStyle = on ? '#ffc23d' : hov ? '#a8c4ff' : 'rgba(200,210,230,0.3)'; bx.lineWidth = 3; bx.stroke();
+  bx.fillStyle = b.off ? '#5d6473' : b.primary && !on ? '#1d1500' : on ? '#ffc23d' : '#eceff5'; let fs = 32; bx.font = `600 ${fs}px "IBM Plex Sans"`;
+  while (bx.measureText(b.label).width > b.w - 24 && fs > 20) { fs -= 2; bx.font = `600 ${fs}px "IBM Plex Sans"`; }
+  bx.textAlign = 'center'; bx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + fs * 0.36); bx.textAlign = 'left';
+}
+function tag(x, y, text, kind) { bx.font = '600 22px "IBM Plex Sans"'; const w = bx.measureText(text).width + 24; const c = kind === 'mess' ? ['rgba(120,230,160,0.18)', '#8ee6aa'] : ['rgba(156,175,220,0.2)', '#b6c3e6']; bx.fillStyle = c[0]; rr(bx, x, y, w, 36, 9); bx.fill(); bx.fillStyle = c[1]; bx.fillText(text, x + 12, y + 25); return w; }
+let hoverBtn = null;
+function drawBoard() {
+  BTNS = []; const x = bx;
+  x.clearRect(0, 0, BW, BH); x.fillStyle = '#161a21'; rr(x, 0, 0, BW, BH, 26); x.fill(); x.strokeStyle = 'rgba(255,194,61,0.5)'; x.lineWidth = 4; rr(x, 2, 2, BW - 4, BH - 4, 26); x.stroke();
+  // Schrittleiste
+  const cw = (BW - 60 - 4 * 12) / 5;
+  STAGES.forEach((n, i) => {
+    const cur = (i === S.stage) || (i === 3 && S.stage === 2 && (S.faultMenu || protState().bad)) ; const done = i < S.stage || (i === 3 && S.faultFixed && S.stage >= 2) || (i === 2 && S.stage > 2) || S.stage === 5;
+    const X0 = 30 + i * (cw + 12); x.fillStyle = cur ? 'rgba(255,194,61,0.9)' : done ? 'rgba(120,230,160,0.16)' : 'rgba(255,255,255,0.05)'; rr(x, X0, 24, cw, 64, 12); x.fill();
+    x.fillStyle = cur ? '#1d1500' : done ? '#8ee6aa' : '#9aa3b5'; x.font = '600 28px "IBM Plex Sans Condensed"'; x.fillText(`${done && !cur ? '✓' : i + 1}  ${n}`, X0 + 18, 66);
+  });
+  const L0 = 30, LW = 820, R0 = 880, RW = BW - R0 - 30;
+  // Linke Spalte: Aufgabe
+  const st = S.stage;
+  const TITLE = ['Motor zusammenbauen', 'Klemmkasten anschließen', 'Prüfen nach DIN VDE', 'Fehler beheben', 'In Betrieb nehmen', 'Geschafft!'][st === 2 && S.faultMenu ? 3 : st];
+  x.fillStyle = '#eceff5'; x.font = '600 46px "IBM Plex Sans Condensed"'; x.fillText(TITLE, L0, 150);
+  const TASK = [
+    `Nächstes Teil: ${PARTS[S.step] ? PARTS[S.step].name : '–'}  (${S.step}/${PARTS.length})`,
+    'Netz 400 V, Motor 230/400 V Δ/Y. Setze die Brücken passend (Stern oder Dreieck?) und klemme L1, L2, L3 und PE an.',
+    `Messart wählen, dann zwei Punkte in der Großansicht antippen (rot, dann schwarz). Messart jetzt: ${S.mode === 'R' ? 'Widerstand/Durchgang' : 'Isolation 500 V DC'}.`,
+    'Welche Ursache erklärt deine Messwerte?',
+    'Deckel schließen, einschalten, Drehrichtung prüfen. Gefordert: Rechtslauf (Blick auf das Wellenende A).',
+    '',
+  ][st === 2 && S.faultMenu ? 3 : st];
+  x.fillStyle = '#c9d0dc'; x.font = '400 30px "IBM Plex Sans"'; const nl = wrap(TASK, L0, 200, LW, 40, 3);
+  // Meldung
+  const my = 200 + nl * 40 + 14; const mc = S.msg.k === 'ok' ? ['rgba(120,230,160,0.14)', '#8ee6aa'] : S.msg.k === 'err' ? ['rgba(255,110,90,0.16)', '#ff9b8a'] : ['rgba(160,190,255,0.12)', '#b8ccff'];
+  x.fillStyle = mc[0]; rr(x, L0, my, LW, 220, 14); x.fill(); x.fillStyle = mc[1]; x.font = '500 28px "IBM Plex Sans"'; wrap(S.msg.t, L0 + 20, my + 44, LW - 40, 38, 5);
+  // Schaltflächen
+  let by = my + 250; const bw = (LW - 24) / 3, bh = 76;
+  const row = (items) => { items.forEach((it, i) => it && btn(L0 + i * (bw + 12), by, bw, bh, ...it)); by += bh + 12; };
+  if (st === 0) row([['Tipp', () => { S.hint = !S.hint; say(S.hint ? 'Das nächste Teil blinkt gelb.' : 'Tipp aus.', 'info'); }, { on: S.hint }], ['Demo: Rest einbauen', () => autoBuild()], null]);
+  if (st === 1) row([['Tipp', () => say('Typenschild: 230/400 V Δ/Y. Jeder Strang verträgt 230 V. Im Stern liegt an jedem Strang 400 V / √3 = 230 V. Stern-Brücken: waagerecht W2–U2–V2. L1→U1, L2→V1, L3→W1, PE→PE.', 'info')], ['Anschluss fertig', finishConnect, { primary: true }], null]);
+  if (st === 2 && !S.faultMenu) {
+    row([['Widerstand Ω', () => { S.mode = 'R'; S.p = []; probes.forEach(p => p.visible = false); dirty = true; }, { on: S.mode === 'R' }], ['Isolation 500 V', () => { S.mode = 'ISO'; S.p = []; probes.forEach(p => p.visible = false); dirty = true; }, { on: S.mode === 'ISO' }], ['Tipp', () => say('Isolation immer gegen das blanke Gehäuse. Schutzleiter: vom PE am Stecker zum Gehäuse. Wicklungen: zwischen den Außenleiterklemmen U1, V1, W1 – alle drei Werte müssen gleich sein.', 'info')]]);
+    const p = protState(); row([['Fehler beheben …', () => { S.faultMenu = true; dirty = true; }], ['Weiter: Inbetriebnahme', toInbetrieb, { primary: p.done && !p.bad, off: !(p.done && !p.bad) }], null]);
+  }
+  if (st === 2 && S.faultMenu) { for (let i = 0; i < REPAIRS.length; i += 2) row([[REPAIRS[i].label, () => repair(REPAIRS[i])], REPAIRS[i + 1] ? [REPAIRS[i + 1].label, () => repair(REPAIRS[i + 1])] : null]); BTNS.forEach(b => { b.w = (LW - 12) / 2; if (b.x > L0) b.x = L0 + b.w + 12; }); }
+  if (st === 4) {
+    row([[S.on ? 'Hauptschalter AUS' : 'Hauptschalter EIN', toggleMain, { on: S.on }], ['Rechtslauf ↻', () => answerDir(true)], ['Linkslauf ↺', () => answerDir(false)]]);
+    row([['Zwei Außenleiter tauschen', swapPhases], ['Zurück zum Anschließen', backToConnect, { off: !S.trip && S.on }], null]);
+  }
+  if (st === 5) row([['Neu starten (neuer Fehler)', restart, { primary: true }], null, null]);
+  BTNS.forEach(drawBtn);
+  // Rechte Spalte
+  x.fillStyle = 'rgba(255,255,255,0.04)'; rr(x, R0, 112, RW, 730, 16); x.fill();
+  if (st === 0) {
+    x.fillStyle = '#9aa3b5'; x.font = '600 26px "IBM Plex Sans"'; x.fillText('MONTAGEFOLGE', R0 + 24, 156);
+    PARTS.forEach((p, i) => { const y = 204 + i * 60; x.fillStyle = p.done ? '#8ee6aa' : (i === S.step ? '#ffc23d' : '#6c7486'); x.font = '500 28px "IBM Plex Sans"'; x.fillText(p.done ? '✓' : i === S.step ? '▸' : '·', R0 + 24, y); x.fillStyle = p.done ? '#c9d0dc' : i === S.step ? '#ffc23d' : '#6c7486'; x.fillText(p.done || i <= S.step ? p.name : '? ? ?', R0 + 60, y); });
+    x.fillStyle = '#9aa3b5'; x.font = '400 24px "IBM Plex Sans"'; x.fillText(`Fehlgriffe: ${S.errors}`, R0 + 24, 820);
+  } else if (st === 1 || st === 4 || st === 5) {
+    drawPlate(x, R0 + 22, 130, RW - 44, (RW - 44) * 0.65);
+    let y = 130 + (RW - 44) * 0.65 + 50; x.font = '500 28px "IBM Plex Sans"';
+    if (st === 1) {
+      const used = Object.values(bridges).filter(b => b.on).length; x.fillStyle = '#c9d0dc'; x.fillText(`Brücken: ${used} von 3 gesetzt`, R0 + 24, y); y += 44;
+      x.fillText('Leiter: ' + CABLES.map(c => `${c.id}→${c.at || '–'}`).join('  '), R0 + 24, y); y += 44;
+      if (S.sel) { x.fillStyle = '#ffc23d'; x.fillText(`In der Hand: ${S.sel.id}`, R0 + 24, y); }
+    } else if (st === 4) {
+      const run = S.running > 0.5 && S.on; x.fillStyle = '#9aa3b5'; x.font = '400 24px "IBM Plex Sans"';
+      const rowsR = [['Hauptschalter', S.on ? 'EIN' : 'AUS'], ['Strom L1 (Zange)', S.on && !S.hum ? `${fmt(S.current * Math.min(1, S.running + (S.conn === 'D' ? 1 : 0)), 2)} A` : (S.hum ? '8,4 A ⚠' : '0,00 A')], ['Drehzahl', run ? (S.conn === 'D' ? '1460 min⁻¹' : '≈ 1490 min⁻¹') : '0'], ['Deckel', S.lidDone ? 'geschlossen' : 'offen']];
+      rowsR.forEach(([k, v], i) => { x.fillStyle = '#9aa3b5'; x.font = '400 24px "IBM Plex Sans"'; x.fillText(k, R0 + 24 + (i % 2) * 330, y + Math.floor(i / 2) * 76); x.fillStyle = '#eceff5'; x.font = '600 32px "IBM Plex Mono"'; x.fillText(v, R0 + 24 + (i % 2) * 330, y + 34 + Math.floor(i / 2) * 76); });
+    } else {
+      const secs = Math.round(((S.t1 || performance.now()) - S.t0) / 1000); x.fillStyle = '#8ee6aa'; x.font = '600 34px "IBM Plex Sans"'; x.fillText('Inbetriebnahme abgeschlossen', R0 + 24, y); y += 50;
+      x.fillStyle = '#c9d0dc'; x.font = '400 28px "IBM Plex Sans"';
+      x.fillText(`Zeit: ${Math.floor(secs / 60)} min ${secs % 60} s  ·  Fehlgriffe: ${S.errors}`, R0 + 24, y); y += 42;
+      x.fillText(`Gefundener Fehler: ${S.found || '–'}`, R0 + 24, y); y += 42;
+      if (S.swapped || S.phaseFault) x.fillText(`Drehrichtung korrigiert: ${S.swapped ? 'ja' : 'nein'}`, R0 + 24, y);
+    }
+  } else if (st === 2) {
+    // Messgerät
+    x.fillStyle = '#2b2f36'; rr(x, R0 + 24, 130, RW - 48, 190, 18); x.fill(); x.fillStyle = '#c9d7a8'; rr(x, R0 + 48, 150, RW - 96, 150, 10); x.fill();
+    x.fillStyle = '#1b2210'; x.font = '500 24px "IBM Plex Mono"'; x.fillText(S.mode === 'R' ? 'Ω  Durchgang/Widerstand' : 'RISO  500 V DC', R0 + 66, 182);
+    x.fillText(S.p.length ? S.p.map(nameOf).join(' ↔ ') : 'Messpunkte wählen', R0 + 66, 284);
+    x.font = '600 64px "IBM Plex Mono"'; x.textAlign = 'right'; x.fillText(S.val ? S.val.txt : '– – –', R0 + RW - 70, 254); x.textAlign = 'left';
+    // Protokoll
+    x.fillStyle = '#9aa3b5'; x.font = '600 24px "IBM Plex Sans"'; x.fillText('PRÜFPROTOKOLL', R0 + 24, 368); x.textAlign = 'right'; x.fillText('Grenzwert', R0 + RW - 170, 368); x.fillText('Wert', R0 + RW - 30, 368); x.textAlign = 'left';
+    ROWS.forEach((w, i) => { const y = 418 + i * 56; const ok = rowOk(w.id), r = S.prot[w.id];
+      x.fillStyle = ok === true ? '#8ee6aa' : ok === false ? '#ff9b8a' : '#6c7486'; x.font = '600 28px "IBM Plex Sans"'; x.fillText(ok === true ? '✓' : ok === false ? '✗' : '○', R0 + 24, y);
+      x.fillStyle = '#c9d0dc'; x.font = '400 23px "IBM Plex Sans"'; x.fillText(w.name, R0 + 60, y);
+      x.fillStyle = '#9aa3b5'; x.textAlign = 'right'; x.fillText(w.lim, R0 + RW - 170, y); x.fillStyle = '#eceff5'; x.font = '500 25px "IBM Plex Mono"'; x.fillText(r ? r.txt : '', R0 + RW - 30, y); x.textAlign = 'left'; });
+  }
+  // Fußzeile: Kennzeichnung
+  x.strokeStyle = 'rgba(200,210,230,0.2)'; x.beginPath(); x.moveTo(30, 868); x.lineTo(BW - 30, 868); x.stroke();
+  let tx; x.font = '400 22px "IBM Plex Sans"';
+  for (const [y, t, k, txt] of [[878, 'HERSTELLERDATEN', 'mess', 'Typenschild: Innomotics/Siemens SIMOTICS GP 1LE1003-0DB32 (IEC 80M, 0,75 kW)'], [918, 'NORM', 'mess', 'Klemmen & Drehrichtung DIN EN 60034-8 · Isolation ≥ 1 MΩ DIN VDE 0100-600 · Schutzleiter ≤ 0,3 Ω DIN VDE 0701-0702'], [958, 'MODELL', 'modell', '3D-Formen, Wicklungswiderstand 10,6 Ω, Ströme und Fehlerwerte sind vereinfacht simuliert']]) {
+    tx = 30 + tag(30, y, t, k) + 12; x.fillStyle = '#c9d0dc'; x.font = '400 22px "IBM Plex Sans"'; x.fillText(txt, tx, y + 25); }
+  board.tex.needsUpdate = true; dirty = false;
+}
+
+// =====================================================================
+// ZEIGEN & WÄHLEN (Maus und Quest-Controller)
+// =====================================================================
+const raycaster = new THREE.Raycaster();
+const pickables = () => { const l = [boardMesh, sw, ...Object.values(studs), ...Object.values(probePts), ...CABLES.map(c => c.end), ...Object.values(bridges).map(b => b.g)]; for (const p of [...PARTS, lid]) if (!p.done || p === lid) l.push(p.obj); return l; };
+function rootOf(o) { while (o && !o.userData.pick) o = o.parent; return o; }
+function castFrom(origin, dir) {
+  raycaster.set(origin, dir); const hits = raycaster.intersectObjects(pickables(), true);
+  for (const h of hits) { const r = rootOf(h.object); if (r && r.visible !== false) return { root: r, hit: h }; } return null;
+}
+let hovered = null;
+function setHover(h) {
+  const r = h ? h.root : null; let hb = null;
+  if (r === boardMesh) { const u = h.hit.uv.x * BW, v = (1 - h.hit.uv.y) * BH; hb = BTNS.find(b => u >= b.x && u <= b.x + b.w && v >= b.y && v <= b.y + b.h && !b.off) || null; }
+  if (hb !== hoverBtn) { hoverBtn = hb; dirty = true; }
+  if (r === hovered) return;
+  if (hovered && hovered !== boardMesh) setGlow(hovered, 0); hovered = r;
+  if (hovered && hovered !== boardMesh) setGlow(hovered, 0x4a3a00);
+  renderer.domElement.style.cursor = r ? 'pointer' : '';
+}
+function activate(h) { if (!h) return; const r = h.root; r.userData.pick(h.hit); dirty = true; }
+// Maus
+const mouse = new THREE.Vector2(); let downAt = null;
+function mouseRay(e) { mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); const rc = new THREE.Raycaster(); rc.setFromCamera(mouse, camera); return rc.ray; }
+renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; const r = mouseRay(e); setHover(castFrom(r.origin, r.direction)); });
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; const r = mouseRay(e); activate(castFrom(r.origin, r.direction)); });
+
+// ---------- VR ----------
+const vrBtn = $('vrbtn');
+async function checkVR() {
+  const no = (msg) => { vrBtn.textContent = 'VR hier nicht verfügbar'; $('vrnote').textContent = msg; return false; };
+  if (!('xr' in navigator)) return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.');
+  try { if (await navigator.xr.isSessionSupported('immersive-vr')) { vrBtn.disabled = false; vrBtn.textContent = 'VR starten'; return true; } return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.'); }
+  catch (e) { return no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); }
+}
+let xrSession = null, desktopCam = null;
+const XR_INIT = { optionalFeatures: ['local-floor', 'bounded-floor'] };
+async function beginXR(s) {
+  if (xrSession) { try { s.end(); } catch (e) {} return; }
+  xrSession = s; desktopCam = camera.position.clone();
+  await renderer.xr.setSession(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
+  camera.position.set(0, 0, 0); rig.position.set(0, 0, 0);
+  s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; rig.position.set(0, 0, 0); controls.enabled = true; camera.position.copy(desktopCam); controls.update(); });
+}
+async function enterVR() { try { await beginXR(await navigator.xr.requestSession('immersive-vr', XR_INIT)); } catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; } }
+vrBtn.onclick = () => { if (xrSession) xrSession.end(); else enterVR(); };
+$('vrgo').onclick = enterVR;
+function earlyVR() { if (!('xr' in navigator)) return; try { navigator.xr.requestSession('immersive-vr', XR_INIT).then(beginXR).catch(() => {}); } catch (e) {} }
+function autoVR(ok) { if (!ok || xrSession) return; try { if (navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', XR_INIT).then(beginXR).catch(() => {}); } catch (e) {} }
+
+const ctrl = []; const m4 = new THREE.Matrix4();
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
+for (let k = 0; k < 2; k++) {
+  const c = renderer.xr.getController(k); rig.add(c);
+  const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffc23d, transparent: true, opacity: 0.7 })); line.scale.z = 3; c.add(line); c.userData.line = line;
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc23d })); dot.visible = false; scene.add(dot); c.userData.dot = dot;
+  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad; });
+  c.addEventListener('disconnected', () => { c.userData.gp = null; });
+  c.addEventListener('selectstart', () => { const [o, d] = ctrlRay(c); activate(castFrom(o, d)); });
+  ctrl.push(c);
+  const g = renderer.xr.getControllerGrip(k); rig.add(g);
+  mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.1, 12), new THREE.MeshBasicMaterial({ color: 0x2a3140 }), g, [0, 0, 0.02], [Math.PI / 2, 0, 0]);
+}
+function ctrlRay(c) { m4.identity().extractRotation(c.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(m4)]; }
+function vrPointer(dt) {
+  let best = null;
+  for (const c of ctrl) {
+    if (!c.userData.gp) { c.userData.dot.visible = false; continue; }
+    const [o, d] = ctrlRay(c); const h = castFrom(o, d);
+    c.userData.line.scale.z = h ? h.hit.distance : 3; c.userData.dot.visible = !!h; if (h) c.userData.dot.position.copy(h.hit.point);
+    if (h && (!best || c.userData.hand === 'right')) best = h;
+    // Linker Stick: gehen
+    if (c.userData.hand === 'left') { const ax = c.userData.gp.axes[2] || 0, ay = c.userData.gp.axes[3] || 0;
+      if (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15) { const cam = renderer.xr.getCamera(); const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0));
+        rig.position.addScaledVector(f, -ay * 0.9 * dt).addScaledVector(r, ax * 0.9 * dt); } }
+  }
+  setHover(best);
+}
+
+// =====================================================================
+// SCHLEIFE
+// =====================================================================
+const clock = new THREE.Clock(); let fan = null;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  stepTweens(dt);
+  if (renderer.xr.isPresenting) vrPointer(dt); else controls.update();
+  for (const id in bridges) showBridge(id);
+  // Tipp: nächstes Teil blinkt
+  if (S.stage === 0 && S.hint && PARTS[S.step] && hovered !== PARTS[S.step].obj) setGlow(PARTS[S.step].obj, Math.sin(t * 6) > 0 ? 0x6a5000 : 0);
+  // Gewählter Leiter pulsiert
+  for (const c of CABLES) c.end.scale.setScalar(S.sel === c ? 1.25 + 0.15 * Math.sin(t * 8) : 1);
+  // Motorlauf (verlangsamt dargestellt)
+  if (S.on && S.running > 0) { S.running = Math.min(1, S.running + dt * 0.6); if (S.running > 0.5 && S.stage === 4 && S.lastRun !== true) { S.lastRun = true; dirty = true; } }
+  else S.lastRun = false;
+  const spd = (S.on ? S.running : 0) * 4.2 * (rotationCWSafe() ? -1 : 1);
+  rotor.rotation.x += spd * dt;
+  if (S.hum && S.on) rotor.rotation.x += 0.02 * Math.sin(t * 300);
+  if (Math.floor(t * 4) !== Math.floor((t - dt) * 4) && S.stage === 4) dirty = true;
+  if (dirty) drawBoard();
+  renderer.render(scene, camera);
+});
+function rotationCWSafe() { try { return rotationCW(); } catch (e) { return true; } }
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+// Schriften laden, dann Tafel und Großansicht neu zeichnen
+document.fonts.ready.then(() => { plateTex.ctx.clearRect(0, 0, plateTex.canvas.width, plateTex.canvas.height); drawKBPlate(plateTex.ctx, plateTex.canvas.width, plateTex.canvas.height); plateTex.tex.needsUpdate = true; dirty = true; });
+earlyVR(); checkVR().then(autoVR);
+
+// ---------- Prüfhilfen für Vorschau & Brillenansicht ----------
+window.__api = { S, autoBuild, toggleBridge, pickCable, pickStud, finishConnect, setMode: m => { S.mode = m; }, probe, repair: id => repair(REPAIRS.find(r => r.id === id)), toInbetrieb, pickLid: () => pickPart(lid), toggleMain, answerDir, swapPhases, cables: CABLES, rotationCW, dirty: () => { dirty = true; }, busy: () => tweens.length > 0, PARTS, pickPart };
+window.__stereo = (W = 1600, H = 880, pose = { p: [0.02, 1.6, -0.02], look: [0.1, 1.3, -0.9] }) => {
+  const eye = new THREE.PerspectiveCamera(92, (W / 2) / H, 0.02, 60); const head = new THREE.PerspectiveCamera(); head.position.set(...pose.p); head.lookAt(...pose.look); head.updateMatrixWorld();
+  const size = renderer.getSize(new THREE.Vector2()); const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false);
+  if (dirty) drawBoard(); renderer.setScissorTest(true);
+  for (const [i, off] of [[0, -0.0315], [1, 0.0315]]) { eye.position.set(off, 0, 0).applyMatrix4(head.matrixWorld); eye.quaternion.copy(head.quaternion); eye.updateMatrixWorld();
+    renderer.setViewport(i * W / 2, 0, W / 2, H); renderer.setScissor(i * W / 2, 0, W / 2, H); renderer.render(scene, eye); }
+  const url = renderer.domElement.toDataURL('image/png');
+  renderer.setScissorTest(false); renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y); renderer.setViewport(0, 0, size.x, size.y); return url;
+};
+</script>
+</body></html>
