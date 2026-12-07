@@ -223,7 +223,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
     { id: 'sgra2', label: 'Schatten', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S2, vr: [0, 0, 1.3], cam: [-0.2, 0.25, 2.4],
       title: 'Der Schatten von Sagittarius A*', text: 'Das ist das echte Bild des Event Horizon Telescope, aus seinen Messdaten berechnet: ein leuchtender Ring von 51,8 Mikrobogensekunden, so groß wie ein Donut auf dem Mond von der Erde aus gesehen. Der dunkle Schatten ist rund fünfmal so groß wie der Ereignishorizont, weil das Schwarze Loch das Licht um sich herum ablenkt. Der helle Fleck ist ein Hotspot, wie ihn GRAVITY in etwa 50 Minuten umlaufen sah. Bei einem Röntgenflare (Chandra, etwa einmal am Tag) leuchtet die Umgebung auf. Zeitraffer: 1 Minute pro Sekunde.', src: 'Bild: aus den öffentlichen EHT-Messdaten vom 7. April 2017 (EHT-Kollaboration 2022, Datensatz 2022-D02-01) mit der EHT-Software eht-imaging nachgerechnet, Mittel aus 9 Bildrechnungen. Schwarze Kugel: Modell. Hotspot: GRAVITY 2018 (Radius, Umlaufzeit). Röntgenflares: Chandra (Häufigkeit, Stärke), Ablauf im Zeitraffer: Modell.', data: 'beides' },
     { id: 'sgra3', label: 'Interstellar-Ansicht', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S3, vr: [0, 0, 1.4], cam: [0, 0.08, 1.6],
-      title: 'Das Schwarze Loch Sagittarius A*', text: 'So würdest du das Schwarze Loch aus der Nähe sehen, wenn eine flache, heiße Gasscheibe es umkreist. Alle Größen folgen aus der gemessenen Masse: Der Ereignishorizont misst 25 Millionen km, der Schatten 66 Millionen km, kleiner als die Bahn des Merkur. Die Scheibe beginnt 38 Millionen km vom Zentrum und dreht sich innen in 33 Minuten einmal herum, außen langsamer (Zeitraffer: 1 Minute pro Sekunde). Die Schwerkraft biegt das Licht: Die Rückseite der Scheibe erscheint als Bogen über und unter dem Schatten, die Sterne dahinter werden verzerrt. Genau so wurde Gargantua im Film berechnet. Beim echten Sgr A* schauen wir aber fast von oben drauf und das Gas ist eine dünne, heiße Wolke, deshalb sieht das EHT-Bild wie ein Ring aus. Wie beim Film fehlt hier der Effekt, dass die auf dich zukommende Seite heller leuchtet.', src: 'Lichtablenkung: allgemeine Relativitätstheorie (Schwarzschild-Loch), hier für jeden Bildpunkt berechnet. Masse 4,297 Mio. Sonnenmassen (GRAVITY 2022), daraus Horizont, Schatten, Scheiben-Innenrand (6 GM/c²) und Umlaufzeiten. Ob es die Scheibe so gibt, ihre Neigung und Farben: Modell. Vorbild: James et al. 2015 (Interstellar).', data: 'modell' },
+      title: 'Das Schwarze Loch Sagittarius A*', text: 'So würdest du das Schwarze Loch aus der Nähe sehen, wenn eine flache, heiße Gasscheibe es umkreist. Alle Größen folgen aus der gemessenen Masse: Der Ereignishorizont misst 25 Millionen km, der Schatten 66 Millionen km, kleiner als die Bahn des Merkur. Die Scheibe beginnt 38 Millionen km vom Zentrum und dreht sich innen in 33 Minuten einmal herum, außen langsamer (Zeitraffer: 5 Minuten pro Sekunde). Die Schwerkraft biegt das Licht: Die Rückseite der Scheibe erscheint als Bogen über und unter dem Schatten, die Sterne dahinter werden verzerrt. Genau so wurde Gargantua im Film berechnet. Beim echten Sgr A* schauen wir aber fast von oben drauf und das Gas ist eine dünne, heiße Wolke, deshalb sieht das EHT-Bild wie ein Ring aus. Wie beim Film fehlt hier der Effekt, dass die auf dich zukommende Seite heller leuchtet.', src: 'Lichtablenkung: allgemeine Relativitätstheorie (Schwarzschild-Loch), hier für jeden Bildpunkt berechnet. Masse 4,297 Mio. Sonnenmassen (GRAVITY 2022), daraus Horizont, Schatten, Scheiben-Innenrand (6 GM/c²) und Umlaufzeiten. Ob es die Scheibe so gibt, ihre Neigung und Farben: Modell. Vorbild: James et al. 2015 (Interstellar).', data: 'modell' },
     { id: 'lg', label: 'Lokale Gruppe', focus: () => objPos.m31().multiplyScalar(0.5), scale: 1 / 5e5, vr: [0, -0.1, 1.5], cam: [0.4, 0.3, 0.9],
       title: 'Die Lokale Gruppe', text: 'Unsere Heimat im Universum: rund 3 Millionen Lichtjahre Durchmesser, zusammengehalten von der Schwerkraft. Zwei große Spiralgalaxien dominieren sie, die Milchstraße und Andromeda (M31), dazu kommt der Dreiecksnebel (M33). Um sie kreisen über 700 kleine Zwerggalaxien aus der Datenbank, die du hier als Lichtpunkte siehst. Blau schimmern Zwerge mit Gas, gelb die alten ohne Gas. Andromeda fliegt mit etwa 110 km/s auf uns zu. Zoom heran, dann siehst du die Galaxien selbst.', src: 'Orte, Entfernungen, Helligkeiten und Größen: Local Volume Database (Pace 2025, gesammelte Messungen aus der Fachliteratur). M31 und M33: McConnachie 2012. Das Aussehen von M31 und M33 ist ein Modell. Zwerge sind als Lichtpunkte mit ihrer gemessenen Größe gezeichnet.', data: 'beides' },
     { id: 'ng', label: 'Nahe Galaxien', focus: () => SUN.clone(), scale: 1 / 1.5e8, vr: [0, -0.1, 1.5], cam: [0.45, 0.35, 1.25],
@@ -416,7 +416,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 3'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 5'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -1007,7 +1007,7 @@ function buildSgrA() {
   const HS_R = 8 * RG_AU * AU_PC, HS_P = 2 * Math.PI * Math.pow(8, 1.5) * SGRA_M * 4.9255e-6 / 60; // Umlaufzeit in Minuten (≈ 50)
   // Interstellar-Ansicht: Kugel (Radius 40 Rg) um das Loch, jeder Bildpunkt verfolgt seinen Lichtweg zurück
   const gMat = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false,
-    uniforms: { uInv: { value: new THREE.Matrix4() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: 60 / (SGRA_M * 4.9255e-6) } },   // Zeitraffer 60x, GM/c³ = 21 s
+    uniforms: { uInv: { value: new THREE.Matrix4() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: 300 / (SGRA_M * 4.9255e-6) } },   // Zeitraffer 300x, GM/c³ = 21 s
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
       precision highp float; varying vec3 vW; uniform mat4 uInv; uniform float uT; uniform float uA; uniform float uW;
@@ -1019,7 +1019,7 @@ function buildSgrA() {
         return vec3(s) * (0.6 + 0.8 * fract(h * 37.0)); }
       vec4 disk(vec3 p){ float r = length(p.xz); if (r < 6.0 || r > 20.0) return vec4(0.0);
         float ph = atan(p.z, p.x) - uT * uW / pow(r, 1.5);   // Kepler: Winkelgeschwindigkeit ~ r^-1,5
-        float stre = 0.55 + 0.45 * n2(vec2(r * 2.2, ph * 3.0 / 3.14159 * 4.0)) * (0.6 + 0.4 * n2(vec2(r * 7.0, ph * 12.0)));
+        float stre = 0.12 + 0.95 * pow(n2(vec2(r * 1.6, ph * 2.4)), 1.3) * (0.45 + 0.55 * n2(vec2(r * 5.0, ph * 7.0)));
         float x = (r - 6.0) / 14.0, I = pow(1.0 - x, 2.2) * smoothstep(0.0, 0.06, x) * stre;
         vec3 col = mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.93, 0.78), pow(1.0 - x, 3.0)) * (0.35 + 2.2 * I);
         return vec4(col, clamp(0.25 + 1.6 * I, 0.0, 0.97)); }
@@ -1049,20 +1049,21 @@ function buildSgrA() {
       }` });
   const garg = new THREE.Mesh(new THREE.SphereGeometry(40, 48, 32), gMat); garg.scale.setScalar(RG_AU * AU_PC); garg.renderOrder = 3; garg.frustumCulled = false; garg.visible = false; world.add(garg);
   addLabel('Schatten Ø 66 Mio. km · Ereignishorizont Ø 25 Mio. km', new THREE.Vector3(0, -9 * RG_AU * AU_PC, 0), L2, { color: '#ffe0a0', size: 30, center: 0.5, always: true, when: () => currentDest === 'sgra3' });
-  addLabel('Modell: Lichtablenkung berechnet (wie im Film Interstellar)', new THREE.Vector3(0, 16 * RG_AU * AU_PC, 0), L2, { color: '#ffb070', size: 32, center: 0.5, always: true, when: () => currentDest === 'sgra3' });
-  sgra = { g, h, stars, sp, hot, xray, flareLbl, hotLbl, north, east, HS_R, HS_P, garg, gMat, gOri: false };
+  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff1d6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, sizeAttenuation: false })); beacon.scale.setScalar(0.05); beacon.renderOrder = 12; beacon.frustumCulled = false; world.add(beacon);
+  sgra = { beacon, g, h, stars, sp, hot, xray, flareLbl, hotLbl, north, east, HS_R, HS_P, garg, gMat, gOri: false };
 }
 const v3g = new THREE.Vector3();
 function stepSgrA(dt) {
   if (!sgra) return;
   const ls = lg(nav.scale);
-  const aS = sstep(lg(SGRA_S1 / 30), lg(SGRA_S1 / 3), ls) * (1 - sstep(lg(SGRA_S2 / 300), lg(SGRA_S2 / 30), ls)), aH = sstep(lg(SGRA_S2 / 30), lg(SGRA_S2 / 3), ls);
+  const aS = 0 * sstep(lg(SGRA_S1 / 30), lg(SGRA_S1 / 3), ls) * (1 - sstep(lg(SGRA_S2 / 300), lg(SGRA_S2 / 30), ls)), aH = sstep(lg(SGRA_S2 / 70), lg(SGRA_S2 / 5), ls);
   // Beim Hineinzoomen am Zentrum wechselt der Text am Handgelenk mit
   if (!flight && GCFAM.includes(currentDest) && nav.focus.lengthSq() < 1e-6) {
-    const want = nav.scale > SGRA_S3 / 40 ? 'sgra3' : nav.scale > SGRA_S1 / 30 ? 'sgra' : (currentDest === 'sgra' || currentDest === 'sgra3') ? (irOn ? 'gcir' : 'gc') : currentDest;
+    const want = nav.scale > SGRA_S2 / 30 ? 'sgra3' : (currentDest === 'sgra' || currentDest === 'sgra3') ? (irOn ? 'gcir' : 'gc') : currentDest;
     if (want !== currentDest) { currentDest = want; setStory(DESTS.find(x => x.id === want)); relabel(); }
   }
   const gOn = true;
+  { const bA = sstep(lg(1 / 1e5), lg(1 / 2e4), ls) * (1 - sstep(lg(SGRA_S2 / 12), lg(SGRA_S2 / 2.5), ls)); sgra.beacon.material.opacity = bA * (0.85 + 0.15 * Math.sin(performance.now() * 0.004)); sgra.beacon.visible = bA > 0.01; sgra.beacon.scale.setScalar(0.05 / nav.scale); }
   sgra.g.visible = aS > 0.01; sgra.h.visible = aH > 0.01 && !gOn;
   sgra.garg.visible = gOn && aH > 0.01;
   if (sgra.garg.visible) {
@@ -1102,8 +1103,8 @@ function stepTour() {
 function scaleText() {
   if (currentDest === 'tour' && tourOn) return 'Sternenflug: ' + fmtInt(Math.max(0, nav.focus.x - TOUR_X0) * LY) + ' von ' + fmtInt((TOUR_X1 - TOUR_X0) * LY) + ' Lj';
   if (currentDest === 'sgra' && !flight) return 'Jahr ' + sgraYear.toFixed(1).replace('.', ',') + ' · 1 Jahr pro Sekunde';
-  if (currentDest === 'sgra2' && !flight) return 'Zeitraffer: 1 Minute pro Sekunde';
-  if (currentDest === 'sgra3' && !flight) return 'Zeitraffer: 1 Minute pro Sekunde';
+  if (currentDest === 'sgra2' && !flight) return 'Zeitraffer: 5 Minuten pro Sekunde';
+  if (currentDest === 'sgra3' && !flight) return 'Zeitraffer: 5 Minuten pro Sekunde';
   // Was 1 Meter im Raum gerade bedeutet
   const ly = 1 / nav.scale * LY;
   if (ly < 0.2) { const au = 1 / nav.scale / AU_PC; return '1 m ≙ ' + (au >= 10 ? fmtInt(au) : fmt(au, 2)) + ' AE'; }
