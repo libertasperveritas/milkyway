@@ -777,7 +777,7 @@ function buildSgrA() {
   const ringTex = tex((x, n) => { const im = x.createImageData(n, n), R = n * 0.25;
     for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) { const dx = xx - n / 2, dy = yy - n / 2, r = Math.hypot(dx, dy), ph = Math.atan2(dy, dx);
       const prof = Math.exp(-Math.pow((r - R) / (n * 0.028), 2)) + 0.18 * Math.exp(-Math.pow((r - R) / (n * 0.09), 2));
-      const knots = 0.3 + 0.7 * Math.pow(Math.max(Math.cos(1.5 * (ph - 0.6)), 0), 3) + 0.3 * Math.pow(Math.max(Math.cos(ph + 2.2), 0), 2);
+      const knots = 0.3 + 0.7 * Math.pow(Math.max(Math.cos(ph - 0.6), 0), 4) + 0.3 * Math.pow(Math.max(Math.cos(ph + 2.2), 0), 2);
       const v = Math.min(1, prof * knots * 1.3), o = (yy * n + xx) * 4;
       im.data[o] = 255 * Math.min(1, v * 1.25); im.data[o + 1] = 255 * Math.min(1, v * 0.72); im.data[o + 2] = 255 * Math.min(1, v * 0.28); im.data[o + 3] = 255 * v; }
     x.putImageData(im, 0, 0); });
