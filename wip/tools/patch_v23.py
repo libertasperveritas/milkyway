@@ -18,7 +18,7 @@ rep("e('ng'), e('antennae'),","e('ng'), e('cos'), e('antennae'),")
 rep("function buildNG() {","""function buildCos() {
   const { n, cols } = cosD, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
   for (let i = 0; i < n; i++) { const r = cols.rho[i]; P[i * 3] = cols.x[i]; P[i * 3 + 1] = cols.y[i]; P[i * 3 + 2] = cols.z[i];
-    C[i * 3] = 0.35 + 0.65 * r; C[i * 3 + 1] = 0.5 + 0.4 * r; C[i * 3 + 2] = 1.0 - 0.25 * r; S[i] = -0.8; A[i] = 0.025 + 0.15 * r * r; }
+    C[i * 3] = 0.3 + 0.2 * r; C[i * 3 + 1] = 0.45 + 0.2 * r; C[i * 3 + 2] = 1.0; S[i] = -0.8; A[i] = 0.02 + 0.07 * r * r; }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
   cosMat = objMat.clone(); cosPts = new THREE.Points(g, cosMat); cosPts.frustumCulled = false; cosPts.renderOrder = -2; helio.add(cosPts);
   addLabel('Simulation: kosmisches Netz (Modell, keine Messung)', new THREE.Vector3(0, 3.2e8, 0).add(SUN), [1 / 4e9, 1 / 4e8], { color: '#9fb4ff', size: 40, ang: 0.03, center: 0.5 });

@@ -228,8 +228,8 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Die Lokale Gruppe', text: 'Unsere Heimat im Universum: rund 3 Millionen Lichtjahre Durchmesser, zusammengehalten von der Schwerkraft. Zwei große Spiralgalaxien dominieren sie, die Milchstraße und Andromeda (M31), dazu kommt der Dreiecksnebel (M33). Um sie kreisen über 700 kleine Zwerggalaxien aus der Datenbank, die du hier als Lichtpunkte siehst. Blau schimmern Zwerge mit Gas, gelb die alten ohne Gas. Andromeda fliegt mit etwa 110 km/s auf uns zu. Zoom heran, dann siehst du die Galaxien selbst.', src: 'Orte, Entfernungen, Helligkeiten und Größen: Local Volume Database (Pace 2025, gesammelte Messungen aus der Fachliteratur). M31 und M33: McConnachie 2012. Das Aussehen von M31 und M33 ist ein Modell. Zwerge sind als Lichtpunkte mit ihrer gemessenen Größe gezeichnet.', data: 'beides' },
     { id: 'ng', label: 'Nahe Galaxien', focus: () => SUN.clone(), scale: 1 / 1.5e8, vr: [0, -0.1, 1.5], cam: [0.45, 0.35, 1.25],
       title: 'Die Galaxien in unserer Nachbarschaft', text: 'Jeder Punkt ist eine Galaxie, zusammen 43.000 aus dem 2MASS Redshift Survey, im Infrarot gemessen. Die Ringe zeigen 100, 200 und 400 Millionen Lichtjahre um die Sonne. Du erkennst die Haufen (Virgo, Coma, Perseus) und dazwischen Fäden und große Leerräume. Alles bis zum Großen Attraktor gehört zu unserem Superhaufen Laniakea, etwa 500 Millionen Lichtjahre breit. Entlang der Milchstraßenebene fehlt es an Galaxien, weil Staub und Sterne den Blick versperren, das ist kein Loch im Universum. Die Haufen wirken in Blickrichtung gestreckt, weil die Entfernung aus der Rotverschiebung stammt.', src: '2MASS Redshift Survey (Huchra et al. 2012). Entfernung = Rotverschiebung geteilt durch H0 = 70 km/s/Mpc, gerechnet im Ruhesystem der kosmischen Hintergrundstrahlung (Näherung). 19 nahe Galaxien mit gerundeten Literaturentfernungen. Haufen und Laniakea: Literaturwerte (Tully et al. 2014). Farbe: nach Galaxientyp im Katalog.', data: 'beides' },
-    { id: 'cos', label: 'Kosmisches Netz', focus: () => SUN.clone(), scale: 1 / 1.1e9, vr: [0, -0.1, 1.5], cam: [0.5, 0.4, 1.2],
-      title: 'Das kosmische Netz (Simulation)', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz: lange Fäden (Filamente), dichte Knoten (Galaxienhaufen) und riesige Leerräume (Voids), die über 100 Millionen Lichtjahre messen. Diese Ebene ist eine Simulation, keine Messung: Sie zeigt eine Kugel von 3,3 Milliarden Lichtjahren Durchmesser, die Sonne sitzt in der Mitte. Das Netz entspricht in seiner Statistik dem, was Himmelsdurchmusterungen und Großrechner-Simulationen wie Millennium und IllustrisTNG finden, die Lage der einzelnen Fäden gehört aber nicht zu unserem echten Universum. Unsere echte Nachbarschaft siehst du in der Ebene davor.', src: 'Modell: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Leistungsspektrum (BBKS), 160³ Gitter, 250.000 Punkte. Kein Lauf von Millennium oder TNG, keine Messdaten.', data: 'modell' },
+    { id: 'cos', label: 'Kosmisches Netz', focus: () => SUN.clone(), scale: 1 / 2.6e9, vr: [0, -0.1, 1.5], cam: [0.5, 0.4, 1.2],
+      title: 'Das kosmische Netz: SDSS und Simulation', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz aus Filamenten, Haufen und riesigen Leerräumen. Die grünen Punkte sind 300.000 echte Galaxien aus dem Sloan Digital Sky Survey (SDSS), gemessen bis rund 5,6 Milliarden Lichtjahre. Sie decken nur einen Teil des Himmels ab, das erkennst du an der Keilform. Die blauen Punkte außerhalb sind eine Simulation, keine Messung: Sie füllt den Rest des Himmels bis 1,6 Milliarden Lichtjahre mit einem Netz, wie es Großrechner-Simulationen zeigen. Die Entfernung der SDSS-Galaxien stammt aus der Rotverschiebung.', src: 'Grün, gemessen: SDSS DR18 (Spektren, Rotverschiebung 0,02 bis 0,45), Entfernung im flachen ΛCDM mit H0 = 70. Blau, Simulation: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Spektrum, kein Millennium- oder TNG-Lauf.', data: 'beides' },
     { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y + 200, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
       title: 'Sternenflug durch die Milchstraße', text: 'Mit rund 130 Lichtjahren pro Sekunde geradeaus durch den Bereich, den Gaia vermessen hat: von 9.800 Lichtjahren hinter der Sonne an der Sonne vorbei bis 9.800 Lichtjahre Richtung Zentrum. Rund 19.600 Lichtjahre, der Flug dauert 2 Minuten 30 Sekunden. Die Bahn liegt etwa 650 Lichtjahre über der Scheibe, damit es in Flugrichtung nicht zu hell wird. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne: Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
     { id: 'gcir', label: 'Infrarot-Zentrum', hidden: true, focus: () => new THREE.Vector3(-300, 0, 0), scale: 1 / 500, vr: [0, 0, 1.3], cam: [-3.0, 0.25, 0.01],
@@ -418,7 +418,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 8'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 9'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -528,7 +528,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { when: o.when, s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -595,10 +595,15 @@ const ngVS = `
 function buildCos() {
   const { n, cols } = cosD, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
   for (let i = 0; i < n; i++) { const r = cols.rho[i]; P[i * 3] = cols.x[i]; P[i * 3 + 1] = cols.y[i]; P[i * 3 + 2] = cols.z[i];
-    C[i * 3] = 0.35 + 0.65 * r; C[i * 3 + 1] = 0.5 + 0.4 * r; C[i * 3 + 2] = 1.0 - 0.25 * r; S[i] = -0.8; A[i] = 0.025 + 0.15 * r * r; }
+    C[i * 3] = 0.3 + 0.2 * r; C[i * 3 + 1] = 0.45 + 0.2 * r; C[i * 3 + 2] = 1.0; S[i] = -0.8; A[i] = 0.02 + 0.07 * r * r; }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
+  if (sdssD) { const m = sdssD.n, g2 = new THREE.BufferGeometry(), P2 = new Float32Array(m * 3), C2 = new Float32Array(m * 3), S2 = new Float32Array(m), A2 = new Float32Array(m);
+    for (let i = 0; i < m; i++) { P2[i * 3] = sdssD.cols.x[i]; P2[i * 3 + 1] = sdssD.cols.y[i]; P2[i * 3 + 2] = sdssD.cols.z[i]; C2[i * 3] = 0.55; C2[i * 3 + 1] = 0.95; C2[i * 3 + 2] = 0.7; S2[i] = -0.8; A2[i] = 0.07; }
+    g2.setAttribute('position', new THREE.BufferAttribute(P2, 3)); g2.setAttribute('color', new THREE.BufferAttribute(C2, 3)); g2.setAttribute('sizePc', new THREE.BufferAttribute(S2, 1)); g2.setAttribute('alpha', new THREE.BufferAttribute(A2, 1));
+    sdssMat = objMat.clone(); sdssPts = new THREE.Points(g2, sdssMat); sdssPts.frustumCulled = false; sdssPts.renderOrder = -2; helio.add(sdssPts);
+    addLabel('Gemessen: SDSS, 300.000 Galaxien', new THREE.Vector3(0, 0, -9e8).add(SUN), [1 / 8e9, 1 / 4e8], { color: '#8ee6aa', size: 40, ang: 0.03, center: 0.5 }); }
   cosMat = objMat.clone(); cosPts = new THREE.Points(g, cosMat); cosPts.frustumCulled = false; cosPts.renderOrder = -2; helio.add(cosPts);
-  addLabel('Simulation: kosmisches Netz (Modell, keine Messung)', new THREE.Vector3(0, 3.2e8, 0).add(SUN), [1 / 4e9, 1 / 4e8], { color: '#9fb4ff', size: 40, ang: 0.03, center: 0.5 });
+  addLabel('Blau: Simulation (Modell, keine Messung)', new THREE.Vector3(0, 3.2e8, 0).add(SUN), [1 / 4e9, 1 / 4e8], { color: '#9fb4ff', size: 40, ang: 0.03, center: 0.5 });
   addLabel('Voids: Leerräume über 100 Mio. Lj', new THREE.Vector3(2.6e8, -1.2e8, 1.5e8).add(SUN), [1 / 3e9, 1 / 4e8], { color: '#8fa0d0', size: 34, ang: 0.026, center: 0.5, minor: true });
   addLabel('Filament: Galaxienfaden', new THREE.Vector3(-1.6e8, 0.8e8, -2.4e8).add(SUN), [1 / 3e9, 1 / 4e8], { color: '#8fa0d0', size: 34, ang: 0.026, center: 0.5, minor: true });
 }
@@ -871,7 +876,7 @@ function vrAnchor(off) {
   const h = headWorld(new THREE.Vector3()); const f = headDir(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
   return h.addScaledVector(f, off[2]).add(new THREE.Vector3(0, off[1], 0));
 }
-const MIN_SCALE = 1 / 4e9;
+const MIN_SCALE = 1 / 8e9;
 const GCFAM = ['gc', 'gcir', 'sgra', 'sgra2', 'sgra3'];
 function pressDest(id) {
   if (id === 'gc' && (currentDest === 'sgra' || currentDest === 'sgra3')) { flyTo('gc'); return; }
@@ -1432,7 +1437,7 @@ function frame() {
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
     if (dustMat) { dustMat.uniforms.uH.value = Hpx; dustMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 1500), lg(1 / 500), ls)) * sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls); dustPts.visible = dustMat.uniforms.uAlpha.value > 0.005; }
-    ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 4e8), lg(1 / 9e8), ls) : 0; if (cosMat) { cosMat.uniforms.uAlpha.value = cA; cosPts.visible = cA > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - 0.7 * cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
+    ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 4e8), lg(1 / 9e8), ls) : 0; if (cosMat) { cosMat.uniforms.uAlpha.value = cA; cosPts.visible = cA > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = cA; sdssPts.visible = cA > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - 0.7 * cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
     modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
     lgMat.uniforms.uDmax.value = 1.2e6 * (1 + 12 * sstep(lg(1 / 2.5e6), lg(1 / 6e6), ls)); lgMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 3000), ls)) * (1 - sstep(lg(1 / 3e6), lg(1 / 2.5e7), ls)); lgPts.visible = lgMat.uniforms.uAlpha.value > 0.005;
     m33Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls); m33Pts.visible = m33Mat.uniforms.uAlpha.value > 0.005;
@@ -1461,5 +1466,5 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
