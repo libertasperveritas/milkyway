@@ -7,9 +7,9 @@ def rep(old, new):
     s = s.replace(old, new)
 rep("e('m31'), e('gcir'));", "e('m31'), e('tour'), e('gcir'));")
 rep("    { id: 'gcir',", """    { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
-      title: 'Sternenflug durch die Milchstraße', text: 'Mit 50 Lichtjahren pro Sekunde geradeaus durch die Scheibe: vom äußeren Rand hinter der Sonne an der Sonne vorbei, durch das Zentrum bis zum anderen Rand. Rund 104.000 Lichtjahre, der Flug dauert etwa 35 Minuten. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne bis 9.800 Lj um die Sonne: Gaia DR3. Spiralarme, Balken und Zentrum: Modell.', data: 'beides' },
+      title: 'Sternenflug durch die Milchstraße', text: 'Mit 50 Lichtjahren pro Sekunde geradeaus durch den Bereich, den Gaia vermessen hat: von 9.800 Lichtjahren hinter der Sonne an der Sonne vorbei bis 9.800 Lichtjahre Richtung Zentrum. Rund 19.600 Lichtjahre, der Flug dauert etwa 6,5 Minuten. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne: Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
     { id: 'gcir',""")
-rep("const TAGS = {", "const TOUR_X0 = -16000, TOUR_X1 = 16000, TOUR_V = 50 / 3.26156; // pc, pc pro Sekunde (50 Lj/s)\nlet tourOn = false, tourT = 0;\nconst TAGS = {")
+rep("const TAGS = {", "const TOUR_X0 = -8178 - 3000, TOUR_X1 = -8178 + 3000, TOUR_V = 50 / 3.26156; // pc, pc pro Sekunde (50 Lj/s)\nlet tourOn = false, tourT = 0;\nconst TAGS = {")
 rep("""function pressDest(id) {""", """function pressDest(id) {
   if (id === 'tour' && currentDest === 'tour' && (tourOn || flight)) { tourOn = false; flight = null; panelDirty = true; relabel(); return; }""")
 rep("""  if (d.id !== 'gc') return d.label;""", """  if (d.id === 'tour') return currentDest === 'tour' && (tourOn || flight) ? 'Sternenflug stoppen' : d.label;
