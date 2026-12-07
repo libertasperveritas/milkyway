@@ -74,7 +74,7 @@ rep("  // Andromeda-Galaxie (Modell)\n", "  buildLG();\n  // Andromeda-Galaxie (
 # Frame
 rep("    objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx;", """    objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; m33Mat.uniforms.uH.value = Hpx;
     modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
-    lgMat.uniforms.uDmax.value = 1.2e6 * (1 + 12 * sstep(lg(1 / 2.5e6), lg(1 / 6e6), ls)); lgMat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 3000), ls); lgPts.visible = lgMat.uniforms.uAlpha.value > 0.005;
+    lgMat.uniforms.uDmax.value = 1.2e6 * (1 + 12 * sstep(lg(1 / 2.5e6), lg(1 / 6e6), ls)); lgMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 3000), ls)) * (1 - sstep(lg(1 / 3e6), lg(1 / 2.5e7), ls)); lgPts.visible = lgMat.uniforms.uAlpha.value > 0.005;
     m33Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls); m33Pts.visible = m33Mat.uniforms.uAlpha.value > 0.005;""")
 rep("m31Mat.uniforms.uAlpha.value = 1 - sstep(lg(1 / 30000), lg(1 / 5000), ls);", "m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);")
 open(f, 'w', encoding='utf-8').write(s)
