@@ -265,7 +265,8 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), by('sun'), by('hyades'), e('pleiades'), e('orion'), e('pillars'), e('crab'), e('carina'), e('tarantula'), by('mc'), e('m31'), e('lg'), e('ng'), e('cos'), e('antennae'), e('sgra'), e('tour'), e('gcir'), e('sgra2'), e('sgra3'));
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), e('orion'), e('pillars'), e('carina'), by('mc'), e('m31'), e('cos'), e('tour'), by('sun'), e('lg'), e('ng'), by('hyades'), e('pleiades'), e('crab'), e('tarantula'), e('antennae'), e('sgra'), e('gcir'), e('sgra2'), e('sgra3'));
+  for (const id of ['sun', 'hyades', 'pleiades', 'crab', 'tarantula', 'antennae', 'lg', 'ng']) { const d = DESTS.find(x => x.id === id); if (d) d.hidden = true; }
 }
 
 // ---------- Hilfen ----------
@@ -431,7 +432,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 12'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 13'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -695,7 +696,7 @@ float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x 
 float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
 `;
 const BAKE_VS = `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BAKE_FS = `varying vec2 vUv; uniform float uZ; uniform float uR; vec4 field(vec3 p); void main() { gl_FragColor = field((vec3(vUv, uZ) * 2.0 - 1.0) * uR); }`;
@@ -771,13 +772,13 @@ const CARINA_FIELD = `
 vec4 field(vec3 o) {
   float e = exp(-(o.x * o.x / 392.0 + o.y * o.y / 162.0 + o.z * o.z / 50.0));
   float n1 = fbm(o * 0.11), n2 = fbm(o * 0.24 + 5.0);
-  float gas = e * (0.15 + 2.6 * pow(n1, 2.0)) * (0.6 + 0.8 * n2);
+  float gas = e * (0.05 + 4.5 * pow(n1, 3.0)) * (0.35 + 1.3 * n2 * n2);
   float ridge = pow(1.0 - abs(2.0 * fbm(o * 0.2 + 12.0) - 1.0), 6.0) * e;
-  float lane = smoothstep(0.55, 0.74, fbm(o * 0.14 + 3.0)) * exp(-o.z * o.z / 20.0) * exp(-(o.x * o.x / 500.0 + o.y * o.y / 120.0));
+  float lane = smoothstep(0.48, 0.66, fbm(o * 0.14 + 3.0)) * exp(-o.z * o.z / 40.0) * exp(-(o.x * o.x / 700.0 + o.y * o.y / 200.0));
   vec3 col = mix(vec3(1.0, 0.25, 0.4), vec3(0.28, 0.9, 0.8), smoothstep(0.55, 0.8, n2));
   float key = exp(-dot(o, o) / 60.0);
   vec3 em = col * gas * 1.0 + vec3(1.0, 0.5, 0.3) * ridge * 2.4 + vec3(1.0, 0.8, 0.55) * key * 0.5;
-  return vec4(em * (1.0 - 0.75 * lane), gas * 0.1 + ridge * 0.12 + lane * 0.35);
+  return vec4(em * (1.0 - 0.9 * lane), gas * 0.12 + ridge * 0.12 + lane * 0.9);
 }`;
 const TARANTULA_FIELD = `
 vec4 field(vec3 o) {
@@ -833,7 +834,7 @@ function buildNebulae() {
     for (let k = 0; k < 700; k++) { const q = ballPt(2.4); add(q[0], q[1], q[2] * 0.6, [0.85, 0.9, 1.0], -1.0, 0.45 + rng() * 0.4); } // Sternhaufen
     for (const q of [[0, 0, 0], [0.12, -0.07, 0.03], [-0.1, -0.12, 0], [-0.05, 0.1, 0.02]]) add(q[0], q[1], q[2], [0.8, 0.88, 1.0], -3.2, 1);
   });
-  mkVol(orionNb, NEBPOS.orion(), 8, ORION_FIELD, 44);
+  mkVol(orionNb, NEBPOS.orion(), 8, ORION_FIELD, 44, 160);
   // Säulen der Schöpfung (M16)
   mkNeb('pillars', NEBPOS.pillars(), 6, (add) => {
     for (let k = 0; k < 160; k++) add(2.5 + gS(1.4), 2.6 + gS(0.9), -3.2 + gS(1.0), [0.8, 0.88, 1.0], -1.0, 0.5 + rng() * 0.5); // Sternhaufen NGC 6611
@@ -867,11 +868,9 @@ function buildNebulae() {
     tail(-7000, 6000, 2.9, -1.1, 95000, 4300, [0.8, 0.85, 1.0]); tail(7000, -6000, -0.25, 1.1, 85000, 3900, [0.8, 0.85, 1.0]);
     for (let k = 0; k < 520; k++) add(gS(2600) + 400, gS(2200), gS(700), rng() < 0.5 ? [0.55, 0.7, 1.0] : [1.0, 0.45, 0.65], 500 + rng() * 900, 0.09); // junge Sternhaufen
   });
-  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44, 128);
-  mkVol(crab, NEBPOS.crab(), 3, CRAB_FIELD, 40, 128);
-  mkVol(NEBS.find(n => n.id === 'carina'), NEBPOS.carina(), 40, CARINA_FIELD, 44);
-  mkVol(NEBS.find(n => n.id === 'tarantula'), NEBPOS.tarantula(), 60, TARANTULA_FIELD, 44);
-  mkVol(NEBS.find(n => n.id === 'antennae'), NEBPOS.antennae(), 1.2e5, ANTENNAE_FIELD, 40);
+  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44, 160);
+  mkVol(NEBS.find(n => n.id === 'carina'), NEBPOS.carina(), 40, CARINA_FIELD, 44, 160);
+  for (const nb of NEBS) if (['crab', 'tarantula', 'antennae'].includes(nb.id)) nb.hidden = true;
   const LB = (id, text, up, col) => { const c = NEBPOS[id](); const sz = NEBS.find(n => n.id === id).size; addLabel(text, c.clone().add(new THREE.Vector3(0, up, 0)), [1 / (sz * 40), 1 / (sz * 0.12)], { color: col, size: 40, ang: 0.03, center: 0.5 }); };
   LB('orion', 'Orion-Nebel (M42) · 1.270 Lj', 6, '#ffb3c7'); LB('pillars', 'Säulen der Schöpfung (M16) · 5.700 Lj', 4, '#ffcf9a'); LB('crab', 'Krebsnebel (M1) · 6.500 Lj', 3.2, '#ffb48a');
   LB('carina', 'Carinanebel · 7.500 Lj', 45, '#ffb3c7'); LB('tarantula', 'Tarantelnebel (30 Dor) · 162.000 Lj', 75, '#ffb3c7'); LB('antennae', 'Antennengalaxien · rund 65 Mio. Lj', 110000, '#cfd8ff');
@@ -1162,11 +1161,14 @@ function buildSgrA() {
       float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         float a = hash(vec3(i, 1.0)), b = hash(vec3(i + vec2(1, 0), 1.0)), c = hash(vec3(i + vec2(0, 1), 1.0)), d = hash(vec3(i + vec2(1, 1), 1.0));
         return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+      float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                   mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
       vec3 stars(vec3 d){ vec3 q = d * 160.0; vec3 c = floor(q); float h = hash(c); vec3 o = q - c - 0.5; float s = smoothstep(0.12, 0.0, length(o)) * step(0.985, h);
         return vec3(s) * (0.6 + 0.8 * fract(h * 37.0)); }
       vec4 disk(vec3 p, vec3 rv){ float r = length(p.xz); if (r < 6.0 || r > 20.0) return vec4(0.0);
         float ph = atan(p.z, p.x) - uT * uW / pow(r, 1.5);   // Kepler: Winkelgeschwindigkeit ~ r^-1,5
-        float stre = 0.12 + 0.95 * pow(n2(vec2(r * 1.6, ph * 2.4)), 1.3) * (0.45 + 0.55 * n2(vec2(r * 5.0, ph * 7.0)));
+        vec2 cs = vec2(cos(ph), sin(ph)); float stre = 0.12 + 0.95 * pow(n3(vec3(cs * 2.2, r * 1.6)), 1.3) * (0.45 + 0.55 * n3(vec3(cs * 6.5 + 7.0, r * 5.0)));   // periodisch im Winkel: keine Naht bei ±180°
         float x = (r - 6.0) / 14.0, I = pow(1.0 - x, 2.2) * smoothstep(0.0, 0.06, x) * stre;
         vec3 col = mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.93, 0.78), pow(1.0 - x, 3.0)) * (0.35 + 2.2 * I);
         // Doppler-Effekt und Gravitations-Rotverschiebung: die auf uns zukommende Seite leuchtet heller und bläulicher
@@ -1561,7 +1563,7 @@ function frame() {
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
     const Hpx = vr ? 1700 : renderer.domElement.height;
     objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; maserMat.uniforms.uH.value = Hpx;
-    for (const nb of NEBS) { const a = sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
+    for (const nb of NEBS) { const a = nb.hidden ? 0 : sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
       if (nb.pm) { nb.pm.uniforms.uH.value = Hpx; nb.pm.uniforms.uAlpha.value = a * (0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(performance.now() * 0.0188)), 2)); nb.pulsar.visible = a > 0.005; } }
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
