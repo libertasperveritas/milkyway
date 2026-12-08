@@ -915,6 +915,12 @@ let xrSession = null;
 async function beginXR(s) { xrSession = s; renderer.xr.setFramebufferScaleFactor(1.2); await renderer.xr.setSession(s); controls.enabled = false; vrBtn.textContent = 'VR beenden'; camera.position.set(0, 0, 0);
   try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(90)) s.updateTargetFrameRate(90); } catch (e) {}
   s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; controls.enabled = true; camera.position.set(0.02, 1.52, 0.5); controls.update(); }); }
+// Quest-App (APK, immersiver Modus): wartet im Ladebildschirm auf eine VR-Sitzung, daher sofort beim Start verlangen.
+// Im normalen Browser lehnt dieser Aufruf ohne Berührung ab, das ist unschädlich. offerSession zeigt danach auf der Quest einen VR-Knopf an.
+let earlyTried = false;
+function earlyVR() { if (earlyTried || !('xr' in navigator) || Q.has('stereo')) return; earlyTried = true;
+  try { navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }).then(s => { initAudio(); return beginXR(s); }).catch(() => {}); } catch (e) {}
+  setTimeout(() => { try { if (!xrSession && navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', { optionalFeatures: ['local-floor'] }).then(s => { initAudio(); return beginXR(s); }).catch(() => {}); } catch (e) {} }, 1500); }
 vrBtn.onclick = async () => { initAudio(); if (xrSession) return xrSession.end(); try { await beginXR(await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] })); } catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; } };
 checkVR();
 const ctrl = [], m4 = new THREE.Matrix4();
@@ -1018,7 +1024,7 @@ function demo(kind) {
 resetPart(); if (Q.has('demo')) demo(Q.get('demo'));
 if (Q.has('tool')) { S.tool = +Q.get('tool'); const t = TOOLS[S.tool]; if (t.kind === 'in' || t.kind === 'thrI') S.xc = 4; }
 if (Q.has('z')) S.zc = +Q.get('z'); if (Q.has('x')) S.xc = +Q.get('x') / 2; if (Q.has('zp')) S.zp = +Q.get('zp'); if (Q.has('spin')) S.spin = true; if (Q.has('alpha')) S.alpha = +Q.get('alpha'); if (Q.has('half')) S.half = true; if (Q.has('lupe')) S.lupe = +Q.get('lupe'); if (Q.has('view')) S.view = Q.get('view');
-applyClip(); buildPart(); drawAll(); drawTech();
+applyClip(); buildPart(); drawAll(); drawTech(); earlyVR();
 if (document.fonts) document.fonts.ready.then(() => { drawAll(); drawTech(); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 if (Q.has('warm')) { for (let i = 0; i < +Q.get('warm'); i++) update(1 / 30, null); }
