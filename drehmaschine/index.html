@@ -280,7 +280,7 @@ function overCut(i) { const z = zOf(i); if (z > -0.15 && z < 0.05) return; const
   if (R[i] < tR - 0.15 && R[i] > 0.01 && !overSeen.has('o' + k)) { overSeen.add('o' + k); ruined = true; say(`Zu viel abgenommen bei Z ${fmt(z, 1)}: Ø ${fmt(2 * R[i], 2)} statt Ø ${fmt(2 * tR, 2)}. Maß unterschritten, Ausschuss!`, 2, 5); hapt = [1, 1]; }
   else if (R[i] <= 0.01 && z < -0.15 && !overSeen.has('p' + k)) { overSeen.add('p' + k); ruined = true; say(`Zu viel abgenommen: Planfläche liegt jetzt hinter Z 0 (bei Z ${fmt(z, 1)}). Werkstück zu kurz, Ausschuss!`, 2, 5); hapt = [1, 1]; }
   if (tRi < 50 && Ri[i] > tRi + 0.15 && !overSeen.has('i' + k)) { overSeen.add('i' + k); ruined = true; say(`Zu viel abgenommen innen bei Z ${fmt(z, 1)}: Ø ${fmt(2 * Ri[i], 2)} statt Ø ${fmt(2 * tRi, 2)}. Ausschuss!`, 2, 5); hapt = [1, 1]; } }
-function block(text) { say(text, 2, 4); hapt = [1, 1]; if (S.feed) { S.feed = false; } if (S.lock) { S.lock = false; } drawPult(); return false; }
+function block(text) { say(text, 2, 4); hapt = [1, 1]; if (/^CRASH/.test(text)) crashSound(true); else if (/Zustellung|Span zu dick|Schnitttiefe/.test(text)) chat = Math.max(chat, 0.8); if (S.feed) { S.feed = false; } if (S.lock) { S.lock = false; } drawPult(); return false; }
 let chipAcc = 0;
 function stepTo(st, dts) {
   const t = TOOLS[S.tool], p0 = tipOf(S), p1 = tipOf(st), n = nNow(), revs = n * dts / 60;
@@ -944,10 +944,47 @@ function vrInput() { let best = null; const cr = { L: 0, R: 0 }, fine = { L: 1, 
   return { L: cr.L * fine.L, R: cr.R * fine.R }; }
 
 // Ton (einfach): Spindelbrummen + Schnittgeräusch
-let AC = null, osc, og, ng;
-function initAudio() { if (AC) return; try { AC = new AudioContext(); osc = AC.createOscillator(); osc.type = 'sawtooth'; og = AC.createGain(); og.gain.value = 0; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; osc.connect(lp); lp.connect(og); og.connect(AC.destination); osc.start();
-  const buf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ns = AC.createBufferSource(); ns.buffer = buf; ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 2; ng = AC.createGain(); ng.gain.value = 0; ns.connect(bp); bp.connect(ng); ng.connect(AC.destination); ns.start(); } catch (e) { AC = null; } }
-function audio() { if (!AC) return; const n = nNow(); osc.frequency.setTargetAtTime(40 + n / 15, AC.currentTime, 0.2); og.gain.setTargetAtTime(n ? 0.035 : 0, AC.currentTime, 0.3); ng.gain.setTargetAtTime(S.cutting > 0 ? 0.05 : 0, AC.currentTime, 0.05); }
+// ---------- Sound (MODELL: im Code erzeugt, keine Aufnahmen) ----------
+// Motor: Netzbrummen 100 Hz + Läufer (Drehstrommotor ~1400/min) + Lüfterrauschen · Getriebe: Zahneingriff 40 Zähne × Spindeldrehzahl
+// Schnitt: gefiltertes Rauschen nach Schnitttiefe und vc · Rattern bei zu großer Zustellung · Crash: Schlag + Metallklang
+let AC = null, SND = null, nA = 0, chat = 0; const MUTE = Q.has('stumm');
+function initAudio() { if (AC || MUTE) return; try { AC = new AudioContext(); const t0 = AC.currentTime;
+  const master = AC.createGain(); master.gain.value = 0.7; const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+  const noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const noise = () => { const n = AC.createBufferSource(); n.buffer = noiseBuf; n.loop = true; n.start(t0 + Math.random() * 0.1); return n; };
+  const gain = (v, to = master) => { const g = AC.createGain(); g.gain.value = v; g.connect(to); return g; };
+  const filt = (type, f, q, to) => { const b = AC.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
+  const osc = (type, f, to) => { const o = AC.createOscillator(); o.type = type; o.frequency.value = f; o.connect(to); o.start(); return o; };
+  // Motor
+  const motG = gain(0); const hum = osc('sine', 100, gain(0.5, motG)); osc('sine', 200, gain(0.18, motG)); const motLp = filt('lowpass', 500, 0.7, motG); const rot = osc('sawtooth', 23, motLp);
+  const fanG = gain(0, motG); noise().connect(filt('lowpass', 700, 0.5, fanG));
+  // Getriebe (Zahneingriff) mit Schwebung
+  const gearG = gain(0); const gearBp = filt('bandpass', 400, 6, gearG); const gear = osc('triangle', 400, gearBp); const gear2 = osc('sawtooth', 401.5, gain(0.3, gearBp));
+  const amG = AC.createGain(); amG.gain.value = 0.7; gearG.disconnect(); gearG.connect(amG); amG.connect(master); const lfo = osc('sine', 8, gain(0.3, amG.gain));
+  // Schnitt: Rauschen (Span) + leises Pfeifen der Schneide
+  const cutG = gain(0); const cutBp = filt('bandpass', 2500, 1.4, cutG); noise().connect(cutBp); const cutLo = gain(0); noise().connect(filt('bandpass', 600, 1.2, cutLo));
+  const sqG = gain(0); const sq = osc('sine', 3100, sqG);
+  // Rattern: Rauschen, mit ~180 Hz zerhackt
+  const chG = AC.createGain(); chG.gain.value = 0; const chAm = AC.createGain(); chAm.gain.value = 0; noise().connect(filt('bandpass', 1400, 0.9, chAm)); chAm.connect(chG); chG.connect(master);
+  const chL = osc('square', 180, gain(1, chAm.gain));
+  SND = { master, motG, hum, rot, motLp, fanG, gearG, gear, gear2, lfo, cutG, cutBp, cutLo, sqG, sq, chG, chL, noise, gain, filt, osc };
+} catch (e) { AC = null; } }
+function crashSound(big = true) { if (!AC || !SND) return; const t = AC.currentTime, S2 = SND;
+  const thump = AC.createOscillator(); thump.type = 'sine'; thump.frequency.setValueAtTime(90, t); thump.frequency.exponentialRampToValueAtTime(32, t + 0.35); const tg = S2.gain(0); tg.gain.setValueAtTime(big ? 0.9 : 0.4, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.5); thump.connect(tg); thump.start(t); thump.stop(t + 0.6);
+  for (const [f, a, dc] of [[523, 0.22, 1.4], [1371, 0.16, 0.9], [2210, 0.12, 0.7], [3587, 0.08, 0.5], [847, 0.12, 1.1]]) { const o = AC.createOscillator(); o.frequency.value = f * (0.97 + Math.random() * 0.06); const g = S2.gain(0); g.gain.setValueAtTime(a * (big ? 1 : 0.5), t); g.gain.exponentialRampToValueAtTime(0.0005, t + dc); o.connect(g); o.start(t); o.stop(t + dc + 0.05); }
+  const n = AC.createBufferSource(); n.buffer = S2.noise().buffer; const ng = S2.gain(0); ng.gain.setValueAtTime(big ? 0.6 : 0.3, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.25); n.connect(S2.filt('highpass', 1200, 0.7, ng)); n.start(t); n.stop(t + 0.3);
+  if (big) chat = Math.max(chat, 0.5); }
+function audio(dt = 1 / 60) { if (!AC || !SND) return; const S2 = SND, t = AC.currentTime, k = (p, v, tc) => p.setTargetAtTime(v, t, tc);
+  const nT = nNow(); nA += (nT - nA) * (1 - Math.exp(-dt / (nT > nA ? 0.45 : 0.9)));          // Hoch- und Auslaufen der Spindel
+  const run = S.spin ? 1 : Math.min(1, nA / 300), nr = nA / 60;
+  k(S2.motG.gain, 0.05 * run + (S.spin ? 0.02 : 0), 0.12); k(S2.rot.frequency, 18 + 5 * run, 0.3); k(S2.fanG.gain, 0.5 * run, 0.3); k(S2.motLp.frequency, 250 + 300 * run, 0.3);
+  const gf = Math.max(30, nr * 40); k(S2.gear.frequency, gf, 0.08); k(S2.gear2.frequency, gf * 1.004 + 1.5, 0.08); k(S2.lfo.frequency, Math.max(1, nr), 0.2);
+  k(S2.gearG.gain, nA > 5 ? Math.min(0.035, 0.008 + nA / 2500 * 0.03) * (S.feed ? 1.4 : 1) : 0, 0.1);
+  const cut = S.cutting > 0 && nA > 5, ap = Math.min(4, S.apNow || 0.3), vc = Math.PI * 2 * Math.max(5, Math.abs(tipOf(S).x)) * nA / 1000;
+  k(S2.cutG.gain, cut ? 0.03 + 0.03 * ap : 0, 0.03); k(S2.cutLo.gain, cut ? 0.02 * ap : 0, 0.04); k(S2.cutBp.frequency, 1500 + Math.min(3000, vc * 12), 0.1);
+  k(S2.sqG.gain, cut && ap < 0.6 && vc > 60 ? 0.006 : 0, 0.05); k(S2.sq.frequency, 2600 + vc * 3, 0.2);
+  if (cut && ap > 2.2) chat = Math.max(chat, Math.min(1, (ap - 2.2) / 1.5));
+  chat = Math.max(0, chat - dt * 1.5); k(S2.chG.gain, chat * 0.35, 0.03); k(S2.chL.frequency, 150 + nr * 4, 0.1); }
 
 // =====================================================================
 // SCHLEIFE
@@ -992,7 +1029,7 @@ function update(dt, cr) {
   // Werkstück neu aufbauen (gedrosselt)
   rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
   uiT -= dt; if (uiT <= 0) { uiT = 0.1; drawDRO(); drawLupe(); let ch = false; for (const k of ABL.tick()) { stepDone[k] = true; ch = true; say(`Schritt ${k + 1} erledigt: ${STEPS[k].t}`, 0, 3); } if (ch || S.view === 'pruef') drawPlan(); }
-  audio();
+  audio(dt);
 }
 
 // ---------- Brillenansicht (?stereo=1) ----------
@@ -1029,7 +1066,7 @@ if (document.fonts) document.fonts.ready.then(() => { drawAll(); drawTech(); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 if (Q.has('warm')) { for (let i = 0; i < +Q.get('warm'); i++) update(1 / 30, null); }
 // Test-Hook: automatisch kurbeln (?auto=…)
-window.__cut = cutEval; window.__tg = toolGrp; window.__THREE = THREE; window.__panels = panels; window.__TOOLS = TOOLS; window.__S = S; window.__msg = () => msg.t; window.__move = move; window.__update = update; window.__press = press; window.__R = R; window.__hapt = () => hapt; window.__renderer = renderer; window.__Ri = Ri; window.__tip = tipOf; window.__steps = stepDone; window.__abl = ABL; window.__knob = (k, d = 1) => turnKnob(k, d); window.__S2 = () => ({ n: nSet(), f: fSet(), p: pSet(), code: gcode() }); window.__phys = PHYS; window.__chips = n => { for (let i = 0; i < n; i++) spawnChip(new THREE.Vector3(-0.08 + Math.random() * 0.02, AXY + 0.003, AXZ + 0.024), i % 2); };
+window.__snd = () => AC && SND ? { st: AC.state, mot: SND.motG.gain.value, gear: SND.gearG.gain.value, cut: SND.cutG.gain.value, ch: SND.chG.gain.value, gf: SND.gear.frequency.value } : null; window.__cut = cutEval; window.__tg = toolGrp; window.__THREE = THREE; window.__panels = panels; window.__TOOLS = TOOLS; window.__S = S; window.__msg = () => msg.t; window.__move = move; window.__update = update; window.__press = press; window.__R = R; window.__hapt = () => hapt; window.__renderer = renderer; window.__Ri = Ri; window.__tip = tipOf; window.__steps = stepDone; window.__abl = ABL; window.__knob = (k, d = 1) => turnKnob(k, d); window.__S2 = () => ({ n: nSet(), f: fSet(), p: pSet(), code: gcode() }); window.__phys = PHYS; window.__chips = n => { for (let i = 0; i < n; i++) spawnChip(new THREE.Vector3(-0.08 + Math.random() * 0.02, AXY + 0.003, AXZ + 0.024), i % 2); };
 // =====================================================================
 // VR-BAUSTEIN „Leistung“ v1 (2026-12-08) – für three.js-WebXR-Apps auf der Quest
 // Einbinden: Inhalt in die App kopieren (Einzeldatei) und
