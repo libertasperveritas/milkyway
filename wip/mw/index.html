@@ -420,7 +420,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 16'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 17'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -894,7 +894,7 @@ function buildObjects() {
   // Leuchten um das Schwarze Loch im Zentrum
   const gcb = cloudBuilder(); gcb.add(0, 0, 0, [1.0, 0.85, 0.6], 450, 0.35); gcb.add(0, 0, 0, [1.0, 1.0, 0.9], 120, 0.6);
   gcPts = new THREE.Points(gcb.geo(), gcMat); gcPts.frustumCulled = false; world.add(gcPts);
-  addLabel('Sagittarius A* (Schwarzes Loch)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
+  addLabel('Sagittarius A* (Markierung, nicht maßstäblich)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
   objPts = new THREE.Points(o.geo(), objMat); objPts.frustumCulled = false; world.add(objPts);
   buildLG(); buildNG();
   if (dustD) { // Staub: Anstieg der Gaia-Extinktion mit der Entfernung, je Himmelszelle und 100-pc-Schale
@@ -1014,7 +1014,7 @@ function pressDest(id) {
   if (id === 'gc' && (currentDest === 'sgra' || currentDest === 'sgra3')) { flyTo('gc'); return; }
   if (id === 'tour' && currentDest === 'tour' && (tourOn || flight)) { tourOn = false; flight = null; panelDirty = true; relabel(); return; }
   // Zentrums-Taste: erster Druck fliegt hin, weitere Drücke schalten den Infrarot-Blick ein und aus
-  if (id === 'gc' && currentDest === 'gc') { flyTo('sgra3'); return; }
+  if (id === 'gc') { flyTo('sgra3'); return; }   // Taste Galaktisches Zentrum: direkt vor die Simulation des Schwarzen Lochs
   flyTo(id);
 }
 function destLabel(d) {
@@ -1037,7 +1037,7 @@ function flyTo(id) {
   const currentDestPrev = currentDest; currentDest = id; setStory(d);
   for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (GCFAM.includes(id) && b.dataset.id === 'gc'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: id === 'cos' ? 150 : 1.3 * (id === 'sgra3' ? 5 : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
+  flight = { t: 0, dur: id === 'cos' ? 150 : 1.3 * (id === 'sgra3' ? (GCFAM.includes(currentDestPrev) ? 5 : 10) : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
   if (id === 'cos') flight.lin = true;
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourT = performance.now(); relabel(); };
@@ -1197,12 +1197,12 @@ function buildSgrA() {
           vec3 pm = p + v * dt * 0.5; float rm = length(pm);
           vec3 v2 = normalize(v - 1.5 * h2 * pm / pow(rm, 5.0) * dt);
           vec3 pn = p + (v + v2) * 0.5 * dt;
-          if (p.y * pn.y <= 0.0 && p.y != pn.y) { vec3 q = mix(p, pn, p.y / (p.y - pn.y)); vec4 d = disk(q, v); acc += (1.0 - a) * d.rgb * d.a; a += (1.0 - a) * d.a; if (a > 0.97) { esc = true; break; } }
+          if (p.y * pn.y <= 0.0 && p.y != pn.y) { vec3 q = mix(p, pn, p.y / (p.y - pn.y)); vec4 d = disk(q, v); d.a *= smoothstep(3.05, 3.5, rmin); acc += (1.0 - a) * d.rgb * d.a; a += (1.0 - a) * d.a; if (a > 0.97) { esc = true; break; } }
           p = pn; v = v2;
         }
         if (!hole && !esc) hole = true;
         if (!hole) acc += vec3(1.0, 0.83, 0.58) * 0.55 * exp(-pow((rmin - 3.1) / 0.1, 2.0)) * (1.0 - a);   // Photonenring
-        vec3 bg = hole ? vec3(0.0) : stars(v) * smoothstep(3.0, 3.9, rmin);
+        vec3 bg = hole ? vec3(0.0) : stars(v) * smoothstep(3.1, 6.5, rmin);
         float out_a = hole ? 1.0 : max(a, max(bg.r, 0.0));
         vec3 col = acc + (1.0 - a) * bg;
         gl_FragColor = vec4(col, uA * (hole ? 1.0 : clamp(a + bg.r, 0.0, 1.0)));
@@ -1237,7 +1237,7 @@ function stepSgrA(dt) {
     sgra.gMat.uniforms.uT.value += dt; sgra.gMat.uniforms.uA.value = aH;
     { // adaptive Qualität: in der Brille Schrittzahl der Strahlverfolgung an die Bildzeit anpassen
       const u = sgra.gMat.uniforms.uSteps; if (renderer.xr.isPresenting) { sgra.ema = (sgra.ema || dt) * 0.92 + dt * 0.08; const bud = 1 / 80;
-        if (sgra.ema > bud * 1.15) u.value = Math.max(110, u.value * 0.96); else if (sgra.ema < bud * 0.9) u.value = Math.min(260, u.value * 1.01); } else u.value = 260; }
+        if (sgra.ema > bud * 1.15) u.value = Math.max(170, u.value * 0.96); else if (sgra.ema < bud * 0.9) u.value = Math.min(260, u.value * 1.01); } else u.value = 260; }
   } else sgra.gOri = false;
   if (sgra.g.visible) {
     sgraYear += dt; if (sgraYear > 2040) sgraYear = 1995;
