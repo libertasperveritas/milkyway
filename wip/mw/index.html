@@ -252,8 +252,8 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), e('orion'), e('pillars'), e('carina'), by('mc'), e('m31'), e('cos'), e('tour'), by('sun'), e('lg'), e('ng'), by('hyades'), e('pleiades'), e('crab'), e('tarantula'), e('antennae'), e('sgra'), e('gcir'), e('sgra2'), e('sgra3'));
-  for (const id of ['sun', 'hyades', 'pleiades', 'crab', 'tarantula', 'antennae', 'lg', 'ng']) { const d = DESTS.find(x => x.id === id); if (d) d.hidden = true; }
+  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), e('orion'), e('pillars'), e('carina'), by('mc'), e('m31'), e('ng'), e('cos'), e('tour'), by('sun'), e('lg'), by('hyades'), e('pleiades'), e('crab'), e('tarantula'), e('antennae'), e('sgra'), e('gcir'), e('sgra2'), e('sgra3'));
+  for (const id of ['sun', 'hyades', 'pleiades', 'crab', 'tarantula', 'antennae', 'lg']) { const d = DESTS.find(x => x.id === id); if (d) d.hidden = true; }
 }
 
 // ---------- Hilfen ----------
@@ -419,7 +419,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 13'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 14'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -676,7 +676,7 @@ function mkNeb(id, c, size, gen) {
   const nb = { id, mat, pts, size }; NEBS.push(nb); return nb;
 }
 
-const volVS = `varying vec3 vP; varying vec3 vRo; void main() { vP = position; vRo = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const volVS = `varying vec3 vRo; varying vec3 vD; uniform mat4 uInvM; void main() { vec4 v = inverse(projectionMatrix) * vec4(position.xy, 1.0, 1.0); vec3 dv = v.xyz / v.w; vec3 dw = (inverse(viewMatrix) * vec4(dv, 0.0)).xyz; vRo = (uInvM * vec4(cameraPosition, 1.0)).xyz; vD = (uInvM * vec4(dw, 0.0)).xyz; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const VOL_NOISE = `
 precision highp float;
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -688,11 +688,11 @@ float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a
 const BAKE_VS = `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const BAKE_FS = `varying vec2 vUv; uniform float uZ; uniform float uR; vec4 field(vec3 p); void main() { gl_FragColor = field((vec3(vUv, uZ) * 2.0 - 1.0) * uR); }`;
 const VOL_FS = `
-precision highp float; precision highp sampler3D; varying vec3 vP; varying vec3 vRo; uniform float uAlpha; uniform float uR; uniform float uSteps; uniform sampler3D uTex;
+precision highp float; precision highp sampler3D; varying vec3 vD; varying vec3 vRo; uniform float uAlpha; uniform float uR; uniform float uSteps; uniform sampler3D uTex;
 void main() {
-  vec3 ro = vRo, rd = normalize(vP - ro);
-  vec3 inv = 1.0 / rd, ta = (-vec3(uR) - ro) * inv, tb = (vec3(uR) - ro) * inv, tmn = min(ta, tb);
-  float t0 = max(0.0, max(tmn.x, max(tmn.y, tmn.z))), t1 = dot(vP - ro, rd);
+  vec3 ro = vRo, rd = normalize(vD);
+  vec3 inv = 1.0 / rd, ta = (-vec3(uR) - ro) * inv, tb = (vec3(uR) - ro) * inv, tmn = min(ta, tb), tmx = max(ta, tb);
+  float t0 = max(0.0, max(tmn.x, max(tmn.y, tmn.z))), t1 = min(tmx.x, min(tmx.y, tmx.z));
   if (t1 <= t0) discard;
   float sc = 8.0 / uR; float L = t1 - t0, dt = L / uSteps; float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 C = vec3(0.0); float T = 1.0;
@@ -712,8 +712,8 @@ function bakeVol(R, fieldGLSL, N) {
   renderer.setRenderTarget(prev); renderer.xr.enabled = xr; bm.dispose(); return rt;
 }
 function mkVol(nb, c, R, fieldGLSL, steps, N) {
-  const F = nebFrame(c), rt = bakeVol(R, fieldGLSL, N || 96), mat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uR: { value: R }, uSteps: { value: steps || 40 }, uTex: { value: rt.texture } }, vertexShader: volVS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 2 * R, 2 * R), mat); m.matrixAutoUpdate = false; m.matrix.makeBasis(F.e1, F.e2, F.e3).setPosition(c); m.frustumCulled = false; m.renderOrder = 1; world.add(m);
+  const F = nebFrame(c), rt = bakeVol(R, fieldGLSL, N || 96), mat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uR: { value: R }, uSteps: { value: steps || 40 }, uTex: { value: rt.texture }, uInvM: { value: new THREE.Matrix4() } }, vertexShader: volVS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const m = new THREE.Mesh(tg, mat); m.matrixAutoUpdate = false; m.matrix.makeBasis(F.e1, F.e2, F.e3).setPosition(c); m.frustumCulled = false; m.renderOrder = 1; world.add(m);
   nb.vol = m; nb.volMat = mat; nb.volRT = rt; return nb;
 }
 const PILLARS_FIELD = `
@@ -764,7 +764,7 @@ vec4 field(vec3 o) {
   float lane = smoothstep(0.48, 0.66, fbm(o * 0.14 + 3.0)) * exp(-o.z * o.z / 40.0) * exp(-(o.x * o.x / 700.0 + o.y * o.y / 200.0));
   vec3 col = mix(vec3(1.0, 0.25, 0.4), vec3(0.28, 0.9, 0.8), smoothstep(0.55, 0.8, n2));
   float key = exp(-dot(o, o) / 60.0);
-  vec3 em = col * gas * 1.0 + vec3(1.0, 0.5, 0.3) * ridge * 2.4 + vec3(1.0, 0.8, 0.55) * key * 0.5;
+  vec3 em = col * gas * 0.7 + vec3(1.0, 0.5, 0.3) * ridge * 1.8 + vec3(1.0, 0.8, 0.55) * key * 0.5;
   return vec4(em * (1.0 - 0.9 * lane), gas * 0.12 + ridge * 0.12 + lane * 0.9);
 }`;
 const TARANTULA_FIELD = `
@@ -975,7 +975,7 @@ function initScene() {
     addLabel(name + (near.src[i] === 1 ? ' *' : '') + (close ? ' · ' + fmtLy(near.dist[i] * LY) : ''), SUN.clone().add(new THREE.Vector3(near.pos[i * 3], near.pos[i * 3 + 1], near.pos[i * 3 + 2])), [close ? 0.004 : Math.max(0.012, 0.35 / near.dist[i]), 50], close ? { name: true, color: '#ffd9a0', weight: 600, ang: 0.04 } : { name: true });
   }
   addLabel('Sonne', SUN.clone(), [0.004, 50], { color: '#ffe08a', weight: 700, ang: 0.055, name: true });
-  addLabel('Hyaden', DESTS[3].focus().add(new THREE.Vector3(0, 9, 0)), [0.006, 0.6], { color: '#ffc46b', weight: 600 });
+  addLabel('Hyaden', DESTS.find(d => d.id === 'hyades').focus().add(new THREE.Vector3(0, 9, 0)), [0.006, 0.6], { color: '#ffc46b', weight: 600 });
 
   buildSgrA();
   const rc = document.createElement('canvas'); rc.width = rc.height = 128; const rx = rc.getContext('2d');
@@ -1022,12 +1022,13 @@ function flyTo(id) {
   const vr = renderer.xr.isPresenting;
   flight = { t: 0, dur: id === 'cos' ? 150 : 1.3 * (id === 'sgra3' ? 5 : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
+  if (id === 'cos') flight.lin = true;
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourT = performance.now(); relabel(); };
   panelDirty = true;
 }
 function stepFlight(dt) {
   if (!flight) return;
-  flight.t = Math.min(1, flight.t + dt / flight.dur); const e = (1 - Math.cos(Math.PI * flight.t)) / 2;
+  flight.t = Math.min(1, flight.t + dt / flight.dur); const tt = flight.t, A = 0.05; const e = flight.lin ? (tt < A ? tt * tt / (2 * A) / (1 - A) : tt > 1 - A ? 1 - (1 - tt) * (1 - tt) / (2 * A) / (1 - A) : (tt - A / 2) / (1 - A)) : (1 - Math.cos(Math.PI * tt)) / 2;
   const l0 = Math.log(flight.s0), l1 = Math.log(flight.s1);
   const ext0 = 1 / flight.s0, ext1 = 1 / flight.s1;
   const midExt = flight.f0.distanceTo(flight.f1) * 1.6;
@@ -1550,7 +1551,7 @@ function frame() {
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
     const Hpx = vr ? 1700 : renderer.domElement.height;
     objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; maserMat.uniforms.uH.value = Hpx;
-    for (const nb of NEBS) { const a = nb.hidden ? 0 : sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
+    for (const nb of NEBS) { const a = nb.hidden ? 0 : sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; if (nb.vol.visible) { nb.vol.updateMatrixWorld(true); nb.volMat.uniforms.uInvM.value.copy(nb.vol.matrixWorld).invert(); } nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
       if (nb.pm) { nb.pm.uniforms.uH.value = Hpx; nb.pm.uniforms.uAlpha.value = a * (0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(performance.now() * 0.0188)), 2)); nb.pulsar.visible = a > 0.005; } }
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
