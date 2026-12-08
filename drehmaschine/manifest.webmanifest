@@ -1,6 +1,6 @@
 {
-  "name": "Drehmaschinen-Werkstatt",
-  "short_name": "Drehmaschine",
+  "name": "Drehmaschine BBS BSB",
+  "short_name": "Drehmaschine BBS BSB",
   "description": "Leitspindeldrehmaschine in VR: Lehrgangswelle oder Stufenwelle drehen, mit Prüfprotokoll.",
   "lang": "de",
   "start_url": "/milkyway/drehmaschine/",
