@@ -431,7 +431,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 11'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 12'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -689,15 +689,18 @@ function mkNeb(id, c, size, gen) {
 }
 
 const volVS = `varying vec3 vP; varying vec3 vRo; void main() { vP = position; vRo = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const VOL_COMMON = `
-precision highp float; varying vec3 vP; varying vec3 vRo; uniform float uAlpha; uniform float uR; uniform float uSteps;
+const VOL_NOISE = `
+precision highp float;
 float h31(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
-// liefert Emission (rgb) und Extinktion (a) an Punkt p
-vec4 field(vec3 p);
+`;
+const BAKE_VS = `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const BAKE_FS = `varying vec2 vUv; uniform float uZ; uniform float uR; vec4 field(vec3 p); void main() { gl_FragColor = field((vec3(vUv, uZ) * 2.0 - 1.0) * uR); }`;
+const VOL_FS = `
+precision highp float; precision highp sampler3D; varying vec3 vP; varying vec3 vRo; uniform float uAlpha; uniform float uR; uniform float uSteps; uniform sampler3D uTex;
 void main() {
   vec3 ro = vRo, rd = normalize(vP - ro);
   vec3 inv = 1.0 / rd, ta = (-vec3(uR) - ro) * inv, tb = (vec3(uR) - ro) * inv, tmn = min(ta, tb);
@@ -706,16 +709,25 @@ void main() {
   float sc = 8.0 / uR; float L = t1 - t0, dt = L / uSteps; float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec3 C = vec3(0.0); float T = 1.0;
   for (int i = 0; i < 64; i++) { if (float(i) >= uSteps) break;
-    vec3 p = ro + rd * (t0 + (float(i) + jit) * dt); vec4 f = field(p);
-    float sg = f.a * dt * sc; C += T * f.rgb * dt * sc * (1.0 - exp(-sg)) / max(sg, 1e-4); T *= exp(-sg); if (T < 0.02) break; }
+    vec3 p = ro + rd * (t0 + (float(i) + jit) * dt); vec4 f = texture(uTex, p / (2.0 * uR) + 0.5);
+    float sg = f.a * dt * sc; C += T * f.rgb * dt * sc * (1.0 - exp(-sg)) / max(sg, 1e-4); T *= exp(-sg); if (T < 0.03) break; }
   C = 1.0 - exp(-C * 0.9); gl_FragColor = vec4(C * uAlpha, (1.0 - T) * uAlpha);
 }`;
-function mkVol(nb, c, R, fieldGLSL, steps) {
-  const F = nebFrame(c), mat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uR: { value: R }, uSteps: { value: steps || 40 } }, vertexShader: volVS, fragmentShader: VOL_COMMON + fieldGLSL, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 2 * R, 2 * R), mat); m.matrixAutoUpdate = false; m.matrix.makeBasis(F.e1, F.e2, F.e3).setPosition(c); m.frustumCulled = false; m.renderOrder = 1; world.add(m);
-  nb.vol = m; nb.volMat = mat; return nb;
+function bakeVol(R, fieldGLSL, N) {
+  const rt = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false;
+  rt.texture.wrapS = rt.texture.wrapT = rt.texture.wrapR = THREE.ClampToEdgeWrapping;
+  const bm = new THREE.ShaderMaterial({ uniforms: { uZ: { value: 0 }, uR: { value: R } }, vertexShader: BAKE_VS, fragmentShader: VOL_NOISE + BAKE_FS + fieldGLSL, depthTest: false, depthWrite: false });
+  const bs = new THREE.Scene(), bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); bs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bm));
+  const prev = renderer.getRenderTarget(), xr = renderer.xr.enabled; renderer.xr.enabled = false;
+  for (let z = 0; z < N; z++) { bm.uniforms.uZ.value = (z + 0.5) / N; renderer.setRenderTarget(rt, z); renderer.render(bs, bc); }
+  renderer.setRenderTarget(prev); renderer.xr.enabled = xr; bm.dispose(); return rt;
 }
-
+function mkVol(nb, c, R, fieldGLSL, steps, N) {
+  const F = nebFrame(c), rt = bakeVol(R, fieldGLSL, N || 96), mat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uR: { value: R }, uSteps: { value: steps || 40 }, uTex: { value: rt.texture } }, vertexShader: volVS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(2 * R, 2 * R, 2 * R), mat); m.matrixAutoUpdate = false; m.matrix.makeBasis(F.e1, F.e2, F.e3).setPosition(c); m.frustumCulled = false; m.renderOrder = 1; world.add(m);
+  nb.vol = m; nb.volMat = mat; nb.volRT = rt; return nb;
+}
 const PILLARS_FIELD = `
 vec2 pil(vec3 o, vec2 a, vec2 b, float w0, float w1, float zc, float nz) {
   vec2 ab = b - a; float t = clamp(dot(o.xy - a, ab) / dot(ab, ab), 0.0, 1.0); vec2 c = a + ab * t + vec2(0.12 * sin(t * 9.0 + a.x), 0.0);
@@ -733,7 +745,7 @@ vec4 field(vec3 o) {
     vec2 b = k == 0 ? vec2(-0.55, 2.0) : k == 1 ? vec2(1.05, 0.5) : vec2(2.1, -0.7);
     float w0 = k == 0 ? 0.95 : k == 1 ? 0.8 : 0.6, w1 = k == 0 ? 0.28 : k == 1 ? 0.3 : 0.22, zc = k == 0 ? -0.3 : k == 1 ? -0.6 : -0.9;
     vec2 r = pil(o, a, b, w0, w1, zc, n2); float d = r.x;
-    float inside = 1.0 - smoothstep(0.7, 1.0, d);
+    float inside = 1.0 - smoothstep(0.5, 1.08, d);
     float lit = smoothstep(0.1, 0.9, cos(r.y - 0.7));
     float band = exp(-pow((d - 0.95) / 0.16, 2.0));
     dustAcc += inside * 5.0; rim += vec3(1.0, 0.62, 0.28) * band * lit * 2.2 + vec3(0.32, 0.17, 0.09) * inside * 0.35;
@@ -855,8 +867,8 @@ function buildNebulae() {
     tail(-7000, 6000, 2.9, -1.1, 95000, 4300, [0.8, 0.85, 1.0]); tail(7000, -6000, -0.25, 1.1, 85000, 3900, [0.8, 0.85, 1.0]);
     for (let k = 0; k < 520; k++) add(gS(2600) + 400, gS(2200), gS(700), rng() < 0.5 ? [0.55, 0.7, 1.0] : [1.0, 0.45, 0.65], 500 + rng() * 900, 0.09); // junge Sternhaufen
   });
-  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44);
-  mkVol(crab, NEBPOS.crab(), 3, CRAB_FIELD, 40);
+  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44, 128);
+  mkVol(crab, NEBPOS.crab(), 3, CRAB_FIELD, 40, 128);
   mkVol(NEBS.find(n => n.id === 'carina'), NEBPOS.carina(), 40, CARINA_FIELD, 44);
   mkVol(NEBS.find(n => n.id === 'tarantula'), NEBPOS.tarantula(), 60, TARANTULA_FIELD, 44);
   mkVol(NEBS.find(n => n.id === 'antennae'), NEBPOS.antennae(), 1.2e5, ANTENNAE_FIELD, 40);
@@ -1549,7 +1561,7 @@ function frame() {
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
     const Hpx = vr ? 1700 : renderer.domElement.height;
     objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; maserMat.uniforms.uH.value = Hpx;
-    for (const nb of NEBS) { const a = sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; nb.volMat.uniforms.uSteps.value = vr ? 36 : 48; }
+    for (const nb of NEBS) { const a = sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
       if (nb.pm) { nb.pm.uniforms.uH.value = Hpx; nb.pm.uniforms.uAlpha.value = a * (0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(performance.now() * 0.0188)), 2)); nb.pulsar.visible = a > 0.005; } }
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
