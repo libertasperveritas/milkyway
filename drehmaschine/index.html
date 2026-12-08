@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drehmaschinen-Werkstatt</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0f141b">
+<meta name="claude:search" content="WebXR-Szenario für VR-Brillen: eine konventionelle Leitspindeldrehmaschine mit Digitalanzeige. Man fertigt ein Lehrgangs-Werkstück aus S235 mit Plandrehen, Bohren, Ausdrehen, Schruppen, Schlichten, Kegel, Einstich, Außen- und Innengewinde und kurbelt die Achsen mit den Joysticks. Drehzahl, Vorschub und Steigung stellt man wie an einer echten Schul-Drehmaschine an Getriebeknöpfen nach Tabellenschildern ein; ein Prüfprotokoll zählt Zeit und Fehler.">
+<meta name="theme-color" content="#0b0e13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+:root { color-scheme: dark; --bg:#0b0e13; --ink:#eceff5; --muted:#9aa3b5; --acc:#7cc4ff;
+  --font-ui:"IBM Plex Sans",system-ui,sans-serif; --font-head:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif; --font-data:"IBM Plex Mono",ui-monospace,monospace; }
+[hidden] { display:none !important; }
+html,body { height:100%; margin:0; }
+body { background:var(--bg); color:var(--ink); font-family:var(--font-ui); overflow:hidden; }
+#stage { position:fixed; inset:0; }
+#stage canvas { display:block; width:100%; height:100%; touch-action:none; }
+.top { position:fixed; top:12px; left:16px; right:16px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+.brand h1 { font:600 1.25rem var(--font-head); margin:0; letter-spacing:.02em; }
+.brand p { margin:2px 0 0; font:400 .74rem var(--font-data); color:var(--muted); }
+.right { display:flex; flex-direction:column; align-items:flex-end; pointer-events:auto; }
+.vrbtn { font:600 .95rem var(--font-head); background:var(--acc); color:#04121f; border:0; border-radius:6px; padding:10px 16px; cursor:pointer; }
+.vrbtn:disabled { background:#1c2433; color:var(--muted); cursor:not-allowed; }
+.vrnote { font-size:.72rem; color:var(--muted); max-width:260px; text-align:right; margin-top:6px; }
+.hint { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); background:rgba(12,16,26,.85); border:1px solid rgba(200,210,230,.16);
+  border-radius:8px; padding:6px 12px; font-size:.76rem; color:var(--muted); white-space:nowrap; pointer-events:none; }
+body.stereo .top, body.stereo .hint { display:none; }
+</style></head><body>
+<div id="stage"></div>
+<div class="top">
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>Vorschau v0.1 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
+</div>
+<div class="hint">← → Bettschlitten (Z) · ↑ ↓ Planschlitten (X) · Shift = fein · Leertaste Spindel · F Vorschub · L Schlossmutter · O Oberschlitten · Z/X nullen · Ziehen: umsehen · Klick auf Tafeln</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const REAL = !Q.has('einfach');   // Realismus-Stufe (v0.6): ?einfach = alte, schlichte Darstellung zum Vergleich
+const STEREO = Q.has('stereo');
+if (STEREO) document.body.classList.add('stereo');
+const MM = 0.001, AXY = 1.06, AXZ = -0.42, DEG = Math.PI / 180, TAU = Math.PI * 2;
+const fmt = (v, d = 2) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+const fmtP = (v, d = 2) => (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d).replace('.', ',');
+
+// =====================================================================
+// KENNZEICHNUNG
+//  MASS      = Zeichnungsmaß des Lehrgangsteils (frei entworfen, Toleranzen ISO 2768-m)
+//  NORM      = Gewindemaße nach ISO 724 / DIN 13 (M30×1,5: d3 = 28,160; M16×2: D = 16,000, D1 = 13,835)
+//  RICHTWERT = Schnittdaten aus dem üblichen Tabellenbuch-Bereich, gerundet (S235JR, Hartmetall P25, Bohrer HSS)
+//  MODELL    = Simulation: Spanabnahme als Profil, Rauheit Rt ≈ f²/(8·rε), Kräfte/Wärme nicht berechnet
+// =====================================================================
+
+// ---------- Werkstück: Soll (MASS) ----------
+const RAW_R = 25, RAW_FACE = 2, CHUCK_Z = -88;
+// Werkstück-Wahl: 'lehr' = Lehrgangswelle (9 Schritte), 'welle' = Stufenwelle mit Gewindezapfen M20×1,5 (5 Schritte)
+let WP = Q.get('wp') === 'welle' || (!Q.has('wp') && (() => { try { return localStorage.getItem('drehmaschine-wp') === 'welle'; } catch (e) { return false; } })()) ? 'welle' : 'lehr';
+const WPN = { lehr: 'Lehrgangswelle', welle: 'Stufenwelle' };
+function targetR(z) { return WP === 'welle' ? targetRW(z) : targetRL(z); }
+function targetRi(z) { return WP === 'welle' ? 0 : targetRiL(z); }
+// Stufenwelle: Zapfen M20×1,5 Z 0…−20 · Freistich 4×Ø17,7 · Ø30 · Ø38 · Ø46 (Absätze Z −24/−44/−62/−78)
+function targetRW(z) { if (z > 0) return 0; if (z > -20) return 10; if (z > -24) return 8.85; if (z > -44) return 15; if (z > -62) return 19; if (z > -78) return 23; return 25; }
+function targetRL(z) { if (z > 0) return 0; if (z > -21) return 15; if (z > -25) return 13.85; if (z > -30) return 21; if (z > -34) return 19; if (z > -40) return 21; if (z > -70) return 21 + (-40 - z) * 0.1; if (z > -80) return 24; return 25; }
+function targetRiL(z) { if (z > 0) return 0; if (z > -6) return 10; if (z > -22) return 8; if (z > -30) return 7; if (z > -34.2) return Math.max(0, 7 - (-30 - z) * 1.664); return 0; }
+
+// ---------- Werkstück: Ist (MODELL, Profil in 0,1-mm-Schritten) ----------
+const Z0 = -95, DZ = 0.1, NZ = 1001;
+const zOf = i => Z0 + i * DZ, iOf = z => Math.round((z - Z0) / DZ), clampI = i => Math.max(0, Math.min(NZ - 1, i));
+const R = new Float32Array(NZ), Ri = new Float32Array(NZ), tipO = new Float32Array(NZ), tipI = new Float32Array(NZ);
+const pO = new Float32Array(NZ), pI = new Float32Array(NZ), cutO = new Uint8Array(NZ), cutI = new Uint8Array(NZ), rgO = new Float32Array(NZ), rgI = new Float32Array(NZ);
+let partDirty = true, ruined = false;
+function resetPart() { for (let i = 0; i < NZ; i++) { const z = zOf(i); R[i] = z <= RAW_FACE ? RAW_R : 0; Ri[i] = 0; tipO[i] = 1e9; tipI[i] = -1e9; pO[i] = pI[i] = 0; cutO[i] = cutI[i] = 0; rgO[i] = rgI[i] = 0; } ruined = false; overSeen.clear(); partDirty = true; }
+const solid = i => R[i] > Ri[i] + 1e-4;
+const Rz = z => R[clampI(iOf(z))], Riz = z => Ri[clampI(iOf(z))];
+
+// ---------- Maschine (RICHTWERT/typische Werte einer Schul-Drehmaschine) ----------
+// Getriebetabellen wie an der Schulmaschine (Schilder am Spindelkasten und Vorschubgetriebe)
+const SPEED = { I: { W1: 1250, W2: 800, W3: 500, W4: 315, V1: 200, V2: 125, V3: 80, V4: 48 }, II: { W1: 2500, W2: 1600, W3: 1000, W4: 630, V1: 400, V2: 250, V3: 160, V4: 96 } };
+const FEED = { DEK: 0.020, DFK: 0.025, DHK: 0.032, DEL: 0.040, DFL: 0.050, DHL: 0.063, DEM: 0.080, DFM: 0.100, CFK: 0.125, CHK: 0.160, CEL: 0.200, CFL: 0.250, CHL: 0.315, CEM: 0.400, CFM: 0.500, CHM: 0.630 };
+const THREAD = { DEK: 0.25, DFK: 0.3, DGK: 0.35, DHK: 0.4, DEL: 0.5, DFL: 0.6, DGL: 0.7, DHL: 0.8, DEM: 1, CEK: 1.25, CFK: 1.5, CGK: 1.75, CHK: 2, CEL: 2.5, CFL: 3, CGL: 3.5, CHL: 4, CEM: 5, CFM: 6, CGM: 7, CHM: 8 };
+const NST = [...new Set([...Object.values(SPEED.I), ...Object.values(SPEED.II)])].sort((a, b) => a - b);   // Drehzahlen /min
+const FST = Object.values(FEED).sort((a, b) => a - b);                                                       // Vorschübe mm/U
+const PST = Object.values(THREAD).sort((a, b) => a - b);                                                     // Steigungen mm
+const KNOB = { mot: ['I', 'II'], g4: ['1', '2', '3', '4'], gW: ['W', 'V'], kD: ['C', 'D'], kF: ['E', 'F', 'G', 'H'], kM: ['K', 'L', 'M'], kDir: ['R', 'L'] };
+const KNAME = { mot: 'Motorstufe I/II', g4: 'Drehzahl 1–4', gW: 'Gruppe W/V', kD: 'Knopf D (C/D)', kF: 'Knopf F (E–H)', kM: 'Knopf M (K–M)', kDir: 'Vorschubrichtung' };
+function speedCode(n) { for (const m of ['I', 'II']) for (const c in SPEED[m]) if (SPEED[m][c] === n) return `${m} · ${c}`; return ''; }
+function codeFor(tab, v) { for (const c in tab) if (Math.abs(tab[c] - v) < 1e-9) return c; return ''; }
+const ALPHA = [[0, 'parallel'], [1.43, 'Kegel 1:20'], [2.86, 'Kegel 1:10'], [5.71, 'Kegel 1:5'], [9.46, 'Kegel 1:3'], [14.04, 'Kegel 1:2'], [30, 'Fase 30°'], [45, 'Fase 45°']];
+const HW = { bett: 20, plan: 2, ober: 2, pinole: 4 };  // mm Weg je Handradumdrehung (Planschlitten: radial, also 4 mm am Ø)
+
+// ---------- Werkzeuge ----------
+function rhombus(a1, a2, L, rn) {  // Winkel der beiden Schneiden (Grad, von +Z gegen +r gemessen), Länge, Eckenradius
+  const e1 = [Math.cos(a1 * DEG), Math.sin(a1 * DEG)], e2 = [Math.cos(a2 * DEG), Math.sin(a2 * DEG)];
+  const eps = Math.acos(e1[0] * e2[0] + e1[1] * e2[1]);
+  const b = [e1[0] + e2[0], e1[1] + e2[1]], bl = Math.hypot(...b); b[0] /= bl; b[1] /= bl;
+  const t = rn / Math.tan(eps / 2), dc = rn / Math.sin(eps / 2), c = [b[0] * dc, b[1] * dc];
+  const T1 = [e1[0] * t, e1[1] * t], T2 = [e2[0] * t, e2[1] * t];
+  const q1 = Math.atan2(T1[1] - c[1], T1[0] - c[0]), q2 = Math.atan2(T2[1] - c[1], T2[0] - c[0]);
+  let d = q2 - q1; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU;
+  const p = []; for (let k = 0; k <= 8; k++) { const q = q1 + d * k / 8; p.push([c[0] + rn * Math.cos(q), c[1] + rn * Math.sin(q)]); }
+  p.push([e2[0] * L, e2[1] * L], [e1[0] * L + e2[0] * L, e1[1] * L + e2[1] * L], [e1[0] * L, e1[1] * L]);
+  return p;
+}
+function shift(polys, dz, dr) { return polys.map(p => p.map(v => [v[0] + dz, v[1] + dr])); }
+function bounds(polys) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const p of polys) for (const v of p) { a = Math.min(a, v[0]); b = Math.max(b, v[0]); c = Math.min(c, v[1]); d = Math.max(d, v[1]); } return { z0: a, z1: b, r0: c, r1: d }; }
+const rect = (z0, z1, r0, r1) => [[z0, r0], [z1, r0], [z1, r1], [z0, r1]];
+function envelope(polys, step = 0.02) {
+  const B = bounds(polys), n = Math.ceil((B.z1 - B.z0) / step) + 1, lo = new Float32Array(n).fill(1e9), hi = new Float32Array(n).fill(-1e9);
+  for (const p of polys) for (let k = 0; k < p.length; k++) { const A = p[k], C = p[(k + 1) % p.length];
+    const za = Math.min(A[0], C[0]), zb = Math.max(A[0], C[0]); const k0 = Math.ceil((za - B.z0) / step - 1e-6), k1 = Math.floor((zb - B.z0) / step + 1e-6);
+    for (let j = k0; j <= k1; j++) { const z = B.z0 + j * step; let r; if (zb - za < 1e-9) { lo[j] = Math.min(lo[j], A[1], C[1]); hi[j] = Math.max(hi[j], A[1], C[1]); continue; }
+      r = A[1] + (C[1] - A[1]) * (z - A[0]) / (C[0] - A[0]); lo[j] = Math.min(lo[j], r); hi[j] = Math.max(hi[j], r); } }
+  return { d0: B.z0, d1: B.z1, step, lo, hi };
+}
+function envAt(E, dz) { if (dz < E.d0 || dz > E.d1) return null; const k = Math.round((dz - E.d0) / E.step); if (E.lo[k] > 1e8) return null; return [E.lo[k], E.hi[k]]; }
+
+function mkTool(o) {
+  let ins = o.ins; const B = bounds(ins);
+  if (o.ref === 'out') ins = shift(ins, -B.z0, -B.r0); else if (o.ref === 'in') ins = shift(ins, -B.z0, -B.r1);
+  else if (o.ref === 'symout') ins = shift(ins, 0, -B.r0); else if (o.ref === 'symin') ins = shift(ins, 0, -B.r1);
+  o.ins = ins; o.insE = envelope(ins); o.holdE = (o.hold || []).map(h => envelope([h])); return o;
+}
+const TOOLS = [
+  mkTool({ id: 'T1', name: 'Schruppmeißel', sub: 'Eckdrehmeißel κ 95°, CNMG rε 0,8 (HM P25)', kind: 'out', ref: 'out', rn: 0.8, Amax: 1.6, apMax: 4, vc: [150, 200],
+    ins: [rhombus(85, 5, 12.7, 0.8)], hold: [rect(3, 26, 6, 100)], post: [14, 110], col: 0xc8a84a }),
+  mkTool({ id: 'T2', name: 'Schlichtmeißel', sub: 'Kopierdrehmeißel κ 93°, VBMT rε 0,4 (HM P15)', kind: 'out', ref: 'out', rn: 0.4, Amax: 0.25, apMax: 1.0, vc: [200, 250],
+    ins: [rhombus(87, 52, 11, 0.4)], hold: [rect(4.5, 26, 13, 100)], post: [14, 110], col: 0xb9a35c }),
+  mkTool({ id: 'T3', name: 'Einstechmeißel', sub: 'Stechbreite 3 mm, max. 20 tief (HM)', kind: 'out', ref: 'out', rn: 0.2, Amax: 0.35, apMax: 3.2, vc: [80, 120],
+    ins: [rect(0, 3, 0, 14)], hold: [rect(0.15, 2.85, 14, 22), rect(0, 22, 22, 100)], post: [12, 110], col: 0xa8aeb8 }),
+  mkTool({ id: 'T4', name: 'Gewindemeißel außen', sub: '60° Teilprofil (HM)', kind: 'thrO', ref: 'symout', rn: 0.1, Amax: 0.25, apMax: 1.2, vc: [10, 20],
+    ins: [[[0, 0], [1.5, 2.6], [1.5, 10], [-1.5, 10], [-1.5, 2.6]]], hold: [rect(-1.5, 20, 10, 100)], post: [10, 110], col: 0xa8aeb8 }),
+  mkTool({ id: 'T5', name: 'Innendrehmeißel', sub: 'Bohrstange Ø10, κ 95°, rε 0,4 (HM)', kind: 'in', ref: 'in', rn: 0.4, Amax: 0.3, apMax: 1.5, vc: [120, 180],
+    ins: [rhombus(-85, -5, 6, 0.4)], hold: [rect(2.5, 150, -11, -3.2), rect(125, 155, -12, 45)], post: [140, 50], col: 0xc8a84a }),
+  mkTool({ id: 'T6', name: 'Gewindemeißel innen', sub: '60° Teilprofil, Bohrstange Ø10 (HM)', kind: 'thrI', ref: 'symin', rn: 0.1, Amax: 0.2, apMax: 1.0, vc: [8, 15],
+    ins: [[[0, 0], [1.5, -2.6], [1.5, -5], [-1.5, -5], [-1.5, -2.6]]], hold: [rect(-1.5, 150, -11, -5), rect(125, 155, -12, 45)], post: [140, 50], col: 0xa8aeb8 }),
+  mkTool({ id: 'B14', name: 'Spiralbohrer Ø14', sub: 'HSS, 118°, im Reitstock', kind: 'drill', ref: 'none', rn: 7, Amax: 2.4, apMax: 12, vc: [20, 30],
+    ins: [[[0, 0], [4.207, 7], [125, 7], [125, -7], [4.207, -7]]], hold: [], post: [0, 0], col: 0x9a9fa6 }),
+];
+
+// ---------- Arbeitsplan (MASS + RICHTWERT) ----------
+const near = (v, s, t) => Math.abs(v - s) <= t;
+function faceZ() { for (let i = NZ - 1; i >= 0; i--) if (solid(i) && R[i] > 3) return zOf(i) + DZ; return -99; }
+function edgeZ(zFrom, zTo, thr, inner = false) { const s = Math.sign(zTo - zFrom); for (let z = zFrom; s * (zTo - z) >= 0; z += s * DZ) { const v = inner ? Riz(z) : Rz(z); if (inner ? v < thr : v < thr) return z; } return NaN; }
+function thrStat(arr, z0, z1, inner) { let mn = 1e9, mx = -1e9, ok = true; for (let z = z0; z <= z1; z += DZ) { const v = arr[clampI(iOf(z))]; if (inner ? v < -1e8 : v > 1e8) { ok = false; continue; } mn = Math.min(mn, v); mx = Math.max(mx, v); } return { ok, mn, mx }; }
+const STEPS_L = [
+  { t: 'Plandrehen auf Z 0,0', tool: 0, d: 50, f: '0,2 (Planvorschub)', ap: '≤ 2', chk: () => near(faceZ(), 0, 0.1) },
+  { t: 'Bohren Ø14, 30 tief (Reitstock)', tool: 6, d: 14, f: '≈ 0,15 (Pinole von Hand) · Spitze bis Z −34,2 (30 + 0,3·d)', ap: '–', chk: () => Riz(-1) >= 6.95 && Riz(-29.8) >= 6.95 },
+  { t: 'Ausdrehen: Senkung Ø20 × 6 tief', tool: 4, d: 20, f: '0,1 (von Hand)', ap: '≤ 1,5', chk: () => near(2 * Riz(-3), 20, 0.2) && Riz(-5.6) > 9.5 && Riz(-6.4) < 8.6 },
+  { t: 'Außen schruppen (0,5 mm Aufmaß)', tool: 0, d: 50, f: '0,25 – 0,4', ap: '1 – 3', chk: () => Rz(-10) <= 15.6 && Rz(-35) <= 21.6 && Rz(-55) <= 24.6 && Rz(-75) <= 24.6 },
+  { t: 'Schlichten Ø30 · Ø42 · Ø48', tool: 1, d: 42, f: '0,08 – 0,15', ap: '0,2 – 0,5', chk: () => near(2 * Rz(-10), 29.91, 0.12) && near(2 * Rz(-27), 42, 0.3) && near(2 * Rz(-75), 48, 0.3) },
+  { t: 'Kegel 1:5 (Oberschlitten 5,71°)', tool: 1, d: 45, f: 'von Hand, gleichmäßig', ap: '≤ 0,5', chk: () => near(2 * Rz(-43), 42.6, 0.3) && near(2 * Rz(-67), 47.4, 0.3) },
+  { t: 'Einstechen: Freistich 4×Ø27,7 · Nut 4×Ø38', tool: 2, d: 35, f: '0,05 – 0,08 (von Hand)', ap: '3 (Breite)', chk: () => near(2 * Rz(-23), 27.7, 0.2) && near(edgeZ(-19, -24, 14.5), -21, 0.25) && near(2 * Rz(-32), 38, 0.2) && near(edgeZ(-27, -31.5, 20), -30, 0.25) && near(edgeZ(-37, -32, 20), -34, 0.25) },
+  { t: 'Außengewinde M30×1,5, 21 lang', tool: 3, d: 30, f: 'P = 1,5 (Leitspindel)', ap: '0,3 → 0,05 je Schnitt', chk: () => { const s = thrStat(tipO, -20, -0.5, false); return s.ok && 2 * s.mx <= 28.3 && 2 * s.mn >= 28.0 && Math.abs(pO[iOf(-10)] - 1.5) < 1e-6; } },
+  { t: 'Innengewinde M16×2, Z −6 bis −22', tool: 5, d: 16, f: 'P = 2,0 (Leitspindel)', ap: '0,25 → 0,05 je Schnitt', chk: () => { const s = thrStat(tipI, -21.5, -6.5, true); return s.ok && 2 * s.mn >= 15.98 && 2 * s.mx <= 16.2 && Math.abs(pI[iOf(-14)] - 2) < 1e-6; } },
+];
+const STEPS_W = [
+  { t: 'Plandrehen auf Z 0,0', tool: 0, d: 50, f: '0,2 (Planvorschub)', ap: '≤ 2', chk: () => near(faceZ(), 0, 0.1) },
+  { t: 'Außen schruppen (0,5 mm Aufmaß)', tool: 0, d: 50, f: '0,25 – 0,4', ap: '1 – 3', chk: () => Rz(-10) <= 10.6 && Rz(-30) <= 15.6 && Rz(-50) <= 19.6 && Rz(-70) <= 23.6 },
+  { t: 'Schlichten Ø20 · Ø30 · Ø38 · Ø46', tool: 1, d: 30, f: '0,08 – 0,15', ap: '0,2 – 0,5', chk: () => near(2 * Rz(-10), 19.91, 0.12) && near(2 * Rz(-34), 30, 0.2) && near(2 * Rz(-53), 38, 0.3) && near(2 * Rz(-70), 46, 0.3) },
+  { t: 'Einstechen: Freistich 4×Ø17,7', tool: 2, d: 20, f: '0,05 – 0,08 (von Hand)', ap: '3 (Breite, 2× setzen)', chk: () => near(2 * Rz(-22), 17.7, 0.2) && near(edgeZ(-18, -23, 9.5), -20, 0.25) && near(edgeZ(-26, -21, 9.5), -24, 0.25) },
+  { t: 'Außengewinde M20×1,5, 20 lang', tool: 3, d: 20, f: 'P = 1,5 (Leitspindel)', ap: '0,3 → 0,05 je Schnitt', chk: () => { const s = thrStat(tipO, -19, -0.5, false); return s.ok && 2 * s.mx <= 18.3 && 2 * s.mn >= 18.0 && Math.abs(pO[iOf(-10)] - 1.5) < 1e-6; } },
+];
+const STEPS = (WP === 'welle' ? STEPS_W : STEPS_L).slice();
+const stepDone = STEPS.map(() => false);
+const ABL_TITEL = () => WP === 'welle' ? 'Stufenwelle M20×1,5 (Drehteil)' : 'Lehrgangswelle (Drehteil)';
+// =====================================================================
+// VR-BAUSTEIN „Ablauf“ v1 (2026-12-08) – Schritte, Bedingungen, Fehlerbuch, Prüfprotokoll
+// Muster wie VR Builder (MindPort): Schritt → Bedingung (chk) → weiter. Ohne Unity, reines JS.
+// Einbinden: Inhalt in die App kopieren. Kein three.js nötig.
+//   const A = createAblauf({ titel: 'Drehteil', app: 'Drehmaschinen-Werkstatt', schritte: [{ t: 'Plandrehen', chk: () => … }, …] });
+//   in der Schleife (z. B. 10× pro Sekunde): for (const k of A.tick()) …  // neu erledigte Schritte
+//   bei Fehlbedienung: A.fehler('Kollision …')  ·  bei Hinweis: A.hinweis('Erst Spindel einschalten')
+//   am Ende: const p = A.protokoll(messungen); A.speichern(p); A.download(p);
+// =====================================================================
+function createAblauf({ titel, app = document.title, schritte }) {
+  const now = () => performance.now() / 1000;
+  const A = { titel, app, schritte };
+  A.reset = () => { A.t0 = null; A.tEnde = null; A.log = []; A.st = schritte.map(() => ({ done: false, t0: null, t1: null, fehler: 0, hinweise: 0 })); A._last = {}; };
+  A.aktuell = () => { const k = A.st.findIndex(s => !s.done); return k < 0 ? schritte.length : k; };
+  A.fertig = () => A.aktuell() >= schritte.length;
+  A.dauer = () => A.t0 == null ? 0 : (A.tEnde ?? now()) - A.t0;
+  A.start = () => { if (A.t0 == null) { A.t0 = now(); A.log.push({ t: 0, art: 'start', text: 'Start' }); } const k = A.aktuell(); if (k < schritte.length && A.st[k].t0 == null) A.st[k].t0 = now(); };
+  A.tick = () => { const neu = [];
+    schritte.forEach((s, k) => { if (!A.st[k].done && s.chk()) { A.start(); A.st[k].done = true; A.st[k].t1 = now(); if (A.st[k].t0 == null) A.st[k].t0 = A.st[k].t1; neu.push(k); A.log.push({ t: now() - A.t0, art: 'ok', schritt: k, text: s.t }); } });
+    if (neu.length) { A.start(); if (A.fertig() && A.tEnde == null) A.tEnde = now(); } return neu; };
+  const note = (art, text) => { const t = now(); if (A._last[text] && t - A._last[text] < 3) return; A._last[text] = t; A.start(); const k = Math.min(A.aktuell(), schritte.length - 1);
+    A.st[k][art === 'fehler' ? 'fehler' : 'hinweise']++; A.log.push({ t: t - A.t0, art, schritt: k, text }); };
+  A.fehler = text => note('fehler', text);
+  A.hinweis = text => note('hinweis', text);
+  A.sync = doneArr => doneArr.forEach((d, k) => { A.st[k].done = d; });
+  A.summe = () => ({ fehler: A.st.reduce((a, s) => a + s.fehler, 0), hinweise: A.st.reduce((a, s) => a + s.hinweise, 0), erledigt: A.st.filter(s => s.done).length });
+  // messungen: [{ name, soll, ist, tol, einheit }]
+  A.protokoll = (messungen = []) => { const sm = A.summe(), io = messungen.filter(m => isFinite(m.ist) && Math.abs(m.ist - m.soll) <= m.tol + 1e-6).length;
+    return { app, titel: A.titel, datum: new Date().toISOString(), dauer_s: Math.round(A.dauer()), ...sm, schritte_gesamt: schritte.length, merkmale_io: io, merkmale_gesamt: messungen.length,
+      schritte: schritte.map((s, k) => ({ nr: k + 1, text: s.t, erledigt: A.st[k].done, dauer_s: A.st[k].t1 != null && A.st[k].t0 != null ? Math.round(A.st[k].t1 - A.st[k].t0) : null, fehler: A.st[k].fehler, hinweise: A.st[k].hinweise })),
+      messungen, ereignisse: A.log.filter(e => e.art === 'fehler' || e.art === 'hinweis').slice(-60) }; };
+  const mmss = s => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`; A.mmss = mmss;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const zahl = (v, d = 2) => isFinite(v) ? v.toFixed(d).replace('.', ',') : '–';
+  A.html = p => `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Prüfprotokoll ${esc(p.titel)}</title>
+<style>body{font:15px/1.4 system-ui,sans-serif;max-width:820px;margin:24px auto;color:#111}h1{font-size:22px;margin:0}table{border-collapse:collapse;width:100%;margin:10px 0 18px}td,th{border:1px solid #bbb;padding:4px 8px;text-align:left}th{background:#eee}.ok{color:#17803d}.bad{color:#b3261e}.k{color:#666;font-size:13px}</style></head><body>
+<h1>Prüfprotokoll: ${esc(p.titel)}</h1><p class="k">${esc(p.app)} · ${new Date(p.datum).toLocaleString('de-DE')} · Simulation: Messwerte stammen aus dem Modell, nicht von einem echten Werkstück.</p>
+<p>Name: ______________________ Klasse: ________</p>
+<p><b>Zeit</b> ${mmss(p.dauer_s)} · <b>Schritte</b> ${p.erledigt}/${p.schritte_gesamt} · <b>Merkmale i. O.</b> ${p.merkmale_io}/${p.merkmale_gesamt} · <b>Fehler</b> ${p.fehler} · <b>Hinweise</b> ${p.hinweise}</p>
+<table><tr><th>Nr.</th><th>Schritt</th><th>Zeit</th><th>Fehler</th><th>Hinweise</th></tr>${p.schritte.map(s => `<tr><td>${s.nr}</td><td class="${s.erledigt ? 'ok' : 'bad'}">${s.erledigt ? '✓' : '✗'} ${esc(s.text)}</td><td>${mmss(s.dauer_s)}</td><td>${s.fehler}</td><td>${s.hinweise}</td></tr>`).join('')}</table>
+${p.messungen.length ? `<table><tr><th>Merkmal</th><th>Soll</th><th>Ist</th><th>±</th><th></th></tr>${p.messungen.map(m => { const ok = isFinite(m.ist) && Math.abs(m.ist - m.soll) <= m.tol + 1e-6; return `<tr><td>${esc(m.name)}</td><td>${zahl(m.soll)}</td><td>${zahl(m.ist)}</td><td>${zahl(m.tol)}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? 'i. O.' : 'n. i. O.'}</td></tr>`; }).join('')}</table>` : ''}
+${p.ereignisse.length ? `<h2 style="font-size:17px">Fehler und Hinweise</h2><table><tr><th>Zeit</th><th>Schritt</th><th>Art</th><th>Meldung</th></tr>${p.ereignisse.map(e => `<tr><td>${mmss(e.t)}</td><td>${e.schritt + 1}</td><td>${e.art}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>` : ''}
+<p class="k">Unterschrift Lehrkraft: ______________________</p></body></html>`;
+  const KEY = 'ablauf-protokolle:' + app;
+  A.liste = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+  A.speichern = p => { const l = A.liste(); l.push(p); while (l.length > 30) l.shift(); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} return l.length; };
+  // Datei anbieten: im Claude-Artefakt über die Fähigkeit „downloads“, sonst normaler Download-Link
+  A.saveFile = async (filename, text) => { try { if (window.claude && window.claude.use) { const d = await window.claude.use('downloads'); if (d) { await d.save({ filename, data: text }); return true; } } } catch (e) { if (e && e.name !== 'TypeError') return false; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/html' })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return true; };
+  A.download = p => A.saveFile(`Pruefprotokoll_${p.titel.replace(/[^A-Za-z0-9ÄÖÜäöüß]+/g, '_')}_${p.datum.slice(0, 16).replace(/[:T]/g, '-')}.html`, A.html(p));
+  A.reset(); return A;
+}
+
+const ABL = createAblauf({ titel: ABL_TITEL(), app: 'Drehmaschinen-Werkstatt', schritte: STEPS });
+function setWP(w) { WP = w; try { localStorage.setItem('drehmaschine-wp', w); } catch (e) {}
+  STEPS.splice(0, STEPS.length, ...(w === 'welle' ? STEPS_W : STEPS_L)); stepDone.length = STEPS.length; stepDone.fill(false); ABL.titel = ABL_TITEL(); ABL.reset();
+  resetPart(); buildGhost(); applyClip(); S.spin = false; S.feed = false; S.lock = false; selectTool(0); S.zc = 15; S.xc = 32; drawTech(); drawAll();
+  say(`Werkstück: ${WPN[w]} · neues Rohteil Ø50 eingespannt.`, 0); }
+function curStep() { const k = stepDone.indexOf(false); return k < 0 ? STEPS.length : k; }
+
+// ---------- Zustand ----------
+const S = { tool: 0, zc: 15, xc: 32, s: 0, alpha: 0, zp: 50, spin: false, nIdx: 9, fIdx: 5, pIdx: 2, mot: 'I', g4: '3', gW: 'W', kD: 'D', kF: 'F', kM: 'M', kDir: 'R', feed: false, feedDir: 'L', lock: false, ober: false, half: false, ghost: true, lupe: 1, view: 'plan', fHand: 0, cutting: 0, ang: 0, aA: 0, aL: 0, aR: 0, oz: 0, ox: 0 };
+const nSet = () => SPEED[S.mot][S.gW + S.g4], gcode = () => S.kD + S.kF + S.kM, fSet = () => FEED[gcode()], pSet = () => THREAD[gcode()], dirSgn = () => S.kDir === 'L' ? -1 : 1;
+const nNow = () => S.spin ? nSet() : 0;
+const droZ = () => tipOf(S).z - S.oz, droX = () => 2 * tipOf(S).x - S.ox;
+function tipOf(st) { const t = TOOLS[st.tool]; if (t.kind === 'drill') return { z: st.zp, x: 0 }; const c = Math.cos(st.alpha * DEG), s = Math.sin(st.alpha * DEG); return { z: st.zc - st.s * c, x: st.xc + st.s * s }; }
+let msg = { t: '', until: 0, lvl: 0 }, T = 0;
+function say(t, lvl = 1, dur = 3.5) { msg = { t, until: T + dur, lvl }; if (lvl === 2) ABL.fehler(t); else if (lvl === 1) ABL.hinweis(t); drawDRO(); }
+let hapt = [0, 0];
+
+// =====================================================================
+// SPANABNAHME (MODELL)
+// =====================================================================
+function holderHit(t, z, x) {
+  for (const H of t.holdE) { const i0 = clampI(Math.ceil((z + H.d0 - Z0) / DZ)), i1 = clampI(Math.floor((z + H.d1 - Z0) / DZ));
+    for (let i = i0; i <= i1; i++) { if (!solid(i)) continue; const e = envAt(H, zOf(i) - z); if (!e) continue; let a = x + e[0], b = x + e[1];
+      if (b < 0) { const q = -b; b = -a; a = q; } else if (a < 0) { b = Math.max(-a, b); a = 0; }
+      if (a < R[i] - 0.02 && b > Ri[i] + 0.02) return true; } }
+  return false;
+}
+function cutEval(t, z, x) {
+  const o = { collide: false, buried: false, area: 0, ch: [], far: 0 };
+  if (holderHit(t, z, x)) { o.collide = true; return o; }
+  const E = t.insE, i0 = clampI(Math.ceil((z + E.d0 - Z0) / DZ)), i1 = clampI(Math.floor((z + E.d1 - Z0) / DZ));
+  for (let i = i0; i <= i1; i++) { if (!solid(i)) continue; const dz = zOf(i) - z, e = envAt(E, dz); if (!e) continue; const a = x + e[0], b = x + e[1];
+    if (a >= R[i] || b <= Ri[i]) continue; let nR = R[i], nRi = Ri[i];
+    if (a <= Ri[i] + 1e-6 && b >= R[i] - 1e-6) { nR = nRi = Ri[i]; }
+    else if (a <= Ri[i] + 1e-6) nRi = b; else if (t.kind === 'in' || t.kind === 'thrI') nRi = b; else nR = a;
+    const dA = (R[i] - nR) + (nRi - Ri[i]); if (dA > 1e-5) { o.area += dA * DZ; o.ch.push(i, nR, nRi); if (Math.abs(dz) > 0.8 && dA > 0.05) o.far = Math.max(o.far, dA); } }
+  return o;
+}
+// Crash-Zonen am Futter (Werkstück-Koordinaten in mm, r = Radius): Backen und Futterkörper drehen mit, also volle Umdrehung
+const CRASH_ZONES = [{ z0: -109, z1: -79, r0: 25.2, r1: 59, was: 'Futterbacken' }, { z0: -175, z1: -108.9, r0: 0, r1: 80, was: 'Futter/Spindelkopf' }];
+function chuckHit(t, z, x) {
+  for (const E of [t.insE, ...t.holdE]) { if (!E) continue;
+    for (let dz = E.d0; dz <= E.d1 + 1e-9; dz += 0.5) { const e = envAt(E, dz); if (!e) continue; const zz = z + dz; let a = x + e[0], b = x + e[1]; if (a > b) [a, b] = [b, a];
+      const lo = a < 0 && b > 0 ? 0 : Math.min(Math.abs(a), Math.abs(b)), hi = Math.max(Math.abs(a), Math.abs(b));
+      for (const Zc of CRASH_ZONES) if (zz > Zc.z0 && zz < Zc.z1 && hi > Zc.r0 && lo < Zc.r1) return Zc.was; } }
+  return null;
+}
+const overSeen = new Set();
+const THR_O = () => WP === 'welle' ? { r: 9.08, n: 'M20×1,5' } : { r: 14.08, n: 'M30×1,5' };
+function overCut(i) { const z = zOf(i); if (z > -0.15 && z < 0.05) return; const k = (WP === 'welle' ? [0, -20, -24, -44, -62, -78] : [0, -6, -21, -22, -25, -30, -34, -40, -70, -80]).findIndex(b => z > b);   // je Formelement nur eine Meldung
+  const tR = Math.min(targetR(z - 0.2), targetR(z + 0.2)), tRi = Math.max(targetRi(z - 0.2), targetRi(z + 0.2));
+  if (R[i] < tR - 0.15 && R[i] > 0.01 && !overSeen.has('o' + k)) { overSeen.add('o' + k); ruined = true; say(`Zu viel abgenommen bei Z ${fmt(z, 1)}: Ø ${fmt(2 * R[i], 2)} statt Ø ${fmt(2 * tR, 2)}. Maß unterschritten, Ausschuss!`, 2, 5); hapt = [1, 1]; }
+  else if (R[i] <= 0.01 && z < -0.15 && !overSeen.has('p' + k)) { overSeen.add('p' + k); ruined = true; say(`Zu viel abgenommen: Planfläche liegt jetzt hinter Z 0 (bei Z ${fmt(z, 1)}). Werkstück zu kurz, Ausschuss!`, 2, 5); hapt = [1, 1]; }
+  if (tRi < 50 && Ri[i] > tRi + 0.15 && !overSeen.has('i' + k)) { overSeen.add('i' + k); ruined = true; say(`Zu viel abgenommen innen bei Z ${fmt(z, 1)}: Ø ${fmt(2 * Ri[i], 2)} statt Ø ${fmt(2 * tRi, 2)}. Ausschuss!`, 2, 5); hapt = [1, 1]; } }
+function block(text) { say(text, 2, 4); hapt = [1, 1]; if (S.feed) { S.feed = false; } if (S.lock) { S.lock = false; } drawPult(); return false; }
+let chipAcc = 0;
+function stepTo(st, dts) {
+  const t = TOOLS[S.tool], p0 = tipOf(S), p1 = tipOf(st), n = nNow(), revs = n * dts / 60;
+  if (S.lock) {
+    { const ch = chuckHit(t, p1.z, p1.x); if (ch) return block(`CRASH! Werkzeug fährt in ${ch === 'Futterbacken' ? 'die Futterbacken' : 'das Futter'}. Sofort NOT-AUS, Lehrkraft holen.`); }
+    if (holderHit(t, p1.z, p1.x)) return block('CRASH! Halter fährt ins Werkstück.');
+    const ev = cutEval(t, p1.z, p1.x); if (ev.far > 0) return block('Gewindemeißel fährt in den Bund! Schlossmutter rechtzeitig öffnen (im Freistich).');
+    const P = pSet() || 0, ia = clampI(iOf(Math.min(p0.z, p1.z))), ib = clampI(iOf(Math.max(p0.z, p1.z)));
+    for (let i = ia; i <= ib; i++) { if (!solid(i)) continue;
+      if (t.kind === 'thrO') { if (p1.x >= R[i]) continue; const ref = Math.min(tipO[i], R[i]); if (ref - p1.x > 0.36) return block('Zustellung zu groß (max. 0,3 mm je Schnitt). Werkzeug bricht aus.');
+        if (pO[i] && Math.abs(pO[i] - P) > 1e-6) { R[i] = Math.min(R[i], p1.x); tipO[i] = 1e9; pO[i] = 0; ruined = true; say('Falsche Steigung: das Gewinde wird zerschnitten!', 2); }
+        else if (p1.x < tipO[i]) { tipO[i] = p1.x; pO[i] = P; cutO[i] = 1; if (p1.x < THR_O().r - 0.1 && !overSeen.has('tO')) { overSeen.add('tO'); ruined = true; say(`Gewinde zu tief: Kern-Ø ${fmt(2 * p1.x, 2)} statt ${fmt(2 * THR_O().r, 2)} (${THR_O().n}). Ausschuss!`, 2, 5); hapt = [1, 1]; } } }
+      else if (t.kind === 'thrI') { if (p1.x <= Ri[i]) continue; const ref = Math.max(tipI[i], Ri[i]); if (p1.x - ref > 0.36) return block('Zustellung zu groß (max. 0,3 mm je Schnitt). Werkzeug bricht aus.');
+        if (pI[i] && Math.abs(pI[i] - P) > 1e-6) { Ri[i] = Math.max(Ri[i], p1.x); tipI[i] = -1e9; pI[i] = 0; ruined = true; say('Falsche Steigung: das Gewinde wird zerschnitten!', 2); }
+        else if (p1.x > tipI[i]) { tipI[i] = p1.x; pI[i] = P; cutI[i] = 1; if (p1.x > 8 + 0.1 && !overSeen.has('tI')) { overSeen.add('tI'); ruined = true; say(`Innengewinde zu tief: Ø ${fmt(2 * p1.x, 2)} statt 16,00 (M16×2). Ausschuss!`, 2, 5); hapt = [1, 1]; } } } }
+    partDirty = true; S.cutting = 0.2; chipAcc += 0.15;
+  } else {
+    { const ch = chuckHit(t, p1.z, p1.x); if (ch) return block(`CRASH! ${t.kind === 'drill' ? 'Bohrer' : 'Werkzeug'} fährt in ${ch === 'Futterbacken' ? 'die Futterbacken' : 'das Futter'}. Sofort NOT-AUS, Lehrkraft holen.`); }
+    const ev = cutEval(t, p1.z, p1.x);
+    if (ev.collide) return block(t.kind === 'drill' ? 'CRASH! Bohrer verkantet im Werkstück.' : 'CRASH! Halter oder Schaft fährt ins Werkstück.');
+    if (ev.buried) return block('CRASH! Werkzeug fährt ins volle Material, so kann es nicht schneiden.');
+    const len = Math.hypot(p1.z - p0.z, p1.x - p0.x), kd = Math.exp(-Math.max(len, 1e-4) / 0.5);
+    const aA = S.aA * kd + ev.area, aL = S.aL * kd + len, aR = S.aR * kd + revs;   // gleitendes Fenster ≈ 0,5 mm Weg
+    if (ev.area <= 1e-6) { S.aA = aA; S.aL = aL; S.aR = aR; }
+    if (ev.area > 1e-6) {
+      if (!S.spin) return block('Spindel steht! Erst Spindel einschalten, sonst bricht die Schneide.');
+      if (aL > 0.25) { const ap = aA / aL, A = aA / Math.max(aR, 1e-9);
+        if (ap > t.apMax + 0.1) return block(`Zu viel Zustellung! Schnitttiefe ≈ ${fmt(ap, 1)} mm zu groß für ${t.name} (max. ${fmt(t.apMax, 1)}).`);
+        if (A > t.Amax) return block(`Span zu dick: ${fmt(A, 2)} mm² je Umdrehung (max. ${fmt(t.Amax, 2)}). Langsamer kurbeln oder weniger zustellen.`); }
+      else if (ev.area > t.apMax * 0.6) return block(`Schnitttiefe zu groß für ${t.name} (max. ${fmt(t.apMax, 1)} mm).`);
+      S.aA = aA; S.aL = aL; S.aR = aR;
+      const fr = len / Math.max(revs, 1e-9); S.fHand = S.fHand * 0.9 + fr * 0.1; const rt = Math.min(200, fr * fr / (8 * t.rn) * 1000);
+      for (let k = 0; k < ev.ch.length; k += 3) { const i = ev.ch[k]; if (ev.ch[k + 1] < R[i] - 1e-6) { cutO[i] = 1; rgO[i] = rt; } if (ev.ch[k + 2] > Ri[i] + 1e-6) { cutI[i] = 1; rgI[i] = rt; } R[i] = ev.ch[k + 1]; Ri[i] = ev.ch[k + 2]; overCut(i); }
+      partDirty = true; S.cutting = 0.2; chipAcc += ev.area; hapt[1] = Math.max(hapt[1], Math.min(0.6, 0.15 + S.aA / Math.max(S.aR, 1e-6)));
+      // Vibration in beiden Sticks, gestaffelt nach Schnitttiefe: ab 1 mm spürbar, je mm stärker (max. bei 4 mm)
+      { const apNow = S.aL > 0.05 ? S.aA / S.aL : 0; S.apNow = apNow; if (apNow > 1) { const v = Math.min(0.95, 0.35 + (apNow - 1) * 0.2); hapt = [Math.max(hapt[0], v), Math.max(hapt[1], v)]; } }
+      const vc = Math.PI * 2 * Math.max(p1.x, 1) * n / 1000;
+      if (vc > t.vc[1] * 1.5 && T - (S._vw || 0) > 6) { S._vw = T; say(`vc ≈ ${Math.round(vc)} m/min ist zu hoch für ${t.name} (Richtwert ${t.vc[0]}–${t.vc[1]}). Verschleiß!`, 1); }
+      else if (vc < t.vc[0] * 0.4 && T - (S._vw || 0) > 6) { S._vw = T; say(`vc ≈ ${Math.round(vc)} m/min ist sehr niedrig (Richtwert ${t.vc[0]}–${t.vc[1]}). Schlechte Oberfläche.`, 1); }
+    }
+  }
+  S.zc = st.zc; S.xc = st.xc; S.s = st.s; S.zp = st.zp; return true;
+}
+function move(d, dt) {
+  const t = TOOLS[S.tool];
+  const tg = { ...S, zc: S.zc + (d.zc || 0), xc: S.xc + (d.xc || 0), s: S.s + (d.s || 0), zp: S.zp + (d.zp || 0) };
+  tg.zc = Math.max(-100, Math.min(120, tg.zc)); tg.s = Math.max(-60, Math.min(60, tg.s)); tg.zp = Math.max(-40, Math.min(60, tg.zp));
+  tg.xc = t.kind === 'in' || t.kind === 'thrI' ? Math.max(-4, Math.min(40, tg.xc)) : Math.max(0, Math.min(60, tg.xc));
+  const p0 = tipOf(S), p1 = tipOf(tg), n = Math.max(1, Math.ceil(Math.hypot(p1.z - p0.z, p1.x - p0.x) / 0.04)), a = { ...S };
+  for (let k = 1; k <= n; k++) { const f = k / n; const st = { ...S, zc: a.zc + (tg.zc - a.zc) * f, xc: a.xc + (tg.xc - a.xc) * f, s: a.s + (tg.s - a.s) * f, zp: a.zp + (tg.zp - a.zp) * f };
+    if (!stepTo(st, dt / n)) return false; }
+  return true;
+}
+
+// ---------- Bedienung ----------
+function selectTool(k) {
+  if (k === S.tool) return; if (S.feed || S.lock) return say('Erst Vorschub bzw. Schlossmutter ausschalten.', 1);
+  const t = TOOLS[k]; S.tool = k; S.s = 0; S.aA = S.aL = S.aR = 0; S.alpha = 0; S.ober = false;
+  if (t.kind === 'drill') { S.zp = 50; }
+  else { S.zc = 15; S.xc = (t.kind === 'in' || t.kind === 'thrI') ? 4 : 32; }
+  say(`Werkzeugwechsel: ${t.id} ${t.name} (Wechselposition angefahren)`, 0, 2.5); drawAll();
+}
+function turnKnob(key, d) { const L = KNOB[key]; if (!L) return;
+  if (S.spin) { say('Halt! Getriebe nur bei stehender Spindel schalten – sonst brechen Zähne aus.', 2, 4); return; }
+  const k = (L.indexOf(S[key]) + d + L.length) % L.length; S[key] = L[k]; setKnobs(); hapt = [0.3, 0.3];
+  if (key === 'mot' || key === 'g4' || key === 'gW') say(`Spindeldrehzahl ${nSet()} /min  (${S.mot} · ${S.gW}${S.g4})`, 0, 3);
+  else if (key === 'kDir') say(S.kDir === 'R' ? 'Vorschub zum Futter (normal).' : 'Vorschub umgekehrt: weg vom Futter.', 0, 3);
+  else { const f = fSet(), p = pSet(); say(`Stellung ${gcode()}:  Vorschub ${f ? fmt(f, 3) + ' mm/U' : '–'}  ·  Gewinde P ${p ? fmt(p, 2) + ' mm' : '–'}`, 0, 4); }
+  drawPult(); }
+function press(id) {
+  const [k, v] = id.split(':'); const t = TOOLS[S.tool]; if (k !== 'save' && k !== 'view') ABL.start();
+  switch (k) {
+    case 'tool': selectTool(+v); break;
+    case 'n': S.nIdx = Math.max(0, Math.min(NST.length - 1, S.nIdx + (+v))); break;
+    case 'spin': S.spin = !S.spin; if (!S.spin) { S.feed = false; S.lock = false; } break;
+    case 'f': S.fIdx = Math.max(0, Math.min(FST.length - 1, S.fIdx + (+v))); break;
+    case 'fdir': S.feedDir = S.feedDir === 'L' ? 'P' : 'L'; break;
+    case 'knob': turnKnob(v, +(id.split(':')[2] || 1)); break;
+    case 'feed': if (!S.feed && !fSet()) { say(`Knopfstellung ${gcode()} gibt keinen Vorschub. Tabelle am Getriebe ansehen.`, 1, 4); break; }
+      if (S.lock) { say('Schlossmutter ist zu – Vorschub geht nicht gleichzeitig.', 1); break; }
+      if (t.kind === 'drill') { say('Der Reitstock hat keinen Vorschub: Pinole von Hand kurbeln.', 1); break; }
+      S.feed = !S.feed; if (S.feed && !S.spin) { S.feed = false; say('Erst Spindel einschalten.', 1); } break;
+    case 'p': S.pIdx = Math.max(0, Math.min(PST.length - 1, S.pIdx + (+v))); break;
+    case 'lock': if (S.lock) { S.lock = false; break; }
+      if (t.kind !== 'thrO' && t.kind !== 'thrI') { say('Schlossmutter nur zum Gewindeschneiden (Gewindemeißel T4 oder T6).', 1); break; }
+      if (!S.spin) { say('Erst Spindel einschalten.', 1); break; } if (!pSet()) { say(`Knopfstellung ${gcode()} gibt keine Gewindesteigung. Tabelle am Getriebe ansehen.`, 1, 4); break; } if (S.feed) S.feed = false; if (S.ober) S.ober = false;
+      S.lock = true; say('Schlossmutter zu: der Bettschlitten läuft mit der Leitspindel. (Gewindeuhr vereinfacht: rastet immer richtig ein)', 0, 3); break;
+    case 'a': { if (S.lock) break; const k2 = Math.max(0, Math.min(ALPHA.length - 1, ALPHA.findIndex(a => a[0] === S.alpha) + (+v))); const p = tipOf(S); S.zc = p.z; S.xc = p.x; S.s = 0; S.alpha = ALPHA[k2][0]; if (S.alpha === 0) S.ober = false; break; }
+    case 'ober': if (TOOLS[S.tool].kind === 'drill') break; S.ober = !S.ober; if (S.ober && S.alpha === 0) say('Oberschlitten steht parallel zur Drehachse (0°). Für den Kegel erst schwenken.', 0); break;
+    case 'half': S.half = !S.half; applyClip(); break;
+    case 'ghost': S.ghost = !S.ghost; ghost.visible = S.ghost; break;
+    case 'lupe': S.lupe = (S.lupe + 1) % 3; break;
+    case 'view': S.view = S.view === 'plan' ? 'pruef' : 'plan'; break;
+    case 'save': { const pr = ABL.protokoll(pruefRows().map(([name, soll, ist, tol]) => ({ name, soll, ist, tol, einheit: 'mm' }))); const nr = ABL.speichern(pr); if (!renderer.xr.isPresenting) ABL.download(pr); updProtBtn();
+      say(renderer.xr.isPresenting ? `Protokoll Nr. ${nr} gespeichert. Am PC oben rechts „Protokolle“ herunterladen.` : `Protokoll Nr. ${nr} gespeichert und heruntergeladen.`, 0, 5); break; }
+    case 'z0': S.oz = tipOf(S).z; say('Z auf 0 gesetzt.', 0, 2); break;
+    case 'x0': S.ox = 2 * tipOf(S).x; say('X auf 0 gesetzt (Durchmesser).', 0, 2); break;
+    case 'abs': S.oz = 0; S.ox = 0; say('Anzeige absolut: Null = Planfläche, X = Durchmesser.', 0, 2); break;
+    case 'reset': resetPart(); stepDone.fill(false); ABL.reset(); S.spin = false; S.feed = false; S.lock = false; selectTool(0); S.zc = 15; S.xc = 32; say(`Neues Rohteil Ø50 eingespannt (S235JR) · ${WPN[WP]}.`, 0); break;
+    case 'wp': setWP(WP === 'welle' ? 'lehr' : 'welle'); break;
+  }
+  drawAll();
+}
+
+// =====================================================================
+// SZENE
+// =====================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: STEREO });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.xr.enabled = true; renderer.localClippingEnabled = true;
+if (REAL) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }  // Schatten nur neu rechnen, wenn sich etwas bewegt
+$('stage').appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a1e24);
+const pmrem = new THREE.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.7;
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 50);
+camera.position.set(0.02, 1.52, 0.5);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0.0, 1.32, -0.42); controls.enableDamping = true; controls.update();
+const rig = new THREE.Group(); scene.add(rig); rig.add(camera);
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3530, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-0.6, 2.6, 0.9); scene.add(sun);
+if (REAL) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -1.8, right: 1.8, top: 1.8, bottom: -1.8, near: 0.5, far: 6 }); sun.shadow.camera.updateProjectionMatrix(); sun.position.set(-0.5, 3.0, 0.7); sun.target.position.set(0, 0.9, -0.45); scene.add(sun.target); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.012; }
+// Licht für sichtbare Schatten: mehr gerichtetes Licht, weniger Rundum-Licht (sonst „schwebt“ alles)
+if (REAL) { sun.position.set(-1.7, 2.9, 0.5); sun.intensity = 4.6; scene.environmentIntensity = 0.14; scene.children.filter(o => o.isHemisphereLight).forEach(h => h.intensity = 0.55); renderer.toneMappingExposure = 1.05;
+  // Kontaktschatten unter den Füßen (weich, vorgerechnet): kostet 1 Draw-Call
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(128, 64, 8, 128, 64, 124); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  const t = new THREE.CanvasTexture(c); const cs = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.0), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); cs.rotation.x = -Math.PI / 2; cs.position.set(-0.15, 0.003, AXZ + 0.02); cs.renderOrder = 1; scene.add(cs); }
+const lamp = new THREE.PointLight(0xfff2dd, 1.2, 1.4, 1.5); lamp.position.set(0.1, 1.45, -0.2); if (!REAL) scene.add(lamp);   // Maschinenlampe gibt es nicht mehr
+
+// Werkstatt
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ color: 0x4a4d52, roughness: 0.9 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.GridHelper(12, 24, 0x5d6168, 0x55585e); grid.position.y = 0.001; if (!REAL) scene.add(grid);
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(12, 4), new THREE.MeshStandardMaterial({ color: 0x8b9096, roughness: 0.95 })); wall.position.set(0, 2, -2.2); scene.add(wall);
+const stripe = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.08), new THREE.MeshBasicMaterial({ color: 0xd9b51c })); stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, 0.002, 0.15); scene.add(stripe);
+
+// Maschine
+const M = {
+  green: new THREE.MeshStandardMaterial({ color: 0xd8dad6, roughness: 0.55, metalness: 0.1 }),   // Gehäuse lichtgrau (wie Schulmaschine)
+  sattel: new THREE.MeshStandardMaterial({ color: 0x8c9096, roughness: 0.45, metalness: 0.6 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.5, metalness: 0.05 }),
+  silver: new THREE.MeshStandardMaterial({ color: 0xc4c7ca, roughness: 0.35, metalness: 0.7 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x2b2f35, roughness: 0.6, metalness: 0.3 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.3, metalness: 0.9 }),
+  steelD: new THREE.MeshStandardMaterial({ color: 0x6e737b, roughness: 0.4, metalness: 0.85 }),
+  black: new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.5, metalness: 0.2 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xb8322a, roughness: 0.5 }),
+  hss: new THREE.MeshStandardMaterial({ color: 0x8d939b, roughness: 0.35, metalness: 0.9 }),
+};
+// ---------- Realismus (v0.6): Oberflächen aus dem Code erzeugt, keine Downloads ----------
+// Lack mit feiner Struktur (Farbe + Rauheit + leichte Beulen), geschliffener Stahl mit Schleifriefen, Betonboden.
+// Alles einmal beim Start gerechnet. Texturen wiederholen sich alle 25 cm (planare Projektion beim Zusammenfassen).
+function noiseCanvas(N, fn) { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const [r, gg, b] = fn(x, y); const k = (y * N + x) * 4; im.data[k] = r; im.data[k + 1] = gg; im.data[k + 2] = b; im.data[k + 3] = 255; } g.putImageData(im, 0, 0); return c; }
+function vnoise(N, cells, seed) { // wiederholbares Wertrauschen
+  let st = seed; const rnd = () => (st = (st * 16807) % 2147483647) / 2147483647; const G = []; for (let i = 0; i < cells * cells; i++) G.push(rnd());
+  const at = (i, j) => G[((j % cells + cells) % cells) * cells + ((i % cells + cells) % cells)], sm = t => t * t * (3 - 2 * t);
+  return (x, y) => { const fx = x / N * cells, fy = y / N * cells, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), v = sm(fy - j);
+    return at(i, j) * (1 - u) * (1 - v) + at(i + 1, j) * u * (1 - v) + at(i, j + 1) * (1 - u) * v + at(i + 1, j + 1) * u * v; }; }
+function texFrom(c, srgb) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+function makeSurfaces() {
+  const N = 256, n1 = vnoise(N, 8, 7), n2 = vnoise(N, 32, 11), n3 = vnoise(N, 96, 13), h = (x, y) => 0.5 * n1(x, y) + 0.3 * n2(x, y) + 0.2 * n3(x, y);
+  // Lack: Farbe leicht fleckig, Rauheit schwankt, Orangenhaut als Normalen
+  const paintC = texFrom(noiseCanvas(N, (x, y) => { const v = 236 + 19 * h(x, y); return [v, v, v]; }), true);
+  const paintR = texFrom(noiseCanvas(N, (x, y) => { const v = 150 + 70 * n2(x, y) + 30 * n3(x, y); return [v, v, v]; }));
+  const hp = (x, y) => n3(x, y) * 0.7 + n2(x, y) * 0.3; const paintN = texFrom(noiseCanvas(N, (x, y) => { const dx = hp(x + 1, y) - hp(x - 1, y), dy = hp(x, y + 1) - hp(x, y - 1); return [128 - dx * 90, 128 - dy * 90, 255]; }));
+  // geschliffener Stahl: feine Riefen in einer Richtung
+  const r1 = vnoise(N, 4, 3), r2 = vnoise(N, 128, 5);
+  const steelR = texFrom(noiseCanvas(N, (x, y) => { const v = 70 + 90 * r2(x * 0.02, y) * (0.6 + 0.4 * r1(x, y)); return [v, v, v]; }));
+  const steelC = texFrom(noiseCanvas(N, (x, y) => { const v = 225 + 30 * r2(x * 0.02, y); return [v, v, v]; }), true);
+  // Betonboden mit Flecken
+  const b1 = vnoise(N, 6, 17), b2 = vnoise(N, 48, 19), b3 = vnoise(N, 160, 23);
+  const floorC = texFrom(noiseCanvas(N, (x, y) => { const v = 70 + 40 * b1(x, y) + 25 * b2(x, y) + 18 * b3(x, y) - (b1(x, y) > 0.72 ? 18 : 0); return [v, v * 1.01, v * 1.03]; }), true);
+  const floorR = texFrom(noiseCanvas(N, (x, y) => { const v = 200 + 50 * b2(x, y) - (b1(x, y) > 0.72 ? 70 : 0); return [v, v, v]; }));
+  return { paintC, paintR, paintN, steelR, steelC, floorC, floorR };
+}
+const SURF = REAL ? makeSurfaces() : null;
+// planare Projektion: Textur liegt maßstäblich (alle 25 cm) auf jeder Fläche, statt pro Fläche gestreckt
+function planarUV(geo, s = 4) { const P = geo.attributes.position, N = geo.attributes.normal, uv = geo.attributes.uv; if (!P || !N || !uv) return geo;
+  for (let i = 0; i < P.count; i++) { const ax = Math.abs(N.getX(i)), ay = Math.abs(N.getY(i)), az = Math.abs(N.getZ(i)), x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    if (ax >= ay && ax >= az) uv.setXY(i, z * s, y * s); else if (ay >= az) uv.setXY(i, x * s, z * s); else uv.setXY(i, x * s, y * s); } uv.needsUpdate = true; return geo; }
+if (REAL) { Object.assign(floor.material, { map: SURF.floorC, roughnessMap: SURF.floorR, roughness: 1, color: new THREE.Color(0xffffff) }); SURF.floorC.repeat.set(10, 10); SURF.floorR.repeat.set(10, 10); floor.material.needsUpdate = true; }
+if (REAL) {
+  for (const k of ['green', 'white', 'sattel', 'dark']) Object.assign(M[k], { map: SURF.paintC, roughnessMap: SURF.paintR, normalMap: SURF.paintN, normalScale: new THREE.Vector2(0.12, 0.12) });
+  for (const k of ['steel', 'steelD', 'silver']) Object.assign(M[k], { map: SURF.steelC, roughnessMap: SURF.steelR, roughness: 0.55 });
+  for (const k of ['green', 'white', 'sattel', 'dark', 'steel', 'steelD', 'silver']) { M[k].userData.tiled = true; M[k].needsUpdate = true; }
+  M.green.roughness = 0.8; M.white.roughness = 0.75; M.sattel.roughness = 0.7;   // Rauheitskarte multipliziert: Werte ca. 0,45–0,7
+}
+function box(w, h, d, mat, x, y, z, par = scene) { const mn = Math.min(w, h, d); let geo = REAL && mn >= 0.02 && mat && mat.userData.tiled ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.006, mn * 0.18)) : new THREE.BoxGeometry(w, h, d); if (REAL && mat && mat.userData.tiled) planarUV(geo); const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); return m; }
+function cylX(r, len, mat, x, y, z, par = scene, seg = 32) { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); par.add(m); return m; }
+const __b0 = scene.children.length;
+// Bett, Füße, Spänewanne
+box(1.75, 0.16, 0.30, M.green, -0.05, 0.86, -0.47);
+box(1.7, 0.015, 0.06, M.steel, -0.05, 0.945, -0.52); box(1.7, 0.015, 0.05, M.steel, -0.05, 0.945, -0.38);
+box(0.42, 0.78, 0.5, M.green, -0.68, 0.39, -0.47); box(0.36, 0.78, 0.5, M.green, 0.62, 0.39, -0.47);
+box(1.05, 0.04, 0.5, M.dark, -0.03, 0.70, -0.47);
+cylX(0.011, 1.62, M.steel, -0.05, 0.83, -0.305); cylX(0.009, 1.62, M.steelD, -0.05, 0.80, -0.305);  // Leitspindel, Zugspindel
+// Spindelkasten
+box(0.72, 0.42, 0.40, M.green, -0.58, 1.12, -0.47);
+box(0.06, 0.06, 0.03, M.dark, 0.62, 0.70, -0.205); const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 24), M.red); estop.rotation.x = Math.PI / 2; estop.position.set(0.62, 0.70, -0.18); scene.add(estop);
+// ---------- Schulmaschine: Schilder, Getriebeknöpfe, Positionsanzeige, Schutzhaube, Spritzwand, Lampe ----------
+function plate(w, h, pxW, pxH, draw, pos, ry = 0, opts = {}) { const ct = canvasTex(pxW, pxH); draw(ct.x, pxW, pxH); ct.t.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ct.t, roughness: 0.5, metalness: opts.metal ?? 0.25, transparent: !!opts.transparent })); m.position.copy(pos); m.rotation.y = ry; scene.add(m); return m; }
+const ink = '#1d1f22', silverBg = (x, w, h) => { const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9dcde'); gr.addColorStop(1, '#bfc3c6'); x.fillStyle = gr; x.fillRect(0, 0, w, h); };
+// Drehzahlschild (Spindelkasten oben rechts)
+plate(0.36, 0.17, 720, 340, (x, w, h) => { silverBg(x, w, h); x.fillStyle = ink; x.font = '600 26px "IBM Plex Sans Condensed", sans-serif'; x.fillText('Spindeldrehzahl  n  [1/min]', 24, 38);
+  x.font = '600 26px sans-serif'; x.fillText('II', 400, 38); x.fillText('I', 590, 38); x.font = '400 24px "IBM Plex Mono", monospace';
+  ['W1', 'W2', 'W3', 'W4', 'V1', 'V2', 'V3', 'V4'].forEach((c, k) => { const y = 72 + k * 34; x.textAlign = 'right'; x.fillText(SPEED.II[c], 440, y); x.fillText(SPEED.I[c], 630, y); x.textAlign = 'left'; x.fillText(c, 452, y); x.fillText(c, 642, y); });
+  x.font = '400 19px sans-serif'; x.fillText('Getriebe nur bei', 24, 250); x.fillText('Stillstand schalten!', 24, 276); x.fillText('Motorstufe I / II', 24, 316); }, new THREE.Vector3(-0.43, 1.215, -0.2665));
+// Vorschub- und Gewindetabelle (Spindelkasten links)
+plate(0.27, 0.38, 540, 760, (x, w, h) => { silverBg(x, w, h); x.fillStyle = ink; x.font = '600 24px "IBM Plex Sans Condensed", sans-serif'; x.fillText('Vorschub  f [mm/U]   längs · plan ×1/3', 18, 34);
+  x.font = '400 21px "IBM Plex Mono", monospace'; Object.entries(FEED).forEach(([c, v], k) => { const col = k < 8 ? 0 : 1, row = k % 8, X = 24 + col * 260, Y = 70 + row * 30; x.fillText(v.toFixed(3).replace('.', ','), X, Y); x.fillText(c, X + 110, Y); });
+  x.font = '600 24px "IBM Plex Sans Condensed", sans-serif'; x.fillText('Gewinde  P [mm]   Räder 21 / 120 / 63', 18, 340);
+  x.font = '400 21px "IBM Plex Mono", monospace'; Object.entries(THREAD).forEach(([c, v], k) => { const col = k < 11 ? 0 : 1, row = k % 11, X = 24 + col * 260, Y = 376 + row * 30; x.fillText(String(v).replace('.', ','), X, Y); x.fillText(c, X + 110, Y); });
+  x.font = '400 18px sans-serif'; x.fillText('Code = Knopf D · Knopf F · Knopf M', 18, 730); }, new THREE.Vector3(-0.78, 1.12, -0.2665));
+// Vorschubgetriebe-Front (am linken Fuß)
+box(0.40, 0.32, 0.02, M.white, -0.68, 0.70, -0.215);
+{ const sg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.01, 28), new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.2, metalness: 0.3, emissive: 0x2a2000 })); sg.rotation.x = Math.PI / 2; sg.position.set(-0.68, 0.64, -0.201); scene.add(sg); }  // Ölschauglas
+// Getriebeknöpfe
+const KNOBS = [];
+function mkKnob(key, x, y, z, r) { const L = KNOB[key], g0 = new THREE.Group(); g0.position.set(x, y, z); scene.add(g0);
+  const ang = k => (k - (L.length - 1) / 2) * (L.length > 3 ? 38 : 46) * DEG;
+  const ct = canvasTex(256, 256); const c = ct.x; c.clearRect(0, 0, 256, 256); c.fillStyle = '#111'; c.font = '700 34px "IBM Plex Sans Condensed", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  L.forEach((l, k) => { const a = ang(k); c.fillText(l, 128 + Math.sin(a) * 104, 128 - Math.cos(a) * 104); c.fillRect(128 + Math.sin(a) * 82 - 2, 128 - Math.cos(a) * 82 - 2, 4, 4); }); ct.t.needsUpdate = true;
+  const dial = new THREE.Mesh(new THREE.PlaneGeometry(r * 4.2, r * 4.2), new THREE.MeshBasicMaterial({ map: ct.t, transparent: true, depthWrite: false })); dial.position.z = 0.002; g0.add(dial);
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.3, r * 1.35, 0.014, 40), M.silver); ring.rotation.x = Math.PI / 2; ring.position.z = 0.007; g0.add(ring);
+  const rot = new THREE.Group(); rot.position.z = 0.014; g0.add(rot);
+  const bm = new THREE.MeshStandardMaterial({ color: 0x141518, roughness: 0.6, metalness: 0.2, flatShading: true }); const bdy = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.04, 0.04, 30), bm); bdy.rotation.x = Math.PI / 2; bdy.position.z = 0.02; rot.add(bdy);
+  const cap = canvasTex(128, 128); const q = cap.x; q.fillStyle = '#c9ccce'; q.beginPath(); q.arc(64, 64, 63, 0, 7); q.fill(); q.strokeStyle = '#111'; q.lineWidth = 5; q.beginPath(); q.moveTo(64, 100); q.lineTo(64, 18); q.stroke(); q.fillStyle = '#111'; q.beginPath(); q.moveTo(64, 6); q.lineTo(52, 26); q.lineTo(76, 26); q.fill(); cap.t.needsUpdate = true;
+  const cm = new THREE.Mesh(new THREE.CircleGeometry(r * 0.82, 32), new THREE.MeshBasicMaterial({ map: cap.t })); cm.position.z = 0.0405; rot.add(cm);
+  const K = { key, g0, rot, bdy, bm, ang }; bdy.userData.knob = K; cm.userData.knob = K; KNOBS.push(K); return K; }
+mkKnob('mot', -0.58, 1.035, -0.267, 0.022); mkKnob('g4', -0.45, 1.035, -0.267, 0.026); mkKnob('gW', -0.31, 1.035, -0.267, 0.026);
+mkKnob('kD', -0.80, 0.79, -0.205, 0.026); mkKnob('kDir', -0.56, 0.79, -0.205, 0.026); mkKnob('kF', -0.80, 0.62, -0.205, 0.026); mkKnob('kM', -0.56, 0.62, -0.205, 0.026);
+function setKnobs() { for (const K of KNOBS) { const L = KNOB[K.key]; K.rot.rotation.z = -K.ang(L.indexOf(S[K.key])); } }
+setKnobs();
+// Positionsanzeige auf Säule über dem Spindelkasten (die DRO-Tafel sitzt darin)
+cylX(0.022, 0.001, M.steelD, -0.62, 1.33, -0.52); { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 16), M.dark); col.position.set(-0.62, 1.45, -0.52); scene.add(col); }
+// Spritzwand hinten mit Gebotszeichen „Augenschutz benutzen“
+box(1.95, 0.80, 0.02, M.white, -0.05, 1.30, -0.75); box(1.95, 0.04, 0.12, M.white, -0.05, 1.70, -0.70);
+plate(0.13, 0.13, 256, 256, (x, w) => { x.clearRect(0, 0, w, w); x.fillStyle = '#1f5fa8'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(128, 112, 62, 58, 0, 0, 7); x.fill(); x.fillStyle = '#1f5fa8';
+  x.beginPath(); x.ellipse(98, 122, 26, 18, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(158, 122, 26, 18, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(98, 122, 19, 12, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(158, 122, 19, 12, 0, 0, 7); x.fill(); },
+  new THREE.Vector3(-0.42, 1.48, -0.739), 0, { transparent: true, metal: 0 });
+// Arbeitsleuchte (weißer Gelenkarm)
+// Maschinenlampe entfernt (v0.5c): ihre drei Arme standen als störende Kanten in der Maschine
+// Futterschutzhaube (klar, hochgeklappt)
+{ const gg = new THREE.CylinderGeometry(0.12, 0.12, 0.17, 40, 1, true, -0.2, Math.PI * 1.1); gg.rotateZ(Math.PI / 2); const gm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: 0xdfe9f2, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+  gm.position.set(-0.16, AXY, AXZ); gm.rotation.x = -0.35; gm.renderOrder = 2; scene.add(gm); }
+const body = new THREE.Group(); scene.children.slice(__b0).filter(o => o.isMesh).forEach(o => body.add(o)); scene.add(body);
+// Spindel + Futter (dreht sich)
+const chuck = new THREE.Group(); chuck.position.set(0, AXY, AXZ); chuck.scale.setScalar(MM); scene.add(chuck);
+cylX(62, 50, M.steelD, -225, 0, 0, chuck, 40);
+cylX(80, 60, M.steel, -140, 0, 0, chuck, 48);
+cylX(70, 2, M.dark, -109, 0, 0, chuck, 48);
+for (let k = 0; k < 3; k++) { const j = new THREE.Group(); j.rotation.x = k * TAU / 3; chuck.add(j); box(22, 34, 18, M.steelD, -98, 25 + 17, 0, j); box(8, 10, 18, M.steelD, -83, 25 + 5, 0, j); }
+const mark = box(4, 6, 1, M.red, -140, 60, 0, chuck); mark.rotation.x = 0;
+// Reitstock
+const tail = new THREE.Group(); scene.add(tail);
+box(0.24, 0.16, 0.24, M.white, 0.12, AXY - 0.07 - 0.01, AXZ, tail); box(0.26, 0.05, 0.28, M.white, 0.12, 0.975, AXZ, tail);
+const tailWheel = new THREE.Group(); tailWheel.position.set(0.26, AXY, AXZ); tail.add(tailWheel);
+const quill = cylX(0.022, 1, M.steel, 0, AXY, AXZ, scene);
+const drillGrp = new THREE.Group(); drillGrp.position.set(0, AXY, AXZ); drillGrp.scale.setScalar(MM); scene.add(drillGrp);
+// Bettschlitten, Planschlitten, Oberschlitten, Werkzeug
+const carr = new THREE.Group(); scene.add(carr);
+box(0.22, 0.05, 0.40, M.sattel, 0, 0.97, AXZ + 0.02, carr);           // Sattel
+box(0.30, 0.20, 0.05, M.sattel, 0, 0.86, AXZ + 0.23, carr);           // Schlosskasten
+const wheelB = new THREE.Group(); wheelB.position.set(-0.08, 0.88, AXZ + 0.27); carr.add(wheelB);
+const lever = box(0.012, 0.012, 0.07, M.black, 0.08, 0.92, AXZ + 0.28, carr); const leverK = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), M.red); leverK.position.set(0.08, 0.92, AXZ + 0.31); carr.add(leverK);
+const cross = new THREE.Group(); carr.add(cross);
+box(0.16, 0.04, 0.24, M.sattel, 0, 0.99, 0, cross);
+const wheelP = new THREE.Group(); wheelP.position.set(0, 0.99, 0.15); cross.add(wheelP);
+const top = new THREE.Group(); cross.add(top);
+box(0.09, 0.03, 0.18, M.sattel, 0, 0, 0, top);
+const wheelO = new THREE.Group(); wheelO.position.set(0, 0, 0.12); top.add(wheelO);
+function handwheel(g, r, color) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 32), M.steel); g.add(ring);
+  for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.006, r * 2, 0.006), M.steel); sp.rotation.z = k * Math.PI / 3; g.add(sp); }
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 20), M.steelD); hub.rotation.x = Math.PI / 2; g.add(hub);
+  const scale = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 32), M.steel); scale.rotation.x = Math.PI / 2; scale.position.z = -0.015; g.add(scale);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.05, 12), M.black); h.rotation.x = Math.PI / 2; h.position.set(r * 0.85, 0, 0.03); g.add(h); }
+function diskWheel(g, r) { const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.018, 40), M.black); d.rotation.x = Math.PI / 2; g.add(d); const hb = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.3, r * 0.3, 0.03, 24), M.steelD); hb.rotation.x = Math.PI / 2; g.add(hb);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.055, 12), M.black); h.rotation.x = Math.PI / 2; h.position.set(r * 0.8, 0, 0.035); g.add(h); }
+diskWheel(wheelB, 0.08); handwheel(wheelP, 0.05); handwheel(wheelO, 0.04); diskWheel(tailWheel, 0.065); tailWheel.rotation.y = Math.PI / 2;
+const toolGrp = new THREE.Group(); scene.add(toolGrp);
+const postGrp = new THREE.Group(); scene.add(postGrp);
+box(0.066, 0.06, 0.066, M.silver, 0, -0.004, 0, postGrp); box(0.03, 0.05, 0.075, M.silver, -0.03, -0.004, 0.01, postGrp); box(0.012, 0.03, 0.012, M.black, 0, 0.035, 0, postGrp); const lev = box(0.007, 0.007, 0.035, M.black, 0, 0.05, 0.02, postGrp); lev.rotation.y = 0.6;
+const toolMeshes = TOOLS.map(t => {
+  const g = new THREE.Group(); if (t.kind !== 'drill') g.scale.setScalar(MM);
+  const ext = (poly, th, mat, y0) => { const sh = new THREE.Shape(poly.map(v => new THREE.Vector2(v[0], v[1]))); const geo = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: false }); geo.rotateX(Math.PI / 2); geo.translate(0, y0 + th, 0); const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
+  const insMat = new THREE.MeshStandardMaterial({ color: t.col, roughness: 0.35, metalness: 0.7 });
+  if (t.kind === 'drill') {
+    const pts = []; for (let k = 0; k <= 6; k++) pts.push(new THREE.Vector2(7 * k / 6, 4.207 * k / 6)); pts.push(new THREE.Vector2(7, 120), new THREE.Vector2(0, 120));
+    const lg = new THREE.LatheGeometry(pts, 24); lg.rotateZ(-Math.PI / 2); const dm = new THREE.Mesh(lg, M.hss); g.add(dm);
+    const fl = new THREE.Mesh(new THREE.TorusGeometry(7.05, 1.2, 6, 40), M.steelD); fl.rotation.y = Math.PI / 2;
+    for (let k = 0; k < 6; k++) { const f2 = fl.clone(); f2.position.x = 12 + k * 15; f2.rotation.x = k * 0.9; g.add(f2); }
+    cylX(22, 50, M.steelD, 145, 0, 0, g, 32);
+  } else {
+    for (const p of t.ins) ext(p, 4.8, insMat, -2.4);
+    const holdMat = (t.kind === 'in' || t.kind === 'thrI') ? M.steel : M.steelD;
+    for (const h of t.hold || []) ext(h, (t.kind === 'in' || t.kind === 'thrI') ? 8 : 16, holdMat, (t.kind === 'in' || t.kind === 'thrI') ? -4 : -13);
+  }
+  g.visible = false; (t.kind === 'drill' ? drillGrp : toolGrp).add(g); return g;
+});
+
+// ---------- Werkstück-Mesh (Ist-Kontur, MODELL) ----------
+const RZ0 = -91, RDZ = 0.2, NR = Math.round((4 - RZ0) / RDZ) + 1, NT = 72, VR = NT + 1;
+const partGrp = new THREE.Group(); partGrp.position.set(0, AXY, AXZ); partGrp.scale.setScalar(MM); scene.add(partGrp);
+const pGeo = new THREE.BufferGeometry();
+const PN = NR * VR * 2, pPos = new Float32Array(PN * 3), pNor = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute('normal', new THREE.BufferAttribute(pNor, 3)); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+{ const idx = []; for (let s = 0; s < 2; s++) { const o = s * NR * VR; for (let k = 0; k < NR - 1; k++) for (let j = 0; j < NT; j++) { const a = o + k * VR + j, b = a + 1, c = a + VR, d = c + 1; if (s === 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } } pGeo.setIndex(idx); }
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), AXY);
+const partMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.32, side: THREE.DoubleSide });
+const partMesh = new THREE.Mesh(pGeo, partMat); partMesh.frustumCulled = false; partGrp.add(partMesh);
+const cosT = new Float32Array(VR), sinT = new Float32Array(VR); for (let j = 0; j < VR; j++) { cosT[j] = Math.cos(j / NT * TAU); sinT[j] = Math.sin(j / NT * TAU); }
+const rO = new Float32Array(NR * VR), rI = new Float32Array(NR * VR);
+const C_RAW = [0.2, 0.21, 0.23], C_CUT = [0.86, 0.87, 0.9], C_ROUGH = [0.55, 0.56, 0.6];
+function thrR(z, j, tip, P, sign) { let u = (z + P * j / NT) % P; if (u < 0) u += P; const s = Math.abs(u - P / 2); return tip + sign * 1.732 * (P / 2 - s); }
+function buildPart() {
+  let lastRi = 0;
+  for (let k = 0; k < NR; k++) { const z = RZ0 + k * RDZ, i = clampI(iOf(z)); const sol = solid(i);
+    let Rv = sol ? R[i] : lastRi, Rv2 = sol ? Ri[i] : lastRi; if (sol) lastRi = Ri[i];
+    const tO = tipO[i] < 1e8 && sol, tI = tipI[i] > -1e8 && sol;
+    for (let j = 0; j < VR; j++) { let ro = Rv, ri = Rv2;
+      if (tO) ro = Math.max(ri, Math.min(ro, thrR(z, j, tipO[i], pO[i], 1)));
+      if (tI) ri = Math.min(ro, Math.max(ri, thrR(z, j, tipI[i], pI[i], -1)));
+      rO[k * VR + j] = ro; rI[k * VR + j] = ri; } }
+  const dT = TAU / NT;
+  for (let s = 0; s < 2; s++) { const rr = s ? rI : rO, o = s * NR * VR, sg = s ? -1 : 1;
+    for (let k = 0; k < NR; k++) { const z = RZ0 + k * RDZ, i = clampI(iOf(z)); const cut = s ? cutI[i] || cutO[i] && 0 : cutO[i], rg = s ? rgI[i] : rgO[i];
+      let c = C_RAW; let mix = 0; if (s === 1) { c = Ri[i] > 0.01 ? C_CUT : C_RAW; } else if (cut) { c = C_CUT; mix = Math.min(1, rg / 25); }
+      const cr = c[0] + (C_ROUGH[0] - c[0]) * mix, cg = c[1] + (C_ROUGH[1] - c[1]) * mix, cb = c[2] + (C_ROUGH[2] - c[2]) * mix;
+      const k0 = Math.max(0, k - 1), k1 = Math.min(NR - 1, k + 1);
+      for (let j = 0; j < VR; j++) { const r = rr[k * VR + j], v = (o + k * VR + j) * 3;
+        pPos[v] = z; pPos[v + 1] = r * cosT[j]; pPos[v + 2] = r * sinT[j];
+        const drdz = (rr[k1 * VR + j] - rr[k0 * VR + j]) / ((k1 - k0) * RDZ);
+        const jm = j === 0 ? NT - 1 : j - 1, jp = j === NT ? 1 : j + 1; const drdt = (rr[k * VR + jp] - rr[k * VR + jm]) / (2 * dT) / Math.max(r, 0.5);
+        let nx = -drdz, nr = 1, nt = -drdt; const l = Math.hypot(nx, nr, nt) || 1; nx *= sg / l; nr *= sg / l; nt *= sg / l;
+        pNor[v] = nx; pNor[v + 1] = nr * cosT[j] - nt * sinT[j]; pNor[v + 2] = nr * sinT[j] + nt * cosT[j];
+        pCol[v] = cr; pCol[v + 1] = cg; pCol[v + 2] = cb; } } }
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.normal.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
+  partDirty = false;
+}
+// Sollkontur (durchscheinend)
+const ghost = new THREE.Group(); partGrp.add(ghost);
+function buildGhost() { for (const c of [...ghost.children]) { ghost.remove(c); c.geometry.dispose(); }
+  const po = [], pi = []; for (let z = 0; z >= -88; z -= 0.25) po.push(new THREE.Vector2(targetR(z - 1e-3), z)); if (WP !== 'welle') for (let z = -34.5; z <= 0; z += 0.25) pi.push(new THREE.Vector2(Math.max(0.01, targetRi(z - 1e-3)), z));
+  const gm = new THREE.MeshBasicMaterial({ color: 0x4fd1ff, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide });
+  for (const p of [po, pi]) { if (!p.length) continue; const g = new THREE.LatheGeometry(p, 48); g.rotateZ(-Math.PI / 2); g.rotateY(0); const m = new THREE.Mesh(g, gm); ghost.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), new THREE.LineBasicMaterial({ color: 0x4fd1ff, transparent: true, opacity: 0.35 })); ghost.add(e); } }
+buildGhost();
+function applyClip() { const cp = S.half ? [clipPlane] : []; partMat.clippingPlanes = cp; ghost.children.forEach(m => m.material.clippingPlanes = cp); partMat.needsUpdate = true; }
+
+// Späne
+const CHIPS = 160, chipGeo = new THREE.TorusGeometry(2.2, 0.35, 4, 10, Math.PI * 1.4);
+const chipMat = new THREE.MeshStandardMaterial({ color: 0x8d9aaa, metalness: 0.9, roughness: 0.35 });
+const chipMesh = new THREE.InstancedMesh(chipGeo, chipMat, CHIPS); chipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); chipMesh.frustumCulled = false; scene.add(chipMesh);
+const chips = Array.from({ length: CHIPS }, () => ({ live: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), c: new THREE.Color() }));
+let chipNext = 0; const dummy = new THREE.Object3D();
+// =====================================================================
+// VR-BAUSTEIN „Physik“ v1 (2026-12-08) – Rapier (Apache-2.0) per CDN, optional
+// Lädt rapier3d-compat (WASM eingebettet) nach. Klappt das nicht (offline), bleibt die App
+// beim alten, einfachen Verhalten: PHYS.ok bleibt false.
+//   PHYS.load(onReady)                      // einmal aufrufen
+//   PHYS.box(x, y, z, hx, hy, hz)            // feste Kiste (Halbmaße in m)
+//   PHYS.kinBox(x, y, z, hx, hy, hz)         // bewegte Kiste (z. B. Schlitten), Rückgabe: Körper
+//   PHYS.dyn(pos, vel, angvel, hx, hy, hz)   // bewegliches Teil, Rückgabe: Körper
+//   PHYS.step(dt) · PHYS.remove(body)
+// =====================================================================
+const PHYS = { ok: false, R: null, world: null,
+  load(onReady) { import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js').then(async m => { const R = m.default; await R.init();
+    PHYS.R = R; PHYS.world = new R.World({ x: 0, y: -9.81, z: 0 }); PHYS.ok = true; onReady && onReady(); }).catch(e => console.warn('Physik nicht geladen, einfache Späne:', e)); },
+  box(x, y, z, hx, hy, hz) { const R = PHYS.R, b = PHYS.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x, y, z)); PHYS.world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.7), b); return b; },
+  kinBox(x, y, z, hx, hy, hz) { const R = PHYS.R, b = PHYS.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z)); PHYS.world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.7), b); return b; },
+  dyn(p, v, w, hx, hy, hz, density = 7.8) { const R = PHYS.R; const b = PHYS.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setLinvel(v.x, v.y, v.z).setAngvel({ x: w.x, y: w.y, z: w.z }).setLinearDamping(0.3).setAngularDamping(0.5));
+    PHYS.world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setDensity(density).setFriction(0.6).setRestitution(0.25), b); return b; },
+  step(dt) { if (!PHYS.ok) return; const n = Math.min(3, Math.max(1, Math.round(dt * 120))); PHYS.world.timestep = Math.min(dt, 0.05) / n; for (let i = 0; i < n; i++) PHYS.world.step(); },
+  remove(b) { if (PHYS.ok && b) PHYS.world.removeRigidBody(b); },
+};
+
+// Späne mit echter Physik: Führungsbahnen mit Spalt, Spänewanne mit Rand, Bettschlitten bewegt sich mit
+const chipBody = new Array(CHIPS).fill(null); let carrBody = null;
+if (!Q.has('nophys')) PHYS.load(() => {
+  PHYS.box(-0.05, 0.905, -0.52, 0.85, 0.04, 0.03); PHYS.box(-0.05, 0.905, -0.38, 0.85, 0.04, 0.025);   // Führungsbahnen (Spalt dazwischen)
+  PHYS.box(-0.05, 0.86, -0.555, 0.875, 0.07, 0.025); PHYS.box(-0.05, 0.86, -0.34, 0.875, 0.07, 0.015);       // Bettwangen
+  PHYS.box(-0.03, 0.69, -0.47, 0.525, 0.03, 0.25);                                                           // Spänewanne
+  PHYS.box(-0.03, 0.75, -0.21, 0.525, 0.03, 0.005); PHYS.box(-0.03, 0.75, -0.73, 0.525, 0.03, 0.005);       // Wannenrand vorn/hinten
+  PHYS.box(0, -0.01, 0, 6, 0.01, 6);                                                                         // Boden
+  carrBody = PHYS.kinBox(0, 0.97, AXZ + 0.02, 0.11, 0.025, 0.20); });                                        // Sattel
+function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipNext = (chipNext + 1) % CHIPS; c.live = 6; if (PHYS.ok) { PHYS.remove(chipBody[ci]); c.live = 25; } c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
+  if (PHYS.ok) { c.v.z *= 0.55; chipBody[ci] = PHYS.dyn(c.p, c.v, c.w, 0.0024, 0.0008, 0.0024); }
+  c.c.setHSL(hot ? 0.6 : 0.58, hot ? 0.45 : 0.06, hot ? 0.45 : 0.62); chipMesh.setColorAt(chips.indexOf(c), c.c); if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true; }
+
+// =====================================================================
+// TAFELN (Canvas)
+// =====================================================================
+function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { c, x: c.getContext('2d'), t }; }
+const panels = [];
+function mkPanel(name, wM, hM, wPx, hPx, pos, look) { const ct = canvasTex(wPx, hPx); const m = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: ct.t, toneMapped: false }));
+  m.position.copy(pos); if (look) m.lookAt(look); scene.add(m); const P = { name, m, ...ct, W: wPx, H: hPx, btn: [], hover: null }; panels.push(P); return P; }
+const eye = new THREE.Vector3(0, 1.55, 0.05);
+const pult = mkPanel('pult', 0.50, 0.58, 900, 1044, new THREE.Vector3(-1.22, 1.30, -0.05), eye);
+const plan = mkPanel('plan', 0.56, 0.426, 1000, 760, new THREE.Vector3(-0.14, 2.02, -0.86), new THREE.Vector3(-0.05, 1.55, 0.05));   // immer oberhalb der Maschine
+const tech = mkPanel('tech', 0.66, 0.471, 1400, 1000, new THREE.Vector3(0.74, 1.50, -0.32), new THREE.Vector3(0, 1.55, 0.05));
+{ const board = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.52, 0.015), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.95 })); board.position.copy(tech.m.position); board.quaternion.copy(tech.m.quaternion); board.translateZ(-0.009); scene.add(board);
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.25, 0.03), M.steelD); leg.position.set(board.position.x, 0.62, board.position.z - 0.02); scene.add(leg);
+  for (const [px, py] of [[-0.31, 0.215], [0.31, 0.215], [-0.31, -0.215], [0.31, -0.215]]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), M.red); pin.position.copy(tech.m.position); pin.quaternion.copy(tech.m.quaternion); pin.translateX(px); pin.translateY(py); pin.translateZ(0.006); scene.add(pin); } }
+const dro = mkPanel('dro', 0.34, 0.236, 720, 500, new THREE.Vector3(-0.58, 1.66, -0.47), new THREE.Vector3(-0.2, 1.55, 0.1));
+{ const hs = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.27, 0.05), new THREE.MeshStandardMaterial({ color: 0xc8cbcd, roughness: 0.5, metalness: 0.3 })); hs.position.set(-0.58, 1.66, -0.47); hs.lookAt(-0.2, 1.55, 0.1); hs.translateZ(-0.027); scene.add(hs); }
+const lupe = mkPanel('lupe', 0.42, 0.42, 700, 700, new THREE.Vector3(0.40, 2.02, -0.82), new THREE.Vector3(0.1, 1.55, 0.05));      // rechts daneben
+const UI = { bg: '#11161e', panel: '#171e29', line: '#2a3445', ink: '#eceff5', mut: '#9aa3b5', acc: '#7cc4ff', ok: '#5fd38a', warn: '#ffb648', bad: '#ff6b6b', data: '#a6f0c6' };
+const F = (w, s, f = 'IBM Plex Sans') => `${w} ${s}px "${f}", system-ui, sans-serif`;
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function B(P, id, x, y, w, h, l1, l2, on, dis) { const g = P.x; P.btn.push({ id, x, y, w, h });
+  rr(g, x, y, w, h, 10); g.fillStyle = on ? UI.acc : dis ? '#141a23' : '#1f2938'; g.fill(); g.lineWidth = P.hover === id ? 4 : 1.5; g.strokeStyle = P.hover === id ? '#ffffff' : on ? UI.acc : UI.line; g.stroke();
+  g.fillStyle = on ? '#04121f' : dis ? '#566070' : UI.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fit = (txt, sz, fam, wt) => { let z2 = sz; g.font = F(wt, z2, fam); while (g.measureText(txt).width > w - 14 && z2 > 14) { z2 -= 1; g.font = F(wt, z2, fam); } };
+  if (l2) { fit(l1, 26, 'IBM Plex Sans Condensed', 600); g.fillText(l1, x + w / 2, y + h / 2 - 13); g.font = F(400, 20); g.fillStyle = on ? '#0b2a44' : UI.mut; g.fillText(l2, x + w / 2, y + h / 2 + 16); }
+  else { fit(l1, 28, 'IBM Plex Sans Condensed', 600); g.fillText(l1, x + w / 2, y + h / 2 + 1); } g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
+function val(P, x, y, w, h, l1, l2) { const g = P.x; rr(g, x, y, w, h, 8); g.fillStyle = '#0b0f15'; g.fill(); g.strokeStyle = UI.line; g.lineWidth = 1.5; g.stroke(); g.textAlign = 'center';
+  g.fillStyle = UI.data; g.font = F(600, 30, 'IBM Plex Mono'); g.fillText(l1, x + w / 2, y + h / 2 + (l2 ? 0 : 10)); if (l2) { g.font = F(400, 19); g.fillStyle = UI.mut; g.fillText(l2, x + w / 2, y + h / 2 + 26); } g.textAlign = 'left'; }
+function sec(P, y, t) { const g = P.x; g.fillStyle = UI.mut; g.font = F(600, 21); g.fillText(t.toUpperCase(), 26, y); g.strokeStyle = UI.line; g.lineWidth = 1; g.beginPath(); g.moveTo(26, y + 8); g.lineTo(P.W - 26, y + 8); g.stroke(); }
+function tag(g, x, y, t, col) { g.font = F(600, 17, 'IBM Plex Mono'); const w = g.measureText(t).width + 14; rr(g, x, y - 18, w, 24, 5); g.fillStyle = col; g.globalAlpha = 0.18; g.fill(); g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 1.2; g.stroke(); g.fillStyle = col; g.fillText(t, x + 7, y); return w; }
+function wrap(g, text, x, y, w, lh) { const words = text.split(' '); let line = ''; for (const wd of words) { const t2 = line ? line + ' ' + wd : wd; if (g.measureText(t2).width > w && line) { g.fillText(line, x, y); y += lh; line = wd; } else line = t2; } if (line) g.fillText(line, x, y); return y + lh; }
+
+function drawPult() { const P = pult, g = P.x; P.btn = []; const t = TOOLS[S.tool];
+  g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H); g.fillStyle = UI.ink; g.font = F(600, 36, 'IBM Plex Sans Condensed'); g.fillText('Bedienpult', 26, 50);
+  g.font = F(400, 20); g.fillStyle = UI.mut; g.fillText('Rohteil Ø50 · S235JR · Spannlänge 30 mm', 26, 78);
+  B(P, 'wp', 560, 12, 314, 70, 'Werkstück: ' + WPN[WP], 'antippen = wechseln');
+  sec(P, 112, 'Werkzeug · Schnellwechselhalter');
+  TOOLS.forEach((tt, k) => { const row = k < 4 ? 0 : 1, col = k < 4 ? k : k - 4, w = 205, x = 26 + col * (w + 8), y = 126 + row * 86; B(P, 'tool:' + k, x, y, w, 76, tt.id === 'B14' ? 'Bohrer Ø14' : tt.id + ' ' + tt.name.split(' ')[0], tt.id === 'B14' ? 'Reitstock' : tt.name.split(' ').slice(1).join(' ') || tt.sub.split(',')[0], S.tool === k); });
+  g.fillStyle = UI.mut; g.font = F(400, 19); wrap(g, t.sub, 26 + 3 * 213 + 4, 236, 200, 24);
+  let y = 330; sec(P, y, 'Hauptspindel'); y += 16;
+  val(P, 26, y, 386, 70, nSet() + ' /min', `Knöpfe am Spindelkasten: ${S.mot} · ${S.gW}${S.g4}`);
+  B(P, 'spin', 430, y, 444, 70, S.spin ? 'Spindel läuft – STOP' : 'Spindel EIN', 'Taste A (rechts) / Leertaste', S.spin);
+  y += 104; sec(P, y, 'Vorschub · Zugspindel'); y += 16;
+  val(P, 26, y, 386, 70, fSet() ? fmt(fSet() * (S.feedDir === 'L' ? 1 : 1 / 3), 3) + ' mm/U' : '– kein –', `Getriebe ${gcode()}${S.feedDir === 'L' ? '' : ' · plan ×1/3'}${S.kDir === 'L' ? ' · umgekehrt' : ''}`);
+  B(P, 'fdir', 430, y, 200, 70, S.feedDir === 'L' ? 'längs (Z)' : 'plan (X)', 'Richtung'); B(P, 'feed', 638, y, 236, 70, S.feed ? 'Vorschub AUS' : 'Vorschub EIN', 'Taste B / F', S.feed, t.kind === 'drill');
+  y += 104; sec(P, y, 'Gewinde · Leitspindel'); y += 16;
+  val(P, 26, y, 386, 70, pSet() ? 'P ' + fmt(pSet(), 2) + ' mm' : '– keine –', `Getriebe ${gcode()} · Räder 21/120/63`);
+  B(P, 'lock', 430, y, 444, 70, S.lock ? 'Schlossmutter AUF' : 'Schlossmutter ZU', 'Taste X (links) / L', S.lock, !(t.kind === 'thrO' || t.kind === 'thrI'));
+  y += 104; sec(P, y, 'Oberschlitten'); y += 16; const al = ALPHA.find(a => a[0] === S.alpha);
+  B(P, 'a:-1', 26, y, 70, 70, '−'); val(P, 104, y, 230, 70, fmt(S.alpha, 2) + '°', al[1]); B(P, 'a:1', 342, y, 70, 70, '+');
+  B(P, 'ober', 430, y, 444, 70, S.ober ? 'Linker Stick: Oberschlitten' : 'Linker Stick: Bettschlitten', 'umschalten: Taste Y / O', S.ober, t.kind === 'drill');
+  y += 104; sec(P, y, 'Ansicht und Prüfung'); y += 16; const lz = ['Lupe 20 mm', 'Lupe 40 mm', 'Lupe 100 mm'][S.lupe];
+  B(P, 'half', 26, y, 160, 64, 'Halbschnitt', null, S.half); B(P, 'ghost', 194, y, 160, 64, 'Sollkontur', null, S.ghost); B(P, 'lupe', 362, y, 170, 64, lz); B(P, 'view', 540, y, 170, 64, S.view === 'pruef' ? 'Arbeitsplan' : 'Prüfen', null, S.view === 'pruef'); B(P, 'reset', 718, y, 156, 64, 'Neues Teil');
+  y += 96; g.fillStyle = UI.mut; g.font = F(400, 19);
+  y = wrap(g, 'Drehzahl, Vorschub und Steigung stellst du wie an der echten Maschine an den Getriebeknöpfen ein (anzeigen + Trigger = weiterdrehen, mit Grip zurück). Nur bei stehender Spindel! Kurbeln: Stick im Kreis drehen. Uhrzeigersinn = zum Futter (Z) bzw. zur Mitte (X). Grip gedrückt = fein (1/10). Bettschlitten 20 mm, Planschlitten 4 mm am Ø, Oberschlitten 2 mm, Pinole 4 mm je Umdrehung.', 26, y, 850, 26);
+  P.t.needsUpdate = true; }
+
+function recFor(st) { const t = TOOLS[st.tool]; const vm = (t.vc[0] + t.vc[1]) / 2; const n = vm * 1000 / (Math.PI * st.d); let s = NST[0]; for (const v of NST) if (v <= n * 1.05) s = v; return { t, n, s }; }
+function drawPlan() { const P = plan, g = P.x; P.btn = []; g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H);
+  g.fillStyle = UI.ink; g.font = F(600, 34, 'IBM Plex Sans Condensed'); g.fillText(S.view === 'pruef' ? 'Prüfprotokoll' : 'Arbeitsplan', 26, 46);
+  // Liste
+  let y = 100; const cs = curStep();
+  if (S.view === 'pruef') drawPruef(g, y); else {
+    STEPS.forEach((st, k) => { const done = stepDone[k], cur = k === cs; if (cur) { rr(g, 18, y - 30, P.W - 36, 40, 8); g.fillStyle = '#1c2a3c'; g.fill(); }
+      g.font = F(600, 24); g.fillStyle = done ? UI.ok : cur ? UI.acc : UI.mut; g.fillText(done ? '✓' : cur ? '▶' : String(k + 1), 30, y); g.fillStyle = done ? UI.mut : UI.ink; g.font = F(cur ? 600 : 400, 23); g.fillText(st.t, 66, y);
+      g.font = F(400, 19, 'IBM Plex Mono'); g.fillStyle = UI.mut; g.textAlign = 'right'; g.fillText(TOOLS[st.tool].id, P.W - 30, y); g.textAlign = 'left'; y += 38; });
+    drawAdvice(g, 470);
+  }
+  P.t.needsUpdate = true; }
+function pruefRows() {
+  if (WP === 'welle') { const ab = (a, b, t) => edgeZ(a, b, t);
+    return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 20, 2 * Rz(-10), 0.2], ['Ø Freistich', 17.7, 2 * Rz(-22), 0.2], ['Ø 30', 30, 2 * Rz(-34), 0.2], ['Ø 38', 38, 2 * Rz(-53), 0.3], ['Ø 46', 46, 2 * Rz(-70), 0.3],
+      ['Absatz Freistich Z', -20, ab(-18, -23, 9.5), 0.2], ['Absatz Ø30 Z', -24, ab(-26, -21, 9.5), 0.2], ['Absatz Ø38 Z', -44, ab(-50, -40, 17), 0.2], ['Absatz Ø46 Z', -62, ab(-68, -58, 21), 0.2], ['Absatz Ø50 Z', -78, ab(-82, -74, 24), 0.3],
+      ['M20×1,5 Kern-Ø d3', 18.16, (s => s.ok ? 2 * s.mx : NaN)(thrStat(tipO, -19, -0.5, false)), 0.12]]; }
+  return [
+    ['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 30, 2 * Rz(-10), 0.2], ['Ø Freistich', 27.7, 2 * Rz(-23), 0.2], ['Ø Bund', 42, 2 * Rz(-27), 0.3], ['Ø Nut', 38, 2 * Rz(-32), 0.2],
+    ['Kegel Ø bei Z −43', 42.6, 2 * Rz(-43), 0.3], ['Kegel Ø bei Z −67', 47.4, 2 * Rz(-67), 0.3], ['Ø 48', 48, 2 * Rz(-75), 0.3], ['Ø Bohrung', 14, 2 * Riz(-26), 0.2], ['Ø Senkung', 20, 2 * Riz(-3), 0.2],
+    ['M30×1,5 Kern-Ø d3', 28.16, (s => s.ok ? 2 * s.mx : NaN)(thrStat(tipO, -20, -0.5, false)), 0.12], ['M16×2 Nenn-Ø D', 16.0, (s => s.ok ? 2 * s.mn : NaN)(thrStat(tipI, -21.5, -6.5, true)), 0.15]];
+}
+function drawPruef(g, y0) { const P = plan; let y = y0 - 10; tag(g, 30, y, 'MESSUNG IN DER SIMULATION', UI.warn); y += 34;
+  const rows = pruefRows();
+  g.font = F(400, 18, 'IBM Plex Mono'); g.fillStyle = UI.mut; g.fillText('Merkmal                 Soll      Ist     ±', 30, y); y += 26;
+  for (const [n, s, v, tol] of rows) { const ok = isFinite(v) && Math.abs(v - s) <= tol + 1e-6; g.fillStyle = UI.ink; g.font = F(400, 19, 'IBM Plex Mono');
+    g.fillText(n.padEnd(22, ' '), 30, y); g.fillText(fmt(s, 2).padStart(7), 300, y); g.fillStyle = isFinite(v) ? (ok ? UI.ok : UI.bad) : UI.mut; g.fillText(isFinite(v) ? fmt(v, 2).padStart(7) : '   –   ', 400, y);
+    g.fillStyle = UI.mut; g.fillText(fmt(tol, 2), 510, y); g.fillStyle = ok ? UI.ok : UI.bad; g.fillText(ok ? '✓' : '✗', 590, y); y += 25; }
+  if (ruined) { g.fillStyle = UI.bad; g.fillText('Ausschuss: siehe Fehlermeldungen im Protokoll.', 30, y); }
+  // Ablauf (Baustein „Ablauf“): Zeit, Fehler, Hinweise je Schritt
+  const sm = ABL.summe(), io = rows.filter(([n, s2, v, tol]) => isFinite(v) && Math.abs(v - s2) <= tol + 1e-6).length; y = 470;
+  g.font = F(600, 22, 'IBM Plex Sans Condensed'); g.fillStyle = UI.ink; g.fillText(`Zeit ${ABL.mmss(ABL.dauer())}  ·  Schritte ${sm.erledigt}/${STEPS.length}  ·  Merkmale i. O. ${io}/${rows.length}  ·  Fehler ${sm.fehler}  ·  Hinweise ${sm.hinweise}`, 30, y); y += 34;
+  const col = (t, x, al = 'left') => { g.textAlign = al; g.fillText(t, x, y); g.textAlign = 'left'; };
+  g.font = F(400, 17); g.fillStyle = UI.mut; col('Nr', 30); col('Schritt', 70); col('Zeit', 800, 'right'); col('Fehler', 890, 'right'); col('Hinweise', 975, 'right'); y += 24;
+  STEPS.forEach((st, k) => { const a = ABL.st[k], d = a.t1 != null && a.t0 != null ? a.t1 - a.t0 : null; g.font = F(400, 18); g.fillStyle = a.done ? UI.ok : UI.mut; col(a.done ? '✓' : String(k + 1), 30);
+    g.fillStyle = a.done ? UI.ink : UI.mut; col(st.t, 70); col(ABL.mmss(d), 800, 'right'); g.fillStyle = a.fehler ? UI.bad : UI.mut; col(String(a.fehler), 890, 'right'); g.fillStyle = UI.mut; col(String(a.hinweise), 975, 'right'); y += 23; });
+  B(P, 'save', P.W - 250, 10, 230, 54, 'Protokoll speichern'); }
+
+// ---------- Technische Zeichnung (angepinnt, rechts) ----------
+function drawTech() { const P = tech, g = P.x; P.btn = [];
+  g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, P.W, P.H); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(24, 24, P.W - 48, P.H - 48);
+  const s = 10.5, x0 = 1080, ay = 430, X = z => x0 + z * s, Y = r => ay - r * s, ink = '#111';
+  const W = WP === 'welle', ro = z => targetR(z - 1e-3), riD = z => { const v = targetRi(z - 1e-3); return !W && z > -22 && z < -6 ? 7 : v; };
+  const line = (x1, y1, x2, y2, w = 1.3, dash = null) => { g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); };
+  const arrow = (x, y, dx, dy) => { const l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l; g.beginPath(); g.moveTo(x, y); g.lineTo(x - ux * 14 - uy * 4, y - uy * 14 + ux * 4); g.lineTo(x - ux * 14 + uy * 4, y - uy * 14 - ux * 4); g.closePath(); g.fill(); };
+  const txt = (t, x, y, sz = 22, rot = 0, al = 'center') => { g.save(); g.translate(x, y); g.rotate(rot); g.font = F(500, sz, 'IBM Plex Sans Condensed'); g.textAlign = al; g.fillStyle = ink; g.fillText(t, 0, 0); g.restore(); };
+  g.strokeStyle = ink; g.fillStyle = ink;
+  // Schraffur oberer Halbschnitt
+  g.save(); g.beginPath(); g.moveTo(X(-88), Y(25)); for (let z = -88; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(ro(z))); for (let z = 0; z >= -88; z -= 0.05) g.lineTo(X(z), Y(Math.max(0, riD(z)))); g.closePath(); g.clip();
+  g.lineWidth = 1; for (let k = -600; k < P.W; k += 13) line(k, ay, k + 300, ay - 300, 1); g.restore();
+  // Konturen oben (Schnitt) und unten (Ansicht)
+  g.lineWidth = 3.2; g.beginPath(); g.moveTo(X(-88), Y(25)); for (let z = -88; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(ro(z))); g.lineTo(X(0), Y(riD(-0.01))); g.stroke();
+  if (!W) { g.beginPath(); let st = true; for (let z = 0; z >= -34.3; z -= 0.05) { const r = riD(z); if (st) { g.moveTo(X(z), Y(r)); st = false; } else g.lineTo(X(z), Y(r)); } g.stroke(); }
+  g.beginPath(); g.moveTo(X(-88), Y(-25)); for (let z = -88; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(-ro(z))); g.lineTo(X(0), ay); g.stroke();
+  for (const z of W ? [-20, -24, -44, -62, -78] : [-21, -25, -30, -34, -40, -70, -80]) { const r = Math.max(ro(z - 0.05), ro(z + 0.05)); line(X(z), ay, X(z), Y(-r), 3.2); }
+  if (!W) line(X(-6), Y(7), X(-6), Y(10), 3.2);
+  // Gewinde (Darstellung nach Norm: Kernlinie / Außenlinie dünn)
+  if (W) { line(X(0), Y(9.08), X(-20), Y(9.08), 1.3); line(X(0), Y(-9.08), X(-20), Y(-9.08), 1.3); line(X(-20), Y(9.08), X(-20), Y(10), 3.2); }
+  else { line(X(0), Y(14.08), X(-21), Y(14.08), 1.3); line(X(0), Y(-14.08), X(-21), Y(-14.08), 1.3); line(X(-21), Y(14.08), X(-21), Y(15), 3.2);
+  line(X(-6), Y(8), X(-22), Y(8), 1.3); line(X(-22), Y(7), X(-22), Y(8), 3.2); }
+  // Bruchlinie, Mittellinie
+  g.lineWidth = 1.3; g.beginPath(); for (let k = 0; k <= 20; k++) { const y = Y(25) + k * 50 * s / 20, x = X(-88) + Math.sin(k * 1.3) * 6; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  line(X(-91), ay, X(3), ay, 1.2, [28, 6, 4, 6]);
+  // Durchmesser (Ansicht unten, volle Maßlinie)
+  const dia = (z, r, t, sz = 21) => { line(X(z), Y(r), X(z), Y(-r), 1.1); arrow(X(z), Y(r), 0, -1); arrow(X(z), Y(-r), 0, 1); txt(t, X(z) - 5, ay + r * s * 0.55, sz, -Math.PI / 2); };
+  if (W) { dia(-70, 23, 'Ø46'); dia(-84, 25, 'Ø50'); dia(-53, 19, 'Ø38'); dia(-34, 15, 'Ø30'); dia(-22, 8.85, 'Ø17,7', 16); dia(-10, 10, 'M20×1,5', 19); }
+  else { dia(-75, 24, 'Ø48'); dia(-84, 25, 'Ø50'); dia(-37, 21, 'Ø42'); dia(-32, 19, 'Ø38'); dia(-23, 13.85, 'Ø27,7', 16); dia(-11, 15, 'M30×1,5'); }
+  // Halbmaße innen (Halbschnitt, ein Pfeil)
+  const half = (z, r, t) => { line(X(z), ay + 22, X(z), Y(r), 1.1); arrow(X(z), Y(r), 0, -1); txt(t, X(z) - 7, Y(r * 0.45) + 4, 20, -Math.PI / 2); };
+  if (!W) { half(-3, 10, 'Ø20'); half(-14, 8, 'M16×2'); half(-27, 7, 'Ø14'); }
+  // Längen unten: Kettenmaß + Gesamtmaß
+  const hdim = (z1, z2, y, t, yFrom) => { line(X(z1), yFrom(z1), X(z1), y + 8, 1); line(X(z2), yFrom(z2), X(z2), y + 8, 1); line(X(z1), y, X(z2), y, 1.1);
+    const w = Math.abs(X(z2) - X(z1)); if (w > 40) { arrow(X(z1), y, 1, 0); arrow(X(z2), y, -1, 0); } else { arrow(X(z1), y, -1, 0); arrow(X(z2), y, 1, 0); }
+    txt(t, (X(z1) + X(z2)) / 2, y - 7, 21); };
+  const low = z => Y(-Math.max(ro(z - 0.05), ro(z + 0.05))) + 6, up = z => Y(Math.max(riD(z - 0.05), riD(z + 0.05))) - 6;
+  const ch = W ? [0, -20, -24, -44, -62, -78] : [0, -21, -25, -30, -34, -40, -70, -80]; for (let k = 0; k < ch.length - 1; k++) hdim(ch[k], ch[k + 1], 745, String(ch[k] - ch[k + 1]), low);
+  hdim(0, ch[ch.length - 1], 800, String(-ch[ch.length - 1]), low);
+  // Tiefen innen oben
+  const top = z => Y(25) - 8; if (!W) { hdim(0, -6, 112, '6', top); hdim(0, -22, 82, '22', top); hdim(0, -30, 52, '30', top);
+  // Kegel, Nut, Freistich, Senkung
+  g.lineWidth = 1.1; line(X(-55), Y(22.6), X(-48), Y(28.5)); line(X(-48), Y(28.5), X(-30), Y(28.5));
+  g.beginPath(); g.moveTo(X(-46.6), Y(28.5) - 18); g.lineTo(X(-46.6), Y(28.5) - 4); g.lineTo(X(-42.2), Y(28.5) - 11); g.closePath(); g.stroke(); txt('1:5', X(-41.5), Y(28.5) - 4, 22, 0, 'left'); }
+  // Allgemeine Angaben
+  g.font = F(500, 21, 'IBM Plex Sans Condensed'); g.fillStyle = ink; g.textAlign = 'left';
+  g.fillText('Freimaße ISO 2768-m · Gewinde ISO 724 (DIN 13)', 48, 870); g.fillText('Oberfläche Ra 3,2 · Kanten gebrochen 0,2', 48, 900); g.fillText('Z-Nullpunkt: Planfläche rechts', 48, 930); g.fillText(W ? 'Freistich nach DIN 76 (vereinfacht 4 mm breit)' : 'Bohrtiefe 30 = zylindrischer Teil (Spitze 118°)', 48, 960);
+  // Schriftfeld
+  const bx = 850, by = 830, bw = P.W - 24 - bx, bh = P.H - 24 - by; g.lineWidth = 2.5; g.strokeRect(bx, by, bw, bh);
+  const rows = [['Benennung', W ? 'Stufenwelle mit Zapfen M20×1,5' : 'Lehrgangswelle (Drehteil)'], ['Werkstoff', 'S235JR (1.0038)'], ['Rohteil', 'Ø50 × 120, Spannlänge 30'], ['Maßstab', 'ca. 2:1 auf der Tafel · Blatt 1/1']];
+  rows.forEach(([a, b], k) => { const y = by + k * bh / 4; if (k) line(bx, y, bx + bw, y, 1.2); g.font = F(400, 15); g.fillStyle = '#555'; g.fillText(a, bx + 10, y + 18); g.font = F(600, 23, 'IBM Plex Sans Condensed'); g.fillStyle = ink; g.fillText(b, bx + 120, y + 26); });
+  line(bx + 110, by, bx + 110, by + bh, 1.2);
+  g.font = F(600, 30, 'IBM Plex Sans Condensed'); g.fillStyle = ink; g.textAlign = 'left'; g.fillText('Technische Zeichnung', 72, 62);
+  P.t.needsUpdate = true; }
+
+function drawDRO() { const P = dro, g = P.x; P.btn = []; const t = TOOLS[S.tool], p = tipOf(S), n = nNow();
+  g.fillStyle = '#0a0d10'; g.fillRect(0, 0, P.W, P.H); rr(g, 10, 10, P.W - 20, P.H - 20, 16); g.fillStyle = '#1a1f26'; g.fill(); g.strokeStyle = '#3a4350'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#8b96a8'; g.font = F(600, 20, 'IBM Plex Sans Condensed'); g.fillText('DIGITALANZEIGE', 30, 42); g.textAlign = 'right'; g.fillText(t.kind === 'drill' ? 'Reitstock · Pinole' : t.id + ' ' + t.name, P.W - 30, 42); g.textAlign = 'left';
+  const lcd = (lbl, v, y, rel, id) => { rr(g, 30, y, 520, 96, 10); g.fillStyle = '#050807'; g.fill(); g.fillStyle = '#6f7a88'; g.font = F(600, 38, 'IBM Plex Sans Condensed'); g.fillText(lbl, 46, y + 63);
+    if (rel) { g.font = F(600, 16, 'IBM Plex Mono'); g.fillStyle = UI.warn; g.fillText('REL', 48, y + 86); }
+    g.fillStyle = '#ff5a3c'; g.font = F(600, 66, 'IBM Plex Mono'); g.textAlign = 'right'; g.fillText(v, 536, y + 72); g.textAlign = 'left'; B(P, id, 562, y, 128, 96, lbl === 'Z' ? 'Z = 0' : 'X = 0', 'nullen'); };
+  const dz = droZ(), dx = droX(); lcd('Z', fmtP(dz, 2), 56, S.oz !== 0, 'z0'); lcd('X Ø', fmtP(dx, 2), 162, S.ox !== 0, 'x0');
+  B(P, 'abs', 30, 420, 300, 56, 'Absolut', 'Nullpunkt = Planfläche Soll', S.oz === 0 && S.ox === 0);
+  g.font = F(400, 18); g.fillStyle = UI.mut; wrap(g, S.oz || S.ox ? `Relativ: Null bei Z ${fmt(S.oz, 2)} / Ø ${fmt(S.ox, 2)} (absolut). Gilt für alle Werkzeuge.` : 'Werkzeugspitze ist für jedes Werkzeug vermessen (Werkzeugspeicher).', 346, 442, 350, 22);
+  const vc = Math.PI * 2 * Math.max(p.x, 0.5) * n / 1000;
+  g.font = F(500, 22, 'IBM Plex Mono'); g.fillStyle = '#b8c4d4'; g.fillText(`n ${n}/min  vc ${Math.round(vc)} m/min  f ${S.cutting > 0 && !S.lock ? fmt(S.feed ? fSet() * (S.feedDir === 'L' ? 1 : 1 / 3) : S.fHand, 3) : '–'} mm/U`, 30, 292);
+  let x = 30; const badge = (on, t2, col) => { if (!on) return; x += tag(g, x, 330, t2, col) + 8; };
+  badge(S.spin, 'SPINDEL', UI.ok); badge(S.feed, 'VORSCHUB ' + (S.feedDir === 'L' ? 'LÄNGS' : 'PLAN'), UI.acc); badge(S.lock, 'SCHLOSSMUTTER P' + fmt(pSet() || 0, 2), '#c9a6ff'); badge(S.alpha !== 0, 'OBERSCHL. ' + fmt(S.alpha, 2) + '°', UI.warn); badge(S.ober, 'KURBEL: OBER', UI.warn);
+  if (msg.t && T < msg.until) { g.font = F(500, 21); g.fillStyle = [UI.data, UI.warn, UI.bad][msg.lvl]; wrap(g, msg.t, 30, 365, P.W - 60, 24); }
+  P.t.needsUpdate = true; }
+
+function drawLupe() { const P = lupe, g = P.x; P.btn = []; const t = TOOLS[S.tool], p = tipOf(S);
+  const Wmm = [20, 40, 100][S.lupe], sc = P.W / Wmm, cz = p.z - Wmm * 0.1, cx = p.x; const X = z => P.W / 2 + (z - cz) * sc, Y = r => P.H / 2 + 40 + (r - cx) * sc;   // Radius nach unten: Meißel kommt von vorn (unten), wie am Bedienerplatz
+  g.fillStyle = '#0d1117'; g.fillRect(0, 0, P.W, P.H);
+  // Material im Schnitt (θ = 0 oben, θ = π gespiegelt)
+  const zA = cz - Wmm / 2 - 1, zB = cz + Wmm / 2 + 1; g.fillStyle = '#8e97a5';
+  const pxStep = Math.max(1, Math.floor(sc * DZ));
+  for (let px = 0; px < P.W; px += 1) { const z = cz + (px - P.W / 2) / sc, i = clampI(iOf(z)); if (!solid(i)) continue;
+    for (const side of [0, 1]) { const j = side ? NT / 2 : 0; let ro = R[i], ri = Ri[i];
+      if (tipO[i] < 1e8) ro = Math.max(ri, Math.min(ro, thrR(z, j, tipO[i], pO[i], 1))); if (tipI[i] > -1e8) ri = Math.min(ro, Math.max(ri, thrR(z, j, tipI[i], pI[i], -1)));
+      const s = side ? -1 : 1; const y1 = Y(s * ro), y2 = Y(s * ri); g.fillRect(px, Math.min(y1, y2), 1, Math.abs(y2 - y1)); } }
+  // Schraffur
+  g.save(); g.globalCompositeOperation = 'source-atop'; g.strokeStyle = 'rgba(30,36,46,.55)'; g.lineWidth = 1.5; for (let k = -P.H; k < P.W; k += 14) { g.beginPath(); g.moveTo(k, P.H); g.lineTo(k + P.H, 0); g.stroke(); } g.restore();
+  // Soll
+  if (S.ghost) { g.strokeStyle = '#4fd1ff'; g.lineWidth = 2; g.setLineDash([8, 6]); for (const f of [targetR, targetRi]) { g.beginPath(); for (let px = 0; px <= P.W; px += 2) { const z = cz + (px - P.W / 2) / sc; const r = f(z); px === 0 ? g.moveTo(px, Y(r)) : g.lineTo(px, Y(r)); } g.stroke(); } g.setLineDash([]); }
+  // Achse
+  g.strokeStyle = '#6b7585'; g.setLineDash([18, 5, 3, 5]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(P.W, Y(0)); g.stroke(); g.setLineDash([]);
+  // Werkzeug
+  const poly = (pts, fill, stroke) => { g.beginPath(); pts.forEach((v, k) => { const x = X(p.z + v[0]), y = Y(p.x + v[1]); k ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = stroke; g.lineWidth = 1.5; g.stroke(); };
+  for (const h of t.hold || []) poly(h, 'rgba(90,98,110,.85)', '#aab3c0');
+  for (const q of t.ins) poly(q, t.kind === 'drill' ? 'rgba(150,158,168,.9)' : 'rgba(212,178,74,.92)', '#fff2b0');
+  if (t.kind === 'drill') poly(t.ins[0].map(v => [v[0], -v[1]]), 'rgba(150,158,168,.9)', '#ddd');
+  g.fillStyle = '#ff5a3c'; g.beginPath(); g.arc(X(p.z), Y(p.x), 4, 0, TAU); g.fill();
+  // Rahmen, Maßstab
+  g.fillStyle = 'rgba(13,17,23,.88)'; g.fillRect(0, 0, P.W, 92); g.fillStyle = UI.ink; g.font = F(600, 28, 'IBM Plex Sans Condensed'); g.fillText('Meißel vergrößert · Blick von oben', 18, 38);
+  tag(g, P.W - 110, 38, 'MODELL', UI.warn); g.font = F(500, 21); g.fillStyle = UI.mut; g.fillText('← Futter', 18, 76); g.textAlign = 'center'; g.fillText('wie am Bedienerplatz: Meißel kommt von vorn', P.W / 2, 76); g.textAlign = 'right'; g.fillText('Reitstock →', P.W - 18, 76); g.textAlign = 'left';
+  const bar = Wmm >= 100 ? 10 : Wmm >= 40 ? 5 : 2; g.fillStyle = UI.ink; g.fillRect(18, P.H - 30, bar * sc, 6); g.font = F(500, 20, 'IBM Plex Mono'); g.fillText(bar + ' mm', 26 + bar * sc, P.H - 22);
+  g.fillStyle = '#ff8a6c'; g.textAlign = 'right'; g.fillText(`Z ${fmtP(droZ(), 2)}  X ${fmtP(droX(), 2)}`, P.W - 18, P.H - 22); g.textAlign = 'left';
+  P.t.needsUpdate = true; }
+
+function drawInfoBox() {}
+function drawAll() { drawPult(); drawPlan(); drawDRO(); drawLupe(); }
+
+// Empfehlung auf dem Plan unten
+function drawAdvice(g, y0) { const P = plan; g.save(); g.translate(0, y0); g.strokeStyle = UI.line; g.lineWidth = 1; g.beginPath(); g.moveTo(26, 4); g.lineTo(P.W - 26, 4); g.stroke(); const k = curStep();
+  if (k >= STEPS.length) { g.fillStyle = UI.ok; g.font = F(600, 32, 'IBM Plex Sans Condensed'); g.fillText('Alle Arbeitsschritte erledigt – jetzt „Prüfen“.', 26, 60); g.restore(); return; }
+  const st = STEPS[k], r = recFor(st); g.fillStyle = UI.acc; g.font = F(600, 30, 'IBM Plex Sans Condensed'); g.fillText(`Schritt ${k + 1}: ${st.t}`, 26, 44);
+  let x = 26; x += tag(g, x, 84, 'RICHTWERT', UI.warn) + 12; g.font = F(400, 23, 'IBM Plex Mono'); g.fillStyle = UI.ink;
+  const lock = st.tool === 3 || st.tool === 5;
+  g.fillText(`${r.t.id} ${r.t.name} · vc ${r.t.vc[0]}–${r.t.vc[1]} m/min`, x, 84);
+  g.fillText(lock ? `n ≈ ${st.tool === 3 ? '80–160' : '125–200'} /min (Anfänger: langsam) · ap ${st.ap}` : `bei Ø${st.d}: n = vc·1000/(π·d) ≈ ${Math.round(r.n)} → ${r.s} /min (${speedCode(r.s)})`, 26, 122);
+  g.fillText(`f ${st.f}${lock ? '' : ' mm/U · ap ' + st.ap + ' mm'}${lock ? '  →  Getriebe ' + (st.tool === 3 ? 'CFK' : 'CHK') : ''}`, 26, 158);
+  g.font = F(400, 19); g.fillStyle = UI.mut; g.fillText('Werte gerundet aus dem üblichen Tabellenbuch-Bereich für S235JR · Rauheit Rt ≈ f²/(8·rε) als Modell', 26, 200);
+  g.restore(); }
+
+// =====================================================================
+// EINGABE
+// =====================================================================
+const rc = new THREE.Raycaster(); const ndc = new THREE.Vector2();
+const KNOBP = { name: 'knob', btn: [] };
+function hitPanel(o, d) { rc.set(o, d); let best = null; for (const P of panels) { const h = rc.intersectObject(P.m)[0]; if (h && (!best || h.distance < best.h.distance)) best = { P, h }; }
+  for (const K of KNOBS) { const h = rc.intersectObjects([K.bdy, K.rot.children[1]])[0]; if (h && (!best || h.distance < best.h.distance)) best = { P: KNOBP, h, b: { id: 'knob:' + K.key }, K }; }
+  if (best && best.K) return best;
+  if (!best) return null; const px = best.h.uv.x * best.P.W, py = (1 - best.h.uv.y) * best.P.H; best.b = best.P.btn.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null; return best; }
+let hovered = null;
+function setHover(r) { const id = r && r.b ? r.P.name + '|' + r.b.id : null; if (id === hovered) return; hovered = id;
+  for (const K of KNOBS) K.bm.emissive.setHex(r && r.K === K ? 0x2a3550 : 0); if (r && r.K) say(`${KNAME[r.K.key]}: ${S[r.K.key]}  (Trigger/Klick = weiter, Grip/Umschalt = zurück)`, 0, 2.5); for (const P of panels) P.hover = r && r.P === P && r.b ? r.b.id : null; drawPult(); }
+function mray(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); rc.setFromCamera(ndc, camera); return [rc.ray.origin.clone(), rc.ray.direction.clone()]; }
+let downAt = null;
+renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; setHover(hitPanel(...mray(e))); });
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; initAudio(); });
+renderer.domElement.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; const r = hitPanel(...mray(e)); if (r && r.b) press(r.K ? r.b.id + ':' + (e.shiftKey ? -1 : 1) : r.b.id); });
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; initAudio(); if (e.code === 'Space') { press('spin'); e.preventDefault(); } if (e.code === 'KeyF') press('feed'); if (e.code === 'KeyL') press('lock'); if (e.code === 'KeyO') press('ober'); if (e.code === 'KeyZ' || e.code === 'KeyY') press('z0'); if (e.code === 'KeyX') press('x0'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+// VR
+const vrBtn = $('vrbtn');
+function updProtBtn() { const n = ABL.liste().length, b = $('protbtn'); b.style.display = n ? '' : 'none'; b.textContent = `Protokolle (${n})`; }
+$('protbtn').onclick = () => { const l = ABL.liste(); if (!l.length) return; const html = l.map(p => ABL.html(p).replace(/^[\s\S]*?<body>|<\/body><\/html>$/g, '')).join('<hr style="page-break-after:always">');
+  ABL.saveFile('Pruefprotokolle_Drehmaschine.html', `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Prüfprotokolle</title><style>body{font:15px/1.4 system-ui,sans-serif;max-width:820px;margin:24px auto}table{border-collapse:collapse;width:100%;margin:10px 0 18px}td,th{border:1px solid #bbb;padding:4px 8px;text-align:left}th{background:#eee}.ok{color:#17803d}.bad{color:#b3261e}.k{color:#666;font-size:13px}</style></head><body>${html}</body></html>`); };
+updProtBtn();
+async function checkVR() { const no = t => { vrBtn.disabled = true; vrBtn.textContent = 'VR nicht verfügbar'; $('vrnote').textContent = t; };
+  if (!('xr' in navigator)) return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.');
+  try { if (await navigator.xr.isSessionSupported('immersive-vr')) { vrBtn.disabled = false; vrBtn.textContent = 'VR starten'; } else no('Auf der Quest 3 im Meta-Browser öffnen.'); } catch (e) { no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); } }
+let xrSession = null;
+async function beginXR(s) { xrSession = s; renderer.xr.setFramebufferScaleFactor(1.2); await renderer.xr.setSession(s); controls.enabled = false; vrBtn.textContent = 'VR beenden'; camera.position.set(0, 0, 0);
+  try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(90)) s.updateTargetFrameRate(90); } catch (e) {}
+  s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; controls.enabled = true; camera.position.set(0.02, 1.52, 0.5); controls.update(); }); }
+vrBtn.onclick = async () => { initAudio(); if (xrSession) return xrSession.end(); try { await beginXR(await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] })); } catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; } };
+checkVR();
+const ctrl = [], m4 = new THREE.Matrix4();
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+for (let k = 0; k < 2; k++) { const c = renderer.xr.getController(k); rig.add(c);
+  const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.6 })); line.scale.z = 1.5; c.add(line); c.userData.line = line;
+  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad; c.userData.prev = []; });
+  c.addEventListener('disconnected', () => { c.userData.gp = null; });
+  c.addEventListener('selectstart', () => { const r = hitPanel(...cray(c)); const gp = c.userData.gp; if (r && r.b) press(r.K ? r.b.id + ':' + (gp && gp.buttons[1] && gp.buttons[1].pressed ? -1 : 1) : r.b.id); });
+  ctrl.push(c); }
+function cray(c) { m4.identity().extractRotation(c.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(m4)]; }
+function stickCrank(c) { const gp = c.userData.gp; const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0; if (Math.hypot(ax, ay) < 0.55) { c.userData.pa = null; return 0; }
+  const a = Math.atan2(ay, ax); if (c.userData.pa == null) { c.userData.pa = a; return 0; } let d = a - c.userData.pa; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; c.userData.pa = a; return d / TAU; }
+function vrInput() { let best = null; const cr = { L: 0, R: 0 }, fine = { L: 1, R: 1 };
+  for (const c of ctrl) { const gp = c.userData.gp; if (!gp) continue; const r = hitPanel(...cray(c)); c.userData.line.scale.z = r ? r.h.distance : 1.5; if (r && (!best || c.userData.hand === 'right')) best = r;
+    const h = c.userData.hand === 'left' ? 'L' : 'R'; cr[h] = stickCrank(c); fine[h] = gp.buttons[1] && gp.buttons[1].pressed ? 0.1 : 1;
+    const bt = gp.buttons.map(b => b && b.pressed), pv = c.userData.prev || [];
+    if (bt[4] && !pv[4]) press(h === 'R' ? 'spin' : 'lock'); if (bt[5] && !pv[5]) press(h === 'R' ? 'feed' : 'ober'); c.userData.prev = bt;
+    const ha = gp.hapticActuators && gp.hapticActuators[0]; const hv = hapt[h === 'L' ? 0 : 1]; if (hv > 0.05) { try { if (ha) ha.pulse(Math.min(1, hv), 30); else if (gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: 30, strongMagnitude: Math.min(1, hv), weakMagnitude: Math.min(1, hv) }); } catch (e) {} } }
+  hapt = [hapt[0] * 0.5, hapt[1] * 0.5]; setHover(best);
+  return { L: cr.L * fine.L, R: cr.R * fine.R }; }
+
+// Ton (einfach): Spindelbrummen + Schnittgeräusch
+let AC = null, osc, og, ng;
+function initAudio() { if (AC) return; try { AC = new AudioContext(); osc = AC.createOscillator(); osc.type = 'sawtooth'; og = AC.createGain(); og.gain.value = 0; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; osc.connect(lp); lp.connect(og); og.connect(AC.destination); osc.start();
+  const buf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ns = AC.createBufferSource(); ns.buffer = buf; ns.loop = true; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3200; bp.Q.value = 2; ng = AC.createGain(); ng.gain.value = 0; ns.connect(bp); bp.connect(ng); ng.connect(AC.destination); ns.start(); } catch (e) { AC = null; } }
+function audio() { if (!AC) return; const n = nNow(); osc.frequency.setTargetAtTime(40 + n / 15, AC.currentTime, 0.2); og.gain.setTargetAtTime(n ? 0.035 : 0, AC.currentTime, 0.3); ng.gain.setTargetAtTime(S.cutting > 0 ? 0.05 : 0, AC.currentTime, 0.05); }
+
+// =====================================================================
+// SCHLEIFE
+// =====================================================================
+const clock = new THREE.Clock(); let rebuildT = 0, uiT = 0, wB = 0, wP = 0, wO = 0, wT = 0;
+const tmp = new THREE.Vector3();
+function update(dt, cr) {
+  T += dt; const t = TOOLS[S.tool]; S.cutting = Math.max(0, S.cutting - dt);
+  // Kurbeln
+  let kL = cr ? cr.L : 0, kR = cr ? cr.R : 0; const fineK = keys.ShiftLeft || keys.ShiftRight ? 0.1 : 1;
+  if (keys.ArrowLeft) kL += dt * fineK; if (keys.ArrowRight) kL -= dt * fineK; if (keys.ArrowUp) kR += dt * fineK; if (keys.ArrowDown) kR -= dt * fineK;
+  if (kL) { if (t.kind === 'drill') { wT += kL * TAU; move({ zp: -kL * HW.pinole }, dt); }
+    else if (S.lock) { if (T - (S._lw || 0) > 3) { S._lw = T; say('Schlossmutter ist zu – der Bettschlitten läuft mit der Leitspindel.', 1); } }
+    else if (S.ober) { wO += kL * TAU; move({ s: kL * HW.ober }, dt); }
+    else { wB += kL * TAU; move({ zc: -kL * HW.bett }, dt); } }
+  if (kR && t.kind !== 'drill') { wP += kR * TAU; move({ xc: -kR * HW.plan }, dt); }
+  // Zugspindel / Leitspindel
+  const n = nNow();
+  if (S.feed && n) { const v = fSet() * (S.feedDir === 'L' ? 1 : 1 / 3) * n / 60 * dt; if (S.feedDir === 'L') { wB += dirSgn() * v / HW.bett * TAU; if (!move({ zc: -dirSgn() * v }, dt)) S.feed = false; } else { wP += v / HW.plan * TAU; if (!move({ xc: -v }, dt)) S.feed = false; } }
+  if (S.lock && n) { const v = pSet() * n / 60 * dt; wB += dirSgn() * v / HW.bett * TAU; if (!move({ zc: -dirSgn() * v }, dt)) S.lock = false; if (tipOf(S).z < -60) { S.lock = false; say('Schlossmutter automatisch geöffnet (Wegende).', 1); } }
+  // Drehung
+  S.ang += Math.min(n / 60, 3.2) * TAU * dt; partGrp.rotation.x = S.ang; chuck.rotation.x = S.ang;
+  // Visuals Werkzeug / Schlitten
+  const p = tipOf(S); toolMeshes.forEach((m, k) => m.visible = k === S.tool);
+  const inner = t.kind === 'in' || t.kind === 'thrI', drill = t.kind === 'drill';
+  if (!drill) { toolGrp.position.set(p.z * MM, AXY, AXZ + p.x * MM); }
+  const post = drill ? [10, 120] : t.post; const pz = drill ? S.zc : p.z, px = drill ? 60 : p.x;
+  const wx = (pz + post[0]) * MM, wz = AXZ + (px + post[1]) * MM; postGrp.position.set(wx, AXY + 0.012, wz); postGrp.rotation.y = 0;
+  carr.position.x = wx; cross.position.z = wz + 0.04; top.position.set(0, 1.022, -0.02); top.rotation.y = -S.alpha * DEG;
+  wheelB.rotation.z = -wB; wheelP.rotation.z = -wP; wheelO.rotation.z = -wO; tailWheel.rotation.x = wT;
+  // Reitstock
+  const tx = drill ? 0.38 : 0.56; tail.position.x += (tx - 0.12 - tail.position.x) * Math.min(1, dt * 4);
+  const bodyL = tail.position.x + 0.12 - 0.12; const qEnd = drill ? (S.zp + 145 + 25) * MM : bodyL - 0.06; const qL = Math.max(0.02, bodyL - qEnd); quill.scale.x = qL; quill.position.x = bodyL - qL / 2;
+  drillGrp.position.x = S.zp * MM; drillGrp.visible = drill; toolGrp.visible = !drill;
+  // Späne
+  if (chipAcc > 0.5) { chipAcc = Math.min(chipAcc, 6); while (chipAcc > 0.5) { chipAcc -= 0.5; tmp.set(p.z * MM, AXY + 0.003, AXZ + p.x * MM); spawnChip(tmp, Math.PI * 2 * p.x * n / 1000 > 120); } }
+  if (PHYS.ok) { if (carrBody) carrBody.setNextKinematicTranslation({ x: carr.position.x, y: 0.97, z: AXZ + 0.02 }); PHYS.step(dt); }
+  for (let k = 0; k < CHIPS; k++) { const c = chips[k], bd = chipBody[k];
+    if (bd) { c.live -= dt; if (c.live <= 0) { PHYS.remove(bd); chipBody[k] = null; dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); } else { const tr = bd.translation(), q = bd.rotation(); dummy.position.set(tr.x, tr.y, tr.z); dummy.quaternion.set(q.x, q.y, q.z, q.w); dummy.scale.setScalar(MM); } dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); continue; }
+    if (c.live > 0) { c.live -= dt; c.v.y -= 9.81 * dt * 0.6; c.p.addScaledVector(c.v, dt); if (c.p.y < 0.72) { c.p.y = 0.72; c.v.set(0, 0, 0); } c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; dummy.position.copy(c.p); dummy.rotation.copy(c.r); dummy.scale.setScalar(c.live > 0.3 ? MM : 0); } else { dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); }
+    dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); } chipMesh.instanceMatrix.needsUpdate = true;
+  // Werkstück neu aufbauen (gedrosselt)
+  rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.1; drawDRO(); drawLupe(); let ch = false; for (const k of ABL.tick()) { stepDone[k] = true; ch = true; say(`Schritt ${k + 1} erledigt: ${STEPS[k].t}`, 0, 3); } if (ch || S.view === 'pruef') drawPlan(); }
+  audio();
+}
+
+// ---------- Brillenansicht (?stereo=1) ----------
+const eyeCam = new THREE.PerspectiveCamera(92, 1, 0.01, 50);
+function renderStereo() { const W = renderer.domElement.width, H = renderer.domElement.height; renderer.setScissorTest(true);
+  const head = new THREE.Vector3(+(Q.get('hx') || 0), +(Q.get('hy') || 1.55), +(Q.get('hz') || 0.05)), look = new THREE.Vector3(+(Q.get('lx') || 0), +(Q.get('ly') || 1.15), +(Q.get('lz') || -0.42));
+  for (const e of [-1, 1]) { eyeCam.position.copy(head); eyeCam.lookAt(look); eyeCam.updateMatrixWorld(); const right = new THREE.Vector3(1, 0, 0).applyQuaternion(eyeCam.quaternion);
+    eyeCam.position.addScaledVector(right, e * 0.032); eyeCam.aspect = (W / 2) / H; eyeCam.updateProjectionMatrix();
+    const x0 = e < 0 ? 0 : W / 2; renderer.setViewport(x0, 0, W / 2, H); renderer.setScissor(x0, 0, W / 2, H); renderer.render(scene, eyeCam); }
+  renderer.setScissorTest(false); }
+
+// ---------- Vorführ-Zustände für Bilder (?demo=…) ----------
+function demo(kind) {
+  if (WP === 'welle') { const up = { roh: -1, plan: 0, schrupp: 1, fertig: 4 }[kind] ?? -1;
+    for (let i = 0; i < NZ; i++) { const z = zOf(i); if (z > 0 && up >= 0) { R[i] = 0; continue; }
+      if (up >= 1 && z > -78) { R[i] = Math.min(R[i], targetRW(z) + 0.5, z > -24 ? 10.5 : 99); cutO[i] = 1; rgO[i] = 8; }
+      if (up >= 4 && z > -78) { R[i] = targetRW(z); rgO[i] = 2; if (z > -20) { tipO[i] = 9.08; pO[i] = 1.5; } }
+      if (up >= 0) cutO[i] = cutO[i] || (z > -1 ? 1 : 0); }
+    partDirty = true; STEPS.forEach((st, k) => stepDone[k] = st.chk()); ABL.sync(stepDone); return; }
+  const upto = { roh: -1, plan: 0, schrupp: 3, fertig: 8 }[kind] ?? -1;
+  for (let i = 0; i < NZ; i++) { const z = zOf(i); if (z > 0 && upto >= 0) { R[i] = 0; Ri[i] = 0; continue; }
+    if (upto >= 1 && z > -30 - 4.2) { Ri[i] = Math.max(Ri[i], z > -30 ? 7 : Math.max(0, 7 - (-30 - z) * 1.664)); cutI[i] = 1; }
+    if (upto >= 2 && z > -6) { Ri[i] = 10; }
+    if (upto >= 3 && z > -80) { R[i] = Math.min(R[i], targetR(z) + 0.5); cutO[i] = 1; rgO[i] = 8; if (z <= -21 && z > -40) R[i] = Math.min(R[i], 21.5); if (z <= -40 && z > -70) R[i] = Math.min(R[i], 24.5); }
+    if (upto >= 8 && z > -80) { R[i] = targetR(z); rgO[i] = 2; if (z > -21) { tipO[i] = 14.08; pO[i] = 1.5; } if (z <= -6 && z > -22) { tipI[i] = 8.0; pI[i] = 2; } }
+    if (upto >= 0) { cutO[i] = cutO[i] || (z > -1 ? 1 : 0); } }
+  partDirty = true; STEPS.forEach((st, k) => stepDone[k] = st.chk()); ABL.sync(stepDone);
+}
+resetPart(); if (Q.has('demo')) demo(Q.get('demo'));
+if (Q.has('tool')) { S.tool = +Q.get('tool'); const t = TOOLS[S.tool]; if (t.kind === 'in' || t.kind === 'thrI') S.xc = 4; }
+if (Q.has('z')) S.zc = +Q.get('z'); if (Q.has('x')) S.xc = +Q.get('x') / 2; if (Q.has('zp')) S.zp = +Q.get('zp'); if (Q.has('spin')) S.spin = true; if (Q.has('alpha')) S.alpha = +Q.get('alpha'); if (Q.has('half')) S.half = true; if (Q.has('lupe')) S.lupe = +Q.get('lupe'); if (Q.has('view')) S.view = Q.get('view');
+applyClip(); buildPart(); drawAll(); drawTech();
+if (document.fonts) document.fonts.ready.then(() => { drawAll(); drawTech(); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+if (Q.has('warm')) { for (let i = 0; i < +Q.get('warm'); i++) update(1 / 30, null); }
+// Test-Hook: automatisch kurbeln (?auto=…)
+window.__cut = cutEval; window.__tg = toolGrp; window.__THREE = THREE; window.__panels = panels; window.__TOOLS = TOOLS; window.__S = S; window.__msg = () => msg.t; window.__move = move; window.__update = update; window.__press = press; window.__R = R; window.__hapt = () => hapt; window.__renderer = renderer; window.__Ri = Ri; window.__tip = tipOf; window.__steps = stepDone; window.__abl = ABL; window.__knob = (k, d = 1) => turnKnob(k, d); window.__S2 = () => ({ n: nSet(), f: fSet(), p: pSet(), code: gcode() }); window.__phys = PHYS; window.__chips = n => { for (let i = 0; i < n; i++) spawnChip(new THREE.Vector3(-0.08 + Math.random() * 0.02, AXY + 0.003, AXZ + 0.024), i % 2); };
+// =====================================================================
+// VR-BAUSTEIN „Leistung“ v1 (2026-12-08) – für three.js-WebXR-Apps auf der Quest
+// Einbinden: Inhalt in die App kopieren (Einzeldatei) und
+//   import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// Quelle der Regeln: Meta „WebXR Performance Best Practices“ und „Fixed Foveated Rendering“.
+// =====================================================================
+
+// 1) Statische Kleinteile zusammenfassen: Kinder-Meshes einer Gruppe mit gleichem Material
+//    werden zu EINEM Mesh (weniger Draw-Calls). Die Gruppe selbst darf sich weiter bewegen.
+//    Nicht angefasst: Meshes mit Textur, Transparenz, userData.keep, eigenen Kindern.
+function mergeStatic(root) {
+  let saved = 0;
+  const key = m => [m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.type, m.color && m.color.getHex(), m.emissive && m.emissive.getHex(), m.metalness, m.roughness, m.side, m.flatShading, m.vertexColors].join('|');
+  const groups = []; root.traverse(o => { if (o.isGroup || o === root) groups.push(o); });
+  for (const g of groups) {
+    const buckets = new Map();
+    for (const c of g.children) {
+      if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh || c.children.length || c.userData.keep || c.userData.pick) continue;
+      const m = c.material; if (Array.isArray(m) || (m.map && !m.userData.tiled) || m.transparent || m.alphaTest > 0 || m.clippingPlanes) continue;
+      const k = key(m); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(c);
+    }
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const geos = list.map(c => { c.updateMatrix(); let geo = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); for (const n of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(n)) geo.deleteAttribute(n); return geo.applyMatrix4(c.matrix); });
+      const merged = mergeGeometries(geos, false); if (!merged) continue;
+      const mm = new THREE.Mesh(merged, list[0].material); mm.name = 'merged'; mm.castShadow = list[0].castShadow; mm.receiveShadow = list[0].receiveShadow;
+      list.forEach(c => { g.remove(c); c.geometry.dispose(); }); g.add(mm); saved += list.length - 1;
+    }
+  }
+  return saved;
+}
+
+// 2) Brillen-Einstellungen beim Sitzungsstart: Foveation (Rand etwas gröber, Mitte scharf).
+//    0 = aus, 1 = stark. Text an den Rändern bleibt bei 0,3 gut lesbar.
+function questTuning(renderer, { foveation = 0.3 } = {}) { renderer.xr.setFoveation(foveation); }
+
+// 3) Leistungsanzeige in der Brille (nur mit ?perf=1): Bilder/s und Draw-Calls je Bild.
+//    Hängt als kleines Schild unter das Blickfeld. Grün ab 70 fps, gelb ab 60, sonst rot.
+function perfHud(renderer, camera, scene) {
+  if (!new URLSearchParams(location.search).has('perf')) return () => {};
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.04), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false }));
+  hud.renderOrder = 999; hud.position.set(0, -0.12, -0.5); camera.add(hud); if (!camera.parent) scene.add(camera);
+  renderer.info.autoReset = false; let n = 0, acc = 0, last = performance.now(), calls = 0;
+  return () => { const now = performance.now(); acc += now - last; last = now; n++; calls = renderer.info.render.calls; renderer.info.reset();
+    if (acc < 500) return; const fps = n * 1000 / acc; n = 0; acc = 0;
+    x.fillStyle = 'rgba(0,0,0,0.7)'; x.fillRect(0, 0, 256, 64); x.font = '600 26px monospace'; x.fillStyle = fps >= 70 ? '#7ee08a' : fps >= 60 ? '#ffd166' : '#ff6b6b';
+    x.fillText(`${fps.toFixed(0)} fps`, 12, 28); x.fillStyle = '#ddd'; x.font = '20px monospace'; x.fillText(`${calls} Draw-Calls`, 12, 54); t.needsUpdate = true; };
+}
+
+const __saved = [body, chuck, tail, carr, postGrp].reduce((a, g) => a + mergeStatic(g), 0); console.log('Leistung: ' + __saved + ' Draw-Calls je Auge eingespart');
+questTuning(renderer, { foveation: 0.3 }); const __perf = perfHud(renderer, camera, scene);
+if (REAL) { for (const g of [body, chuck, tail, carr, postGrp, partGrp]) g.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = g === body || g === carr || g === tail; } });
+  floor.receiveShadow = true; }
+let __shK = '', __shT = 0;
+function shadowTick(dt) { if (!REAL) return; __shT -= dt; if (__shT > 0) return; __shT = 0.25; const k = [carr.position.x, cross.position.z, tail.position.x, quill.scale.x].map(v => v.toFixed(3)).join(); if (k !== __shK) { __shK = k; renderer.shadowMap.needsUpdate = true; window.__shN = (window.__shN || 0) + 1; window.__shLast = k; } }
+renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); let cr = null; if (renderer.xr.isPresenting) cr = vrInput(); else controls.update(); update(dt, cr); shadowTick(dt);
+  if (STEREO) renderStereo(); else renderer.render(scene, camera); __perf(); });
+window.__ready = true;
+</script>
+</body></html>
