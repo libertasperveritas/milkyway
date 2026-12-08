@@ -1,0 +1,36 @@
+name: Drehmaschine-APK (unsigniert)
+on:
+  push:
+    branches: [apk-drehmaschine]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build release (unsigniert)
+        working-directory: projekt
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          ls -la app/build/outputs/apk/release/
+      - name: Signierwerkzeug aus dem Android-SDK des Runners
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "$BT"
+          mkdir out
+          cp projekt/app/build/outputs/apk/release/app-release-unsigned.apk out/
+          cp "$BT/lib/apksigner.jar" out/
+          cp "$BT/zipalign" out/
+          ldd "$BT/zipalign" || true
+          sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drehmaschine-unsigned
+          path: out/
