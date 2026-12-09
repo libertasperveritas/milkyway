@@ -531,7 +531,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { when: o.when, s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let cubeD, cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -638,8 +638,22 @@ function updateCw(ls) { // Rauszoomen: Punktwolke um die Sonne -> Faden (cw1) ->
   const e = [[lg(1 / 2.5e8), lg(1 / 8e8), lg(1 / 1.5e9), lg(1 / 4e9)], [lg(1 / 1.5e9), lg(1 / 4e9), lg(1 / 5e9), lg(1 / 1.5e10)], [lg(1 / 2.5e9), lg(1 / 8e9), 1, 1]];
   for (let k = 0; k < 3; k++) { if (!cwPts[k]) continue; const a = sstep(e[k][0], e[k][1], ls) * (k < 2 ? 1 - sstep(e[k][2], e[k][3], ls) : 1); cwMat[k].uniforms.uAlpha.value = a; cwPts[k].visible = a > 0.005; }
 }
+function buildCubeShell() { // nahtloses Würfelpanorama (Beobachter im Netz, aus 3D-Teilchen gerendert): keine Kacheln, keine Pole
+  const urls = cubeD.map((c) => URL.createObjectURL(new Blob([c.raw], { type: 'image/jpeg' })));
+  new THREE.CubeTextureLoader().load(urls, (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.ShaderMaterial({ uniforms: { uTex: { value: tex }, uOp: { value: 0 }, uS: { value: 1 }, uD0: { value: new THREE.Vector3(0, 0, -1) } }, transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,
+      vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform samplerCube uTex; uniform float uOp; uniform float uS; uniform vec3 uD0; varying vec3 vD;\n' +
+        'void main(){ vec3 d = normalize(vD); vec3 P = uD0 + (d - uD0) * uS; vec3 c = textureCube(uTex, vec3(-P.x, P.y, P.z)).rgb;\n' +
+        'gl_FragColor = vec4(c, uOp);\n#include <colorspace_fragment>\n}' });
+    webShell = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), mat); webShell.userData.cube = true;
+    webShell.renderOrder = -8; webShell.frustumCulled = false; webShell.visible = false; scene.add(webShell);
+  });
+}
 function buildWebImg() {
   webLayers = [];
+  if (cubeD && cubeD.every(Boolean)) { buildCubeShell(); return; }
   if (webImgF) new THREE.TextureLoader().load(URL.createObjectURL(new Blob([webImgF.raw], { type: 'image/jpeg' })), (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;  tex.repeat.set(4, 2); tex.anisotropy = 4;
     // Dreiebenen-Projektion statt Kugel-UV: keine Pole, keine Scheibe oben/unten
@@ -658,7 +672,7 @@ function updateWebImg() {
   if (webShell) { // Hülle um den Betrachter: Fädenstruktur in alle Richtungen (gespiegelt gekachelt), schwach hinter allem
     // fließendes Rauszoomen: erst wenige große Fäden, die beim Rausfliegen immer feiner werden (Muster schrumpft), Deckkraft wächst mit
     const q = Math.min(1, Math.max(0, (-9.4 - lg(nav.scale)) / 0.7)), b = 0.6 * sstep(0, 0.8, q);
-    webShell.material.uniforms.uS.value = 0.25 * Math.pow(1.7 / 0.25, q); webShell.material.uniforms.uOp.value = b; webShell.visible = b > 0.004;
+    webShell.material.uniforms.uS.value = webShell.userData.cube ? 0.3 * Math.pow(1 / 0.3, q) : 0.25 * Math.pow(1.7 / 0.25, q); webShell.material.uniforms.uOp.value = b; webShell.visible = b > 0.004;
     if (webShell.visible) { (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(webShell.position); webShell.material.uniforms.uD0.value.copy(nav.anchor).sub(webShell.position).normalize(); } // Muster hängt an der Punktwolke: zoomt um ihre Richtung
   }
 }
@@ -1638,5 +1652,5 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
