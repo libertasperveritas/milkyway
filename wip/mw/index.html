@@ -420,7 +420,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 19'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 20'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -530,7 +530,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { when: o.when, s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -620,18 +620,27 @@ function webWindow() {
 }
 function buildWebImg() {
   webLayers = []; const grp = new THREE.Group(); grp.visible = false; scene.add(grp); webImg = grp;
-  [webImgD, webImg2D, webImg3D].forEach((dd, i) => {
+  if (webImgF) new THREE.TextureLoader().load(URL.createObjectURL(new Blob([webImgF.raw], { type: 'image/jpeg' })), (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping; tex.repeat.set(4, 2); tex.anisotropy = 4;
+    webShell = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+    webShell.renderOrder = -8; webShell.frustumCulled = false; webShell.visible = false; scene.add(webShell);
+  });
+  [webImgF || webImgD, webImg2D, webImg3D].forEach((dd, i) => {
     if (!dd) return;
     const url = URL.createObjectURL(new Blob([dd.raw], { type: 'image/jpeg' }));
     new THREE.TextureLoader().load(url, (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, alphaMap: i ? webWindow() : null }));
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, alphaMap: webWindow() }));
       m.renderOrder = -6 + i; m.frustumCulled = false; m.userData.f = WEB_F[i]; grp.add(m); webLayers[i] = m;
     });
   });
 }
 // Das Fädenbild liegt HINTER den Messpunkten (SDSS + Netz). Beim Rausfliegen wächst es aus dem Haufen (Nahaufnahme) zum ganzen Netz; die Punkte bleiben darüber sichtbar.
 function updateWebImg() {
+  if (webShell) { // Hülle um den Betrachter: Fädenstruktur in alle Richtungen (gespiegelt gekachelt), schwach hinter allem
+    const b = 0.4 * sstep(lg(1 / 4e8), lg(1 / 1.5e9), lg(nav.scale)); webShell.material.opacity = b; webShell.visible = b > 0.004;
+    if (webShell.visible) (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(webShell.position);
+  }
   if (!webImg || !webLayers[0]) return;
   const a = 0.95 * sstep(lg(1 / 1.5e8), lg(1 / 6e8), lg(nav.scale));
   webImg.visible = a > 0.004; if (!webImg.visible) return;
@@ -1623,5 +1632,5 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
