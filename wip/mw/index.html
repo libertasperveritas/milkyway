@@ -283,7 +283,8 @@ async function fetchBytes(url, onProgress) {
 function columns(meta, buf) {
   if (meta.raw) return { raw: new Uint8Array(buf) };
   const n = meta.count, cols = {};
-  meta.columns.forEach((c, k) => { cols[c.name] = c.type === 'u32' ? new Uint32Array(buf, k * n * 4, n) : new Float32Array(buf, k * n * 4, n); });
+  let off = 0; // fortlaufender Byteversatz (f32/u32 = 4, u16 = 2, u8 = 1 Byte pro Wert)
+  meta.columns.forEach((c) => { const T = { u32: Uint32Array, u16: Uint16Array, u8: Uint8Array }[c.type] || Float32Array; cols[c.name] = new T(buf, off, n); off += n * T.BYTES_PER_ELEMENT; });
   return { n, cols };
 }
 async function loadAll() {
@@ -1602,7 +1603,7 @@ function frame() {
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
     for (const L of labels) {
-      const on = (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1] && (!L.ir || irFade > 0.5) && (!L.when || L.when()); L.s.visible = on; if (!on) continue;
+      const on = s > 1 / 6e8 && (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1] && (!L.ir || irFade > 0.5) && (!L.when || L.when()); L.s.visible = on; if (!on) continue;
       v3.copy(L.pc).multiplyScalar(s).add(world.position);
       const d = v3.distanceTo(camW); const h = Math.max(1e-4, d * L.ang); L.s.position.copy(v3); L.s.scale.set(h * L.aspect, h, 1);
     }
