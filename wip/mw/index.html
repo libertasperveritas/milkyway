@@ -285,7 +285,7 @@ function columns(meta, buf) {
   const n = meta.count, cols = {};
   let off = 0; // fortlaufender Byteversatz (f32/u32 = 4, u16 = 2, u8 = 1 Byte pro Wert)
   meta.columns.forEach((c) => { const T = { u32: Uint32Array, u16: Uint16Array, u8: Uint8Array }[c.type] || Float32Array; cols[c.name] = new T(buf, off, n); off += n * T.BYTES_PER_ELEMENT; });
-  return { n, cols };
+  return { n, cols, meta };
 }
 async function loadAll() {
   const embMeta = document.getElementById('embedded-meta');
@@ -531,7 +531,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { when: o.when, s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -619,6 +619,25 @@ function webWindow() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = Math.round(255 * f((x + 0.5) / N) * f((y + 0.5) / N)), o = (y * N + x) * 4; id.data[o] = id.data[o + 1] = id.data[o + 2] = v; id.data[o + 3] = 255; }
   g.putImageData(id, 0, 0); webWin = new THREE.CanvasTexture(c); return webWin;
 }
+// 3D-Punktwolken des kosmischen Netzes (eigener N-Körper-Lauf, Modell): cw1 Faden, cw2 Knoten, cw3 ganzes Netz als Hülle. Ursprung = Mitte des Fadens = Mitte der Punktwolke um die Sonne.
+const CW_R = [5.0e8, 2.2e9, 9.5e9]; // Radius der Stufen in pc (Darstellungsmaßstab, passt ineinander)
+function buildCw() {
+  cwD.forEach((cd, k) => {
+    if (!cd) return; const n = cd.n, c = cd.cols, ext = cd.meta && cd.meta.ext ? cd.meta.ext : 2 * [8, 35, 150][k], Rp = CW_R[k], f = Rp / (ext / 2), g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      P[i * 3] = ((c.x[i] / 65535 - 0.5) * ext) * f + SUN.x; P[i * 3 + 1] = ((c.y[i] / 65535 - 0.5) * ext) * f + SUN.y; P[i * 3 + 2] = ((c.z[i] / 65535 - 0.5) * ext) * f + SUN.z;
+      const t = Math.min(1, Math.max(0, c.d[i] / 255)), a = c.a[i] / 255;
+      const x = t, r = x < 0.4 ? [0.10 + 0.81 * x, 0.04 + 0.2 * x, 0.30 + 0.5 * x] : x < 0.75 ? [0.46 + 1.43 * (x - 0.4), 0.12 + 0.86 * (x - 0.4), 0.50 - 0.57 * (x - 0.4)] : [0.96 + 0.16 * (x - 0.75), 0.42 + 2 * (x - 0.75), 0.30 + 1.6 * (x - 0.75)];
+      C[i * 3] = r[0]; C[i * 3 + 1] = r[1]; C[i * 3 + 2] = r[2]; S[i] = Rp * (0.006 + 0.008 * t); A[i] = (0.03 + 0.5 * t * t) * a;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
+    const m = objMat.clone(); m.uniforms.uMaxPx.value = 5; const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -3; pts.visible = false; helio.add(pts); cwPts[k] = pts; cwMat[k] = m;
+  });
+}
+function updateCw(ls) { // Rauszoomen: Punktwolke um die Sonne -> Faden (cw1) -> Knoten (cw2) -> ganzes Netz (cw3)
+  const e = [[lg(1 / 2.5e8), lg(1 / 8e8), lg(1 / 1.5e9), lg(1 / 4e9)], [lg(1 / 1.5e9), lg(1 / 4e9), lg(1 / 6e9), lg(1 / 1.6e10)], [lg(1 / 6e9), lg(1 / 1.6e10), 1, 1]];
+  for (let k = 0; k < 3; k++) { if (!cwPts[k]) continue; const a = sstep(e[k][0], e[k][1], ls) * (k < 2 ? 1 - sstep(e[k][2], e[k][3], ls) : 1); cwMat[k].uniforms.uAlpha.value = a; cwPts[k].visible = a > 0.005; }
+}
 function buildWebImg() {
   webLayers = [];
   if (webImgF) new THREE.TextureLoader().load(URL.createObjectURL(new Blob([webImgF.raw], { type: 'image/jpeg' })), (tex) => {
@@ -644,7 +663,7 @@ function updateWebImg() {
   }
 }
 function buildNG() {
-  if (cosD) buildCos(); if (webImgD) buildWebImg();
+  if (cosD) buildCos(); if (cwD && cwD[0]) { buildCw(); const dc = DESTS.find((x) => x.id === 'cos'); if (dc) dc.scale = 1 / 1.6e10; } else if (webImgD) buildWebImg();
   const { n: n0, cols: c0 } = gxD;
   // Lücken (Zone der Verdunkelung |b|<8°): Modellgalaxien nach dem Bild der Nachbarbreiten (8°–20°), gleiche Entfernung/Helligkeit/Typ. Nicht gekennzeichnet (Doku-Hinweis: Modell).
   const fx = [], fy = [], fz = [], fk = [], fr = [], ft = []; let sd = 12345; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -1590,7 +1609,7 @@ function frame() {
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
     if (dustMat) { dustMat.uniforms.uH.value = Hpx; dustMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 1500), lg(1 / 500), ls)) * sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls); dustPts.visible = dustMat.uniforms.uAlpha.value > 0.005; }
-    ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; if (cosMat) { cosMat.uniforms.uAlpha.value = cA; cosPts.visible = cA > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = cA; sdssPts.visible = cA > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
+    if (cwPts.length) updateCw(ls); ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cwOn = cwPts.length > 0; const cA2 = cA * (cwOn ? 1 - sstep(lg(1 / 6e8), lg(1 / 1.5e9), ls) : 1), sA2 = cA * (cwOn ? 1 - sstep(lg(1 / 3e9), lg(1 / 8e9), ls) : 1); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = sA2; sdssPts.visible = sA2 > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
     modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
     lgMat.uniforms.uDmax.value = 1.2e6 * (1 + 12 * sstep(lg(1 / 2.5e6), lg(1 / 6e6), ls)); lgMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 3000), ls)) * (1 - sstep(lg(1 / 3e6), lg(1 / 2.5e7), ls)); lgPts.visible = lgMat.uniforms.uAlpha.value > 0.005;
     m33Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls); m33Pts.visible = m33Mat.uniforms.uAlpha.value > 0.005;
@@ -1619,5 +1638,5 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
