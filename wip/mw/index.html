@@ -229,7 +229,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
     { id: 'ng', label: 'Nahe Galaxien', focus: () => SUN.clone(), scale: 1 / 1.5e8, vr: [0, -0.1, 1.5], cam: [0.45, 0.35, 1.25],
       title: 'Die Galaxien in unserer Nachbarschaft', text: 'Jeder Punkt ist eine Galaxie, zusammen 43.000 aus dem 2MASS Redshift Survey, im Infrarot gemessen. Die Ringe zeigen 100, 200 und 400 Millionen Lichtjahre um die Sonne. Du erkennst die Haufen (Virgo, Coma, Perseus) und dazwischen Fäden und große Leerräume. Alles bis zum Großen Attraktor gehört zu unserem Superhaufen Laniakea, etwa 500 Millionen Lichtjahre breit. Die Haufen wirken in Blickrichtung gestreckt, weil die Entfernung aus der Rotverschiebung stammt.', src: '2MASS Redshift Survey (Huchra et al. 2012). Entfernung = Rotverschiebung geteilt durch H0 = 70 km/s/Mpc, gerechnet im Ruhesystem der kosmischen Hintergrundstrahlung (Näherung). 19 nahe Galaxien mit gerundeten Literaturentfernungen. Haufen und Laniakea: Literaturwerte (Tully et al. 2014). Farbe: nach Galaxientyp im Katalog.', data: 'beides' },
     { id: 'cos', label: 'Unser Universum', focus: () => SUN.clone(), scale: 1 / 2.0e9, vr: [0, -0.1, 1.5], cam: [0.5, 0.4, 1.2],
-      title: 'Das kosmische Netz: SDSS und Simulation', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz aus Filamenten, Haufen und riesigen Leerräumen. Die grünen Punkte sind 300.000 echte Galaxien aus dem Sloan Digital Sky Survey (SDSS), gemessen bis rund 5,6 Milliarden Lichtjahre. Sie decken nur einen Teil des Himmels ab, das erkennst du an der Keilform. Die violetten bis orangen Punkte außerhalb sind eine Simulation, keine Messung: Sie füllt den Rest des Himmels bis 1,6 Milliarden Lichtjahre mit einem Netz, wie es Großrechner-Simulationen zeigen. Die Entfernung der SDSS-Galaxien stammt aus der Rotverschiebung.', src: 'Grün, gemessen: SDSS DR18 (Spektren, Rotverschiebung 0,02 bis 0,45), Entfernung im flachen ΛCDM mit H0 = 70. Violett/orange, Simulation: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Spektrum. Das Bild im Hintergrund der Punkte (es wächst beim Rausfliegen aus dem Haufen zum ganzen Netz) ist eine eigene Rechnung (Zel\u2019dovich-Kaustiken in zwei Maßstäben, 4 Mio. Teilchen, Farbskala nach Großrechner-Simulationen); kein Millennium- oder TNG-Lauf, keine Messung.', data: 'beides' },
+      title: 'Das kosmische Netz: SDSS und Simulation', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz aus Filamenten, Haufen und riesigen Leerräumen. Die grünen Punkte sind 300.000 echte Galaxien aus dem Sloan Digital Sky Survey (SDSS), gemessen bis rund 5,6 Milliarden Lichtjahre. Sie decken nur einen Teil des Himmels ab, das erkennst du an der Keilform. Die violetten bis orangen Punkte außerhalb sind eine Simulation, keine Messung: Sie füllt den Rest des Himmels bis 1,6 Milliarden Lichtjahre mit einem Netz, wie es Großrechner-Simulationen zeigen. Die Entfernung der SDSS-Galaxien stammt aus der Rotverschiebung.', src: 'Grün, gemessen: SDSS DR18 (Spektren, Rotverschiebung 0,02 bis 0,45), Entfernung im flachen ΛCDM mit H0 = 70. Violett/orange, Simulation: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Spektrum. Die Fädenhülle um dich (sie wächst beim Rausfliegen aus dem Netz heraus) ist eine eigene Rechnung (Zel\u2019dovich-Kaustiken in zwei Maßstäben, 4 Mio. Teilchen, Farbskala nach Großrechner-Simulationen); kein Millennium- oder TNG-Lauf, keine Messung.', data: 'beides' },
     { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y + 200, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
       title: 'Sternenflug durch die Milchstraße', text: 'Mit rund 130 Lichtjahren pro Sekunde geradeaus durch den Bereich, den Gaia vermessen hat: von 9.800 Lichtjahren hinter der Sonne an der Sonne vorbei bis 9.800 Lichtjahre Richtung Zentrum. Rund 19.600 Lichtjahre, der Flug dauert 2 Minuten 30 Sekunden. Die Bahn liegt etwa 650 Lichtjahre über der Scheibe, damit es in Flugrichtung nicht zu hell wird. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne: Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
     { id: 'gcir', label: 'Infrarot-Zentrum', hidden: true, focus: () => new THREE.Vector3(-300, 0, 0), scale: 1 / 500, vr: [0, 0, 1.3], cam: [-3.0, 0.25, 0.01],
@@ -420,7 +420,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 21'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 22'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -619,42 +619,19 @@ function webWindow() {
   g.putImageData(id, 0, 0); webWin = new THREE.CanvasTexture(c); return webWin;
 }
 function buildWebImg() {
-  webLayers = []; const grp = new THREE.Group(); grp.visible = false; scene.add(grp); webImg = grp;
+  webLayers = [];
   if (webImgF) new THREE.TextureLoader().load(URL.createObjectURL(new Blob([webImgF.raw], { type: 'image/jpeg' })), (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping; tex.repeat.set(4, 2); tex.anisotropy = 4;
     webShell = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
     webShell.renderOrder = -8; webShell.frustumCulled = false; webShell.visible = false; scene.add(webShell);
   });
-  [webImgF || webImgD, webImg2D, webImg3D].forEach((dd, i) => {
-    if (!dd) return;
-    const url = URL.createObjectURL(new Blob([dd.raw], { type: 'image/jpeg' }));
-    new THREE.TextureLoader().load(url, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, alphaMap: webWindow() }));
-      m.renderOrder = -6 + i; m.frustumCulled = false; m.userData.f = WEB_F[i]; grp.add(m); webLayers[i] = m;
-    });
-  });
 }
 // Das Fädenbild liegt HINTER den Messpunkten (SDSS + Netz). Beim Rausfliegen wächst es aus dem Haufen (Nahaufnahme) zum ganzen Netz; die Punkte bleiben darüber sichtbar.
 function updateWebImg() {
   if (webShell) { // Hülle um den Betrachter: Fädenstruktur in alle Richtungen (gespiegelt gekachelt), schwach hinter allem
-    const b = 0.4 * sstep(lg(1 / 6e8), lg(1 / 2e9), lg(nav.scale)); webShell.material.opacity = b; webShell.visible = b > 0.004;
+    const b = 0.7 * sstep(lg(1 / 4e8), lg(1 / 2e9), lg(nav.scale)); webShell.material.opacity = b; webShell.visible = b > 0.004;
     if (webShell.visible) (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(webShell.position);
   }
-  if (!webImg || !webLayers[0]) return;
-  const a = 0.95, ls = lg(nav.scale), grow = [sstep(lg(1 / 2e8), lg(1 / 1.2e9), ls), sstep(lg(1 / 1e8), lg(1 / 5e8), ls), sstep(lg(1 / 2.5e7), lg(1 / 2e8), ls)]; // erst feine Nahaufnahme, dann Fäden, dann ganzes Netz
-  webImg.visible = grow[2] > 0.004; if (!webImg.visible) return;
-  const vr = renderer.xr.isPresenting, ws = WEB_W * nav.scale * (vr ? 1.67 : 1); // Bildbreite in m
-  const fade = [1, 1 - sstep(0.2, 0.4, ws * WEB_F[1]), 1 - sstep(0.14, 0.3, ws * WEB_F[2])];
-  // L2/L3 blenden NACH AUSSEN aus (sind Nahaufnahmen), L1 bleibt; fruehe Phase: Nahaufnahme sichtbar
-  const ox = (WEB_NODE[0] - 0.5) * ws, oy = -(WEB_NODE[1] - 0.5) * ws * 0.75;
-  webLayers.forEach((m, i) => {
-    if (!m) return; const s = ws * m.userData.f / 1.6;
-    { const c = 1 - grow[0]; m.position.set((i ? ox : 0) - ox * c, (i ? oy : 0) - oy * c, 0); } m.scale.set(s, s, 1);
-    m.material.opacity = a * fade[i] * grow[i]; m.visible = m.material.opacity > 0.004;
-  });
-  webImg.position.copy(nav.anchor);
-  const cp = new THREE.Vector3(); (vr ? renderer.xr.getCamera() : camera).getWorldPosition(cp); if (vr) cp.y = webImg.position.y; webImg.lookAt(cp);
 }
 function buildNG() {
   if (cosD) buildCos(); if (webImgD) buildWebImg();
