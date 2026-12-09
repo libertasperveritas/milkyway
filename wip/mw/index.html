@@ -421,7 +421,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 26'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 27'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -620,22 +620,22 @@ function webWindow() {
   g.putImageData(id, 0, 0); webWin = new THREE.CanvasTexture(c); return webWin;
 }
 // 3D-Punktwolken des kosmischen Netzes (eigener N-Körper-Lauf, Modell): cw1 Faden, cw2 Knoten, cw3 ganzes Netz als Hülle. Ursprung = Mitte des Fadens = Mitte der Punktwolke um die Sonne.
-const CW_R = [5.0e8, 2.2e9, 9.5e9]; // Radius der Stufen in pc (Darstellungsmaßstab, passt ineinander)
+const CW_R = [5.0e8, 2.08e9, 6.25e9]; // Radius der Stufen in pc (Darstellungsmaßstab, passt ineinander)
 function buildCw() {
   cwD.forEach((cd, k) => {
-    if (!cd) return; const n = cd.n, c = cd.cols, ext = cd.meta && cd.meta.ext ? cd.meta.ext : 2 * [8, 35, 150][k], Rp = CW_R[k], f = Rp / (ext / 2), g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
+    if (!cd) return; const n = cd.n, c = cd.cols, ext = cd.meta.ext, Rp = CW_R[k], f = Rp / cd.meta.R, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       P[i * 3] = ((c.x[i] / 65535 - 0.5) * ext) * f + SUN.x; P[i * 3 + 1] = ((c.y[i] / 65535 - 0.5) * ext) * f + SUN.y; P[i * 3 + 2] = ((c.z[i] / 65535 - 0.5) * ext) * f + SUN.z;
       const t = Math.min(1, Math.max(0, c.d[i] / 255)), a = c.a[i] / 255;
       const x = t, r = x < 0.4 ? [0.10 + 0.81 * x, 0.04 + 0.2 * x, 0.30 + 0.5 * x] : x < 0.75 ? [0.46 + 1.43 * (x - 0.4), 0.12 + 0.86 * (x - 0.4), 0.50 - 0.57 * (x - 0.4)] : [0.96 + 0.16 * (x - 0.75), 0.42 + 2 * (x - 0.75), 0.30 + 1.6 * (x - 0.75)];
-      C[i * 3] = r[0]; C[i * 3 + 1] = r[1]; C[i * 3 + 2] = r[2]; S[i] = Rp * (0.006 + 0.008 * t); A[i] = (0.03 + 0.5 * t * t) * a;
+      C[i * 3] = r[0]; C[i * 3 + 1] = r[1]; C[i * 3 + 2] = r[2]; S[i] = Rp * (0.0025 + 0.0035 * t) * [1.0, 1.1, 0.8][k]; A[i] = (0.02 + 0.35 * t * t) * a * [1, 0.8, 0.5][k];
     }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
     const m = objMat.clone(); m.uniforms.uMaxPx.value = 5; const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -3; pts.visible = false; helio.add(pts); cwPts[k] = pts; cwMat[k] = m;
   });
 }
 function updateCw(ls) { // Rauszoomen: Punktwolke um die Sonne -> Faden (cw1) -> Knoten (cw2) -> ganzes Netz (cw3)
-  const e = [[lg(1 / 2.5e8), lg(1 / 8e8), lg(1 / 1.5e9), lg(1 / 4e9)], [lg(1 / 1.5e9), lg(1 / 4e9), lg(1 / 6e9), lg(1 / 1.6e10)], [lg(1 / 6e9), lg(1 / 1.6e10), 1, 1]];
+  const e = [[lg(1 / 2.5e8), lg(1 / 8e8), lg(1 / 1.5e9), lg(1 / 4e9)], [lg(1 / 1.5e9), lg(1 / 4e9), lg(1 / 5e9), lg(1 / 1.5e10)], [lg(1 / 2.5e9), lg(1 / 8e9), 1, 1]];
   for (let k = 0; k < 3; k++) { if (!cwPts[k]) continue; const a = sstep(e[k][0], e[k][1], ls) * (k < 2 ? 1 - sstep(e[k][2], e[k][3], ls) : 1); cwMat[k].uniforms.uAlpha.value = a; cwPts[k].visible = a > 0.005; }
 }
 function buildWebImg() {
@@ -657,13 +657,13 @@ function buildWebImg() {
 function updateWebImg() {
   if (webShell) { // Hülle um den Betrachter: Fädenstruktur in alle Richtungen (gespiegelt gekachelt), schwach hinter allem
     // fließendes Rauszoomen: erst wenige große Fäden, die beim Rausfliegen immer feiner werden (Muster schrumpft), Deckkraft wächst mit
-    const q = Math.min(1, Math.max(0, (lg(1e8) + lg(nav.scale)) / (lg(1e8) - lg(2e9)))), b = 0.55 * sstep(0, 0.55, q);
+    const q = Math.min(1, Math.max(0, (-9.4 - lg(nav.scale)) / 0.7)), b = 0.6 * sstep(0, 0.8, q);
     webShell.material.uniforms.uS.value = 0.25 * Math.pow(1.7 / 0.25, q); webShell.material.uniforms.uOp.value = b; webShell.visible = b > 0.004;
     if (webShell.visible) { (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(webShell.position); webShell.material.uniforms.uD0.value.copy(nav.anchor).sub(webShell.position).normalize(); } // Muster hängt an der Punktwolke: zoomt um ihre Richtung
   }
 }
 function buildNG() {
-  if (cosD) buildCos(); if (cwD && cwD[0]) { buildCw(); const dc = DESTS.find((x) => x.id === 'cos'); if (dc) dc.scale = 1 / 1.6e10; } else if (webImgD) buildWebImg();
+  if (cosD) buildCos(); if (cwD && cwD[0]) { buildCw(); const dc = DESTS.find((x) => x.id === 'cos'); if (dc) dc.scale = 1 / 1.2e10; } if (webImgF) buildWebImg();
   const { n: n0, cols: c0 } = gxD;
   // Lücken (Zone der Verdunkelung |b|<8°): Modellgalaxien nach dem Bild der Nachbarbreiten (8°–20°), gleiche Entfernung/Helligkeit/Typ. Nicht gekennzeichnet (Doku-Hinweis: Modell).
   const fx = [], fy = [], fz = [], fk = [], fr = [], ft = []; let sd = 12345; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
