@@ -222,8 +222,8 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Sagittarius A*: Sterne um das Schwarze Loch', text: 'Du blickst auf die innersten 0,1 Lichtjahre der Milchstraße. Die S-Sterne kreisen hier um ein unsichtbares Objekt mit 4,3 Millionen Sonnenmassen. S2 braucht 16 Jahre für eine Runde, kommt dem Schwarzen Loch bis auf 120 Astronomische Einheiten nahe und rast dort mit 2,6 % der Lichtgeschwindigkeit. Zeitraffer: 1 Jahr pro Sekunde. Zoom weiter hinein, dann siehst du das Schwarze Loch selbst.', src: 'Bahnen: GRAVITY-Kollaboration 2022 (S2, S29, S38, S55) und Gillessen et al. 2017 (übrige), gemessen mit VLT und Keck. Masse 4,297 Mio. Sonnenmassen, Abstand 8.277 pc: GRAVITY 2022. Sternfarben grob nach Spektraltyp.', data: 'mess' },
     { id: 'sgra2', label: 'Schatten', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S2, vr: [0, 0, 1.3], cam: [-0.2, 0.25, 2.4],
       title: 'Der Schatten von Sagittarius A*', text: 'Das ist das echte Bild des Event Horizon Telescope, aus seinen Messdaten berechnet: ein leuchtender Ring von 51,8 Mikrobogensekunden, so groß wie ein Donut auf dem Mond von der Erde aus gesehen. Der dunkle Schatten ist rund fünfmal so groß wie der Ereignishorizont, weil das Schwarze Loch das Licht um sich herum ablenkt. Der helle Fleck ist ein Hotspot, wie ihn GRAVITY in etwa 50 Minuten umlaufen sah. Bei einem Röntgenflare (Chandra, etwa einmal am Tag) leuchtet die Umgebung auf. Zeitraffer: 1 Minute pro Sekunde.', src: 'Bild: aus den öffentlichen EHT-Messdaten vom 7. April 2017 (EHT-Kollaboration 2022, Datensatz 2022-D02-01) mit der EHT-Software eht-imaging nachgerechnet, Mittel aus 9 Bildrechnungen. Schwarze Kugel: Modell. Hotspot: GRAVITY 2018 (Radius, Umlaufzeit). Röntgenflares: Chandra (Häufigkeit, Stärke), Ablauf im Zeitraffer: Modell.', data: 'beides' },
-    { id: 'sgra3', label: 'Interstellar-Ansicht', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S3, vr: [0, 0, 1.4], cam: [0, 0.08, 1.6],
-      title: 'Das Schwarze Loch Sagittarius A*', text: 'So würdest du das Schwarze Loch aus der Nähe sehen, wenn eine flache, heiße Gasscheibe es umkreist. Alle Größen folgen aus der gemessenen Masse: Der Ereignishorizont misst 25 Millionen km, der Schatten 66 Millionen km, kleiner als die Bahn des Merkur. Die Scheibe beginnt 38 Millionen km vom Zentrum und dreht sich innen in 33 Minuten einmal herum, außen langsamer (Zeitraffer: 5 Minuten pro Sekunde). Die Schwerkraft biegt das Licht: Die Rückseite der Scheibe erscheint als Bogen über und unter dem Schatten, die Sterne dahinter werden verzerrt. Genau so wurde Gargantua im Film berechnet. Beim echten Sgr A* schauen wir aber fast von oben drauf und das Gas ist eine dünne, heiße Wolke, deshalb sieht das EHT-Bild wie ein Ring aus. Die auf dich zukommende Seite der Scheibe leuchtet heller und bläulicher (Doppler-Effekt), die abgewandte dunkler und röter.', src: 'Lichtablenkung: allgemeine Relativitätstheorie (Schwarzschild-Loch), hier für jeden Bildpunkt berechnet. Masse 4,297 Mio. Sonnenmassen (GRAVITY 2022), daraus Horizont, Schatten, Scheiben-Innenrand (6 GM/c²) und Umlaufzeiten. Ob es die Scheibe so gibt, ihre Neigung und Farben: Modell. Vorbild: James et al. 2015 (Interstellar).', data: 'modell' },
+    { id: 'sgra3', label: 'Schwarzes Loch', hidden: true, focus: () => new THREE.Vector3(0, 0, 0), scale: SGRA_S3, vr: [0, 0, 1.4], cam: [0, 0.08, 1.6],
+      title: 'Das Schwarze Loch Sagittarius A*', text: 'So sähe das Schwarze Loch aus der Nähe aus, wenn du fast von oben darauf schaust (höchstens 30° schräg, so sehen wir es von der Erde). Die schwarze Fläche ist der Schatten, rund 66 Millionen km breit. Der Ereignishorizont darin misst 25 Millionen km, kleiner als die Bahn des Merkur. Das Gas ist keine flache Scheibe, sondern ein dicker, heißer, durchsichtiger Wulst. Er kreist im Uhrzeigersinn, innen schnell (Kepler), außen langsam. Die helle Seite ist die, die auf dich zukommt (Doppler-Effekt). Der helle Fleck ist ein Flare, der in etwa 80 Minuten umläuft. Zeitraffer: 5 Minuten pro Sekunde. Die Falschfarben sind wie im Bild des Event Horizon Telescope. Die Schwerkraft biegt das Licht, das Gas hinter dem Loch erscheint rund um den Schatten. Zieh den Blick zur Seite: Dann zieht Gas vor dem Loch vorbei.', src: 'Gemessen: Masse 4,297 Mio. Sonnenmassen (GRAVITY 2022), Ringgröße 51,8 µas und Schatten (EHT 2022), Neigung höchstens 30° und Uhrzeigersinn (EHT-Modellvergleich 2022/2024, ALMA-Flare 2017). Lichtablenkung: Schwarzschild, für jeden Bildpunkt berechnet. Modell: Form und Schlieren des Gases, Flare, Farben, Spin 0,94 (bevorzugt, nicht gemessen). ', data: 'modell' },
     { id: 'lg', label: 'Lokale Gruppe', focus: () => objPos.m31().multiplyScalar(0.5), scale: 1 / 5e5, vr: [0, -0.1, 1.5], cam: [0.4, 0.3, 0.9],
       title: 'Die Lokale Gruppe', text: 'Unsere Heimat im Universum: rund 3 Millionen Lichtjahre Durchmesser, zusammengehalten von der Schwerkraft. Zwei große Spiralgalaxien dominieren sie, die Milchstraße und Andromeda (M31), dazu kommt der Dreiecksnebel (M33). Um sie kreisen über 700 kleine Zwerggalaxien aus der Datenbank, die du hier als Lichtpunkte siehst. Blau schimmern Zwerge mit Gas, gelb die alten ohne Gas. Andromeda fliegt mit etwa 110 km/s auf uns zu. Zoom heran, dann siehst du die Galaxien selbst.', src: 'Orte, Entfernungen, Helligkeiten und Größen: Local Volume Database (Pace 2025, gesammelte Messungen aus der Fachliteratur). M31 und M33: McConnachie 2012. Das Aussehen von M31 und M33 ist ein Modell. Zwerge sind als Lichtpunkte mit ihrer gemessenen Größe gezeichnet.', data: 'beides' },
     { id: 'ng', label: 'Nahe Galaxien', focus: () => SUN.clone(), scale: 1 / 1.5e8, vr: [0, -0.1, 1.5], cam: [0.45, 0.35, 1.25],
@@ -421,7 +421,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 29'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '9.12.2026 · Nr. 30'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -1068,7 +1068,7 @@ function pressDest(id) {
   flyTo(id);
 }
 function destLabel(d) {
-  if (d.id === 'sgra') return currentDest === 'sgra' ? 'Schatten zeigen' : currentDest === 'sgra2' ? 'Interstellar-Ansicht' : currentDest === 'sgra3' ? 'S-Sterne zeigen' : d.label;
+  if (d.id === 'sgra') return currentDest === 'sgra' ? 'Schatten zeigen' : currentDest === 'sgra2' ? 'Schwarzes Loch' : currentDest === 'sgra3' ? 'S-Sterne zeigen' : d.label;
   if (d.id === 'tour') return currentDest === 'tour' && (tourOn || flight) ? 'Sternenflug stoppen' : d.label;
   if (d.id !== 'gc') return d.label;
   return currentDest === 'gc' ? 'Zum Schwarzen Loch' : (currentDest === 'sgra3' || currentDest === 'sgra') ? 'Zurück zum Zentrum' : d.label;
@@ -1208,55 +1208,92 @@ function buildSgrA() {
   const HS_R = 8 * RG_AU * AU_PC, HS_P = 2 * Math.PI * Math.pow(8, 1.5) * SGRA_M * 4.9255e-6 / 60; // Umlaufzeit in Minuten (≈ 50)
   // Interstellar-Ansicht: Kugel (Radius 40 Rg) um das Loch, jeder Bildpunkt verfolgt seinen Lichtweg zurück
   const gMat = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false,
-    uniforms: { uInv: { value: new THREE.Matrix4() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: 300 / (SGRA_M * 4.9255e-6) }, uSteps: { value: 260 } },   // Zeitraffer 300x, GM/c³ = 21 s
+    uniforms: { uInv: { value: new THREE.Matrix4() }, uT: { value: 0 }, uA: { value: 0 }, uW: { value: 300 / (SGRA_M * 4.9255e-6) }, uSteps: { value: 260 }, uExp: { value: 1 / 0.075 } },   // Zeitraffer 300x, GM/c³ = 21 s
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      precision highp float; varying vec3 vW; uniform mat4 uInv; uniform float uT; uniform float uA; uniform float uW; uniform float uSteps;
-      float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        float a = hash(vec3(i, 1.0)), b = hash(vec3(i + vec2(1, 0), 1.0)), c = hash(vec3(i + vec2(0, 1), 1.0)), d = hash(vec3(i + vec2(1, 1), 1.0));
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
-      float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-                   mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
-      vec3 stars(vec3 d){ vec3 q = d * 160.0; vec3 c = floor(q); float h = hash(c); vec3 o = q - c - 0.5; float s = smoothstep(0.12, 0.0, length(o)) * step(0.985, h);
-        return vec3(s) * (0.6 + 0.8 * fract(h * 37.0)); }
-      vec4 disk(vec3 p, vec3 rv){ float r = length(p.xz); if (r < 6.0 || r > 20.0) return vec4(0.0);
-        float ph = atan(p.z, p.x) - uT * uW / pow(r, 1.5);   // Kepler: Winkelgeschwindigkeit ~ r^-1,5
-        vec2 cs = vec2(cos(ph), sin(ph)); float stre = 0.12 + 0.95 * pow(n3(vec3(cs * 2.2, r * 1.6)), 1.3) * (0.45 + 0.55 * n3(vec3(cs * 6.5 + 7.0, r * 5.0)));   // periodisch im Winkel: keine Naht bei ±180°
-        float x = (r - 6.0) / 14.0, I = pow(1.0 - x, 2.2) * smoothstep(0.0, 0.06, x) * stre;
-        vec3 col = mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.93, 0.78), pow(1.0 - x, 3.0)) * (0.35 + 2.2 * I);
-        // Doppler-Effekt und Gravitations-Rotverschiebung: die auf uns zukommende Seite leuchtet heller und bläulicher
-        vec3 vel = normalize(vec3(-p.z, 0.0, p.x)) / sqrt(r);
-        float g = clamp(sqrt(max(1.0 - 2.0 / r, 0.05)) / (1.0 - dot(vel, -rv)), 0.35, 1.9);
-        col *= clamp(pow(g, 3.0), 0.12, 2.6); col = mix(col * vec3(1.0, 0.62, 0.42), col * vec3(0.88, 1.0, 1.18), smoothstep(0.55, 1.35, g));
-        return vec4(col, clamp(0.25 + 1.6 * I, 0.0, 0.97)); }
+      precision highp float; varying vec3 vW; uniform mat4 uInv; uniform float uT; uniform float uA; uniform float uW; uniform float uSteps; uniform float uExp;
+      const float SP = 1.0; float uTs = 0.0;
+float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+    vec3 stars(vec3 d){ vec3 q = d * 140.0; vec3 c = floor(q); float h = hash(c); vec3 o = q - c - 0.5;
+      return vec3(smoothstep(0.13, 0.0, length(o)) * step(0.987, h)) * (0.35 + 0.5 * fract(h * 37.0)); }
+    // Leuchtkraft des Gases an p, gesehen entlang der (rückwärts verfolgten) Strahlrichtung d
+    float emis(vec3 p, vec3 d){
+      float r = length(p), R = max(length(p.xz), 0.3);
+      float H = 0.45 * R + 0.3;
+      float base = pow(r, -3.3) * exp(-r * r / 484.0) * exp(-0.5 * (p.y / H) * (p.y / H));
+      base *= pow(clamp((r - 2.0) / 1.2, 0.0, 1.0), 1.5);
+      float Om = SP * pow(max(R, 2.0), -1.5);                    // Kepler: Winkelgeschwindigkeit ~ r^-1,5
+      // Gas kreist (Kepler) und sinkt langsam nach innen. Zwei überblendete Muster-Schichten, damit sich das
+      // Muster nicht endlos zu Spiralen aufwickelt (das sähe aus, als ströme Licht nach außen).
+      float cyc = abs(Om) * uTs / (6.2831853 * 0.3);              // Zyklus = 0,3 Umläufe am jeweiligen Radius
+      float tur = 0.0;
+      for (int k = 0; k < 2; k++) {
+        float c = cyc + 0.5 * float(k), f = fract(c), wgt = 1.0 - abs(2.0 * f - 1.0);
+        float ph = atan(p.z, p.x) - SP * 6.2831853 * 0.3 * f;
+        vec2 cs = vec2(cos(ph), sin(ph)); vec3 o = vec3(floor(c) * 7.31, floor(c) * 3.17, 0.0);
+        float u = log(R) + 0.12 * f;                            // Einströmen: Muster wandert nach innen
+        float a = n3(vec3(cs * 2.4, u * 3.0 + 1.3 * p.y / H) + o);
+        float b = n3(vec3(cs * 6.5 + 5.0, u * 9.0 + 2.0 * p.y / H) + o);
+        tur += wgt * exp(2.0 * (a - 0.5) + 1.2 * (b - 0.5));
+      }
+      tur *= 1.15;
+      float ah = 2.3 + SP * pow(11.0, -1.5) * uTs;                 // Flare-Hotspot bei 11 Rg
+      vec3 hs = vec3(11.0 * cos(ah), 0.0, 11.0 * sin(ah));
+      float j = base * tur + 0.014 * exp(-dot(p - hs, p - hs) / 2.0);
+      if (j < 1e-7) return 0.0;
+      vec3 vel = vec3(-p.z, 0.0, p.x) * Om; float vv = min(length(vel), 0.95);
+      vel = normalize(vel) * vv; float gam = inversesqrt(1.0 - vv * vv);
+      float g = sqrt(max(1.0 - 2.0 / r, 1e-4)) / (gam * (1.0 + dot(vel, d)));   // Doppler + Gravitations-Rotverschiebung
+      return j * pow(clamp(g, 0.0, 3.0), 3.5);
+    }
+    // Dünne innere Scheibe aus der bisherigen Ansicht (6 bis 18 Rg), schwächer als der Wulst: zeigt die Lichtbögen über und unter dem Schatten
+    float diskEm(vec3 p, vec3 d){
+      float r = length(p.xz); if (r < 6.0 || r > 18.0) return 0.0;
+      float Om = SP * pow(r, -1.5), cyc = Om * uTs / (6.2831853 * 0.3), st = 0.0;
+      for (int k = 0; k < 2; k++) {
+        float c = cyc + 0.5 * float(k), f = fract(c), wgt = 1.0 - abs(2.0 * f - 1.0);
+        float ph = atan(p.z, p.x) - SP * 6.2831853 * 0.3 * f; vec2 cs = vec2(cos(ph), sin(ph)); vec3 o = vec3(floor(c) * 7.31, floor(c) * 3.17, 0.0);
+        st += wgt * (0.35 + 0.9 * pow(n3(vec3(cs * 2.2, (log(r) + 0.12 * f) * 4.0) + o), 1.3) * (0.45 + 0.55 * n3(vec3(cs * 6.5 + 7.0, (log(r) + 0.12 * f) * 12.0) + o)));
+      }
+      float x = (r - 6.0) / 12.0, I = pow(1.0 - x, 2.2) * smoothstep(0.0, 0.06, x) * st;
+      vec3 vel = normalize(vec3(-p.z, 0.0, p.x)) * inversesqrt(r); float vv = min(length(vel), 0.95); float gam = inversesqrt(1.0 - vv * vv);
+      float g = sqrt(max(1.0 - 2.0 / r, 1e-4)) / (gam * (1.0 + dot(vel, d)));
+      return 0.015 * I * pow(clamp(g, 0.0, 2.5), 3.0);
+    }
+    vec3 afmhot(float x){ return clamp(vec3(2.0 * x, 2.0 * x - 0.5, 2.0 * x - 1.0), 0.0, 1.0); }
+
       void main(){
+        uTs = uT * uW;
         vec3 cam = (uInv * vec4(cameraPosition, 1.0)).xyz, w = (uInv * vec4(vW, 1.0)).xyz;
         vec3 v = normalize(w - cam), p = cam;
-        float R = 40.0, b = dot(p, v), c = dot(p, p) - R * R;
-        if (c > 0.0) { float D = b * b - c; if (D < 0.0 || b > 0.0) discard; p += v * (-b - sqrt(D)); }
+        float Rs = 40.0, b0 = dot(p, v), c0 = dot(p, p) - Rs * Rs;
+        if (c0 > 0.0) { float D = b0 * b0 - c0; if (D < 0.0 || b0 > 0.0) discard; p += v * (-b0 - sqrt(D)); }
+        float front = smoothstep(0.78, 0.5, abs(normalize(cam).y));   // von oben: Schatten ganz schwarz; von der Seite darf Gas davor leuchten
         vec3 L = cross(p, v); float h2 = dot(L, L);
-        vec3 acc = vec3(0.0); float a = 0.0; bool hole = false, esc = false; float rmin = 1e3;
-        for (int i = 0; i < 300; i++) {
-          float r = length(p); rmin = min(rmin, r);
-          if (r < 2.05) { hole = true; break; }
-          if (r > R + 0.5 && dot(p, v) > 0.0) { esc = true; break; }
-          if (float(i) >= uSteps) { if (r < 3.4) hole = true; else esc = true; break; }
-          float dt = clamp(0.09 * r * (r - 1.6) / r, 0.04, 2.0);
+        float I = 0.0; bool hole = false;
+        for (int i = 0; i < 320; i++) {
+          float r = length(p);
+          if (r < 2.02) { hole = true; break; }
+          if (r > Rs + 0.5 && dot(p, v) > 0.0) break;
+          if (float(i) >= uSteps) { if (r < 3.0) hole = true; break; }
+          float dt = clamp(0.06 * (r - 1.8), 0.025, r < 16.0 ? 0.4 : 1.5);
           vec3 pm = p + v * dt * 0.5; float rm = length(pm);
           vec3 v2 = normalize(v - 1.5 * h2 * pm / pow(rm, 5.0) * dt);
+          I += emis(pm, normalize(v + v2)) * dt;
           vec3 pn = p + (v + v2) * 0.5 * dt;
-          if (p.y * pn.y <= 0.0 && p.y != pn.y) { vec3 q = mix(p, pn, p.y / (p.y - pn.y)); vec4 d = disk(q, v); d.a *= smoothstep(3.05, 3.5, rmin); acc += (1.0 - a) * d.rgb * d.a; a += (1.0 - a) * d.a; if (a > 0.97) { esc = true; break; } }
+          if (p.y * pn.y <= 0.0 && p.y != pn.y) I += diskEm(mix(p, pn, p.y / (p.y - pn.y)), v) * smoothstep(0.0, 0.25, abs(v.y));
           p = pn; v = v2;
         }
-        if (!hole && !esc) hole = true;
-        if (!hole) acc += vec3(1.0, 0.83, 0.58) * 0.55 * exp(-pow((rmin - 3.1) / 0.1, 2.0)) * (1.0 - a);   // Photonenring
-        vec3 bg = hole ? vec3(0.0) : stars(v) * smoothstep(3.1, 6.5, rmin);
-        float out_a = hole ? 1.0 : max(a, max(bg.r, 0.0));
-        vec3 col = acc + (1.0 - a) * bg;
-        gl_FragColor = vec4(col, uA * (hole ? 1.0 : clamp(a + bg.r, 0.0, 1.0)));
-        if (hole) gl_FragColor = vec4(acc, uA);
+        if (hole) I *= front;
+        float ex = mix(0.4, 1.0, smoothstep(0.0, 0.7, abs(normalize(cam).y)));
+        float x = pow(max(I * uExp * ex, 0.0), 0.75); x = x / (1.0 + 0.25 * x) * 1.25;
+        vec3 col = afmhot(x);
+        if (hole) { gl_FragColor = vec4(col, uA); return; }
+        col += stars(v) * (1.0 - clamp(x * 1.5, 0.0, 1.0));
+        gl_FragColor = vec4(col, uA * clamp(max(col.r, max(col.g, col.b)) * 2.0, 0.0, 1.0));
       }` });
   const garg = new THREE.Mesh(new THREE.SphereGeometry(40, 48, 32), gMat); garg.scale.setScalar(RG_AU * AU_PC); garg.renderOrder = 3; garg.frustumCulled = false; garg.visible = false; world.add(garg);
   addLabel('Schatten Ø 66 Mio. km · Ereignishorizont Ø 25 Mio. km', new THREE.Vector3(0, -9 * RG_AU * AU_PC, 0), L2, { color: '#ffe0a0', size: 30, center: 0.5, always: true, when: () => currentDest === 'sgra3' });
@@ -1278,10 +1315,10 @@ function stepSgrA(dt) {
   sgra.g.visible = aS > 0.01; sgra.h.visible = aH > 0.01 && !gOn;
   sgra.garg.visible = gOn && aH > 0.01;
   if (sgra.garg.visible) {
-    // Scheibe fast von der Kante: beim Ankommen einmal zum Betrachter hin um 9° kippen
+    // Drehachse beim Ankommen 30° zum Betrachter geneigt (EHT: Neigung höchstens 30°)
     if (!sgra.gOri && !flight) { camera.getWorldPosition(v3g); world.worldToLocal(v3g);
       if (v3g.lengthSq() > 0) { v3g.normalize(); const up = new THREE.Vector3(0, 1, 0), n = up.clone().addScaledVector(v3g, -v3g.y);
-        if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize().multiplyScalar(Math.cos(0.16)).addScaledVector(v3g, Math.sin(0.16)).normalize();
+        if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize().multiplyScalar(Math.sin(Math.PI / 6)).addScaledVector(v3g, Math.cos(Math.PI / 6)).normalize();
         sgra.garg.quaternion.setFromUnitVectors(up, n); } sgra.gOri = true; }
     sgra.garg.updateMatrixWorld(); sgra.gMat.uniforms.uInv.value.copy(sgra.garg.matrixWorld).invert();
     sgra.gMat.uniforms.uT.value += dt; sgra.gMat.uniforms.uA.value = aH;
