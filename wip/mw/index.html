@@ -420,7 +420,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '7.12.2026 · Nr. 20'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '7.12.2026 · Nr. 21'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -638,20 +638,20 @@ function buildWebImg() {
 // Das Fädenbild liegt HINTER den Messpunkten (SDSS + Netz). Beim Rausfliegen wächst es aus dem Haufen (Nahaufnahme) zum ganzen Netz; die Punkte bleiben darüber sichtbar.
 function updateWebImg() {
   if (webShell) { // Hülle um den Betrachter: Fädenstruktur in alle Richtungen (gespiegelt gekachelt), schwach hinter allem
-    const b = 0.4 * sstep(lg(1 / 4e8), lg(1 / 1.5e9), lg(nav.scale)); webShell.material.opacity = b; webShell.visible = b > 0.004;
+    const b = 0.4 * sstep(lg(1 / 6e8), lg(1 / 2e9), lg(nav.scale)); webShell.material.opacity = b; webShell.visible = b > 0.004;
     if (webShell.visible) (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(webShell.position);
   }
   if (!webImg || !webLayers[0]) return;
-  const a = 0.95 * sstep(lg(1 / 1.5e8), lg(1 / 6e8), lg(nav.scale));
-  webImg.visible = a > 0.004; if (!webImg.visible) return;
+  const a = 0.95, ls = lg(nav.scale), grow = [sstep(lg(1 / 2e8), lg(1 / 1.2e9), ls), sstep(lg(1 / 1e8), lg(1 / 5e8), ls), sstep(lg(1 / 2.5e7), lg(1 / 2e8), ls)]; // erst feine Nahaufnahme, dann Fäden, dann ganzes Netz
+  webImg.visible = grow[2] > 0.004; if (!webImg.visible) return;
   const vr = renderer.xr.isPresenting, ws = WEB_W * nav.scale * (vr ? 1.67 : 1); // Bildbreite in m
   const fade = [1, 1 - sstep(0.2, 0.4, ws * WEB_F[1]), 1 - sstep(0.14, 0.3, ws * WEB_F[2])];
   // L2/L3 blenden NACH AUSSEN aus (sind Nahaufnahmen), L1 bleibt; fruehe Phase: Nahaufnahme sichtbar
   const ox = (WEB_NODE[0] - 0.5) * ws, oy = -(WEB_NODE[1] - 0.5) * ws * 0.75;
   webLayers.forEach((m, i) => {
     if (!m) return; const s = ws * m.userData.f / 1.6;
-    if (i) m.position.set(ox, oy, 0); else m.position.set(0, 0, 0); m.scale.set(s, s, 1);
-    m.material.opacity = a * fade[i]; m.visible = m.material.opacity > 0.004;
+    { const c = 1 - grow[0]; m.position.set((i ? ox : 0) - ox * c, (i ? oy : 0) - oy * c, 0); } m.scale.set(s, s, 1);
+    m.material.opacity = a * fade[i] * grow[i]; m.visible = m.material.opacity > 0.004;
   });
   webImg.position.copy(nav.anchor);
   const cp = new THREE.Vector3(); (vr ? renderer.xr.getCamera() : camera).getWorldPosition(cp); if (vr) cp.y = webImg.position.y; webImg.lookAt(cp);
