@@ -13,7 +13,7 @@ X = np.load(Xf, mmap_mode='r'); P = np.load(Pf, mmap_mode='r')
 # Scheibe auswählen (periodisch), blockweise
 sel_x = []; sel_v = []
 B = 8_000_000
-MG = 0.06 * Wd   # Rand, der nach dem Glätten abgeschnitten wird
+MG = max(0.06 * Wd, min(2.0, Wd))   # Rand, der nach dem Glätten abgeschnitten wird
 Wd0, Ht0 = Wd, Ht
 def wrap(d): return (d + L / 2) % L - L / 2
 for s in range(0, X.shape[0], B):
@@ -30,7 +30,7 @@ Wd += 2 * MG; Ht += 2 * MG
 n = len(x); print('Teilchen in Scheibe', n, flush=True)
 pix = Wd0 / PXW; PXW = int(round(Wd / pix)); PXH = int(round(Ht / pix)); CUT = int(round(MG / pix))
 # lokale 3D-Dichte: Zählung im feinen Gitter, dann Kugelradius mit ~NNGB Nachbarn
-c3 = max(pix * 2, Wd / 1200)
+c3 = max(pix * 2, Wd / 1200, TH / 150)
 nz = max(1, int(np.ceil(TH / c3)))
 gx, gy = int(np.ceil(Wd / c3)) + 1, int(np.ceil(Ht / c3)) + 1
 idx = np.stack([np.clip(((x[:, 0]) / c3).astype(int), 0, gx - 1), np.clip(((x[:, 1]) / c3).astype(int), 0, gy - 1),
@@ -46,7 +46,7 @@ for r in (1, 2, 3, 5, 8, 13, 21, 34, 55):   # Würfel mit Kantenlänge (2r+1) Ze
     vol = (2 * r + 1)**2 * min(2 * r + 1, 2 * (nz // 2) + 1) * c3**3
     hs[ok] = (vol * NNGB / cnt[ok] * 3 / (4 * np.pi))**(1 / 3); need &= ~ok
 hs[need] = (( (2 * 55 + 1)**2 * nz * c3**3) * NNGB / np.maximum(1, cnt[need]) * 3 / (4 * np.pi))**(1 / 3)
-hp = np.clip(hs / pix * 0.55, 0.6, 400)   # Gauß-Sigma in Pixeln
+hp = np.clip(hs / pix * 0.55, 0.6, PXW * 0.5)   # Gauß-Sigma in Pixeln
 print('Glättung px: min/median/max', hp.min(), np.median(hp), hp.max(), flush=True)
 # Geschwindigkeit (Impuls) relativ: Streuung lokal
 u = x[:, 0] / pix; w = x[:, 1] / pix
@@ -59,7 +59,7 @@ def dep(u, w, val, img):
                 ii = i0 + oi; jj = j0 + oj
                 if 0 <= ii < img.shape[1] and 0 <= jj < img.shape[0]:
                     img[jj, ii] += val[i] * (fa if oi else 1 - fa) * (fb if oj else 1 - fb)
-lb = np.geomspace(0.6, 400, 28)
+lb = np.geomspace(0.6, max(400, PXW * 0.5), 34)
 bins = np.digitize(hp, lb)
 rho = np.zeros((PXH, PXW), np.float64); s1 = np.zeros_like(rho); s2 = np.zeros_like(rho)
 vm = v - v.mean(0); v2 = (vm**2).sum(1)
@@ -73,7 +73,11 @@ rho = rho[CUT:-CUT, CUT:-CUT]; disp = disp[CUT:-CUT, CUT:-CUT]; PXH, PXW = rho.s
 np.save(OUT.replace('.png', '_rho.npy'), rho.astype(np.float32))
 # Farbe
 import os, json
-lr = np.log10(np.maximum(rho, 1e-6) / rho.mean() * (float(os.environ.get('RHOSCALE', '1'))))
+if os.environ.get('GLOBALNORM'):   # Flächendichte relativ zum Mittel der ganzen Box (gleiche Skala über alle Zoomstufen)
+    NP = float(os.environ['GLOBALNORM']); sig0 = NP / L**3 * TH * pix * pix
+    lr = np.log10(np.maximum(rho, 1e-9) / sig0)
+else:
+    lr = np.log10(np.maximum(rho, 1e-6) / rho.mean() * (float(os.environ.get('RHOSCALE', '1'))))
 if os.environ.get('REF'):
     lo, hi = json.load(open(os.environ['REF']))
 else:

@@ -36,9 +36,12 @@ k1 = (sfft.fftfreq(N, 1.0 / N) * kf).astype(np.float32); kz1 = (sfft.rfftfreq(N,
 KX, KY, KZ = k1[:, None, None], k1[None, :, None], kz1[None, None, :]
 K2 = KX**2 + KY**2 + KZ**2; K2[0, 0, 0] = 1
 rng = np.random.default_rng(SEED)
-wn = rng.standard_normal((N, N, N), dtype=np.float32)
-dk = sfft.rfftn(wn, workers=W); del wn
-dk *= (np.sqrt(Pk(np.sqrt(K2)) / L**3) * N**1.5).astype(np.float32); dk[0, 0, 0] = 0
+if os.environ.get('ICFILE'):   # fertiges lineares Dichtefeld (z=0) aus ic_zoom.py
+    dk = sfft.rfftn(np.load(os.environ['ICFILE']).astype(np.float32), workers=W); dk[0, 0, 0] = 0
+else:
+    wn = rng.standard_normal((N, N, N), dtype=np.float32)
+    dk = sfft.rfftn(wn, workers=W); del wn
+    dk *= (np.sqrt(Pk(np.sqrt(K2)) / L**3) * N**1.5).astype(np.float32); dk[0, 0, 0] = 0
 # Nyquist-Ebene weg (vermeidet unpaarige Moden)
 dk[N // 2, :, :] = 0; dk[:, N // 2, :] = 0; dk[:, :, -1] = 0
 log('Feld fertig, sigma(delta)=', float(sfft.irfftn(dk, s=(N, N, N), workers=W).std()))
