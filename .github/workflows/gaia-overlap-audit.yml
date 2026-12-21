@@ -6,6 +6,7 @@ on:
       - feature/visual-expansion
     paths:
       - "scripts/analyze_gaia_cluster_overlap.py"
+      - "scripts/gaia_dr4_pilot.py"
       - "wip/mw/**"
       - ".github/workflows/gaia-overlap-audit.yml"
   workflow_dispatch:
@@ -39,5 +40,33 @@ jobs:
         with:
           name: gaia-cluster-overlap-audit
           path: gaia-cluster-overlap/
+          if-no-files-found: error
+          retention-days: 30
+
+  dr4-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/visual-expansion
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate DR4 pilot script
+        run: python -m py_compile scripts/gaia_dr4_pilot.py
+
+      - name: Run small Gaia DR3 to DR4 crossmatch pilot
+        run: python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 300
+
+      - name: Upload DR4 pilot results
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaia-dr4-crossmatch-pilot
+          path: gaia-dr4-pilot/
           if-no-files-found: error
           retention-days: 30
