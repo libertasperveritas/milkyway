@@ -1,0 +1,43 @@
+name: Gaia cluster overlap audit
+
+on:
+  push:
+    branches:
+      - feature/visual-expansion
+    paths:
+      - "scripts/analyze_gaia_cluster_overlap.py"
+      - "wip/mw/index.html"
+      - ".github/workflows/gaia-overlap-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  overlap-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/visual-expansion
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate script syntax
+        run: python -m py_compile scripts/analyze_gaia_cluster_overlap.py
+
+      - name: Run Gaia source-ID overlap audit
+        run: python scripts/analyze_gaia_cluster_overlap.py --index wip/mw/index.html
+
+      - name: Upload audit results
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaia-cluster-overlap-audit
+          path: gaia-cluster-overlap/
+          if-no-files-found: error
+          retention-days: 30
