@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Compare Hunt & Reffert (2024) cluster members with the app's Gaia DR3 IDs.
+"""Compare Hunt & Reffert (2024) cluster members with app Gaia DR3 IDs.
 
-Run from the repository root:
-  python scripts/analyze_gaia_cluster_overlap.py --index wip/mw/index.html
+Run from repository root:
+  python scripts/analyze_gaia_cluster_overlap.py --data-dir wip/mw
 
-Uses only Python's standard library. The VizieR TAP query returns only the
-five required member columns for the high-quality open-cluster sample; it does
-not download the 1.2 GB+ full fixed-width member table. No app data is changed.
+Uses only Python's standard library. VizieR TAP returns only the needed member
+columns for high-quality open clusters. The script does not change app data.
 """
 from __future__ import annotations
 
@@ -14,8 +13,6 @@ import argparse
 import base64
 import collections
 import csv
-import html.parser
-import io
 import json
 import struct
 import time
@@ -30,37 +27,11 @@ JOIN "J/A+A/686/A42/clusters" AS c ON m.ID = c.ID
 WHERE c.Type = 'o' AND c.CMDCl50 > 0.5 AND c.CST > 5"""
 
 
-class ScriptCollector(html.parser.HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.current = None
-        self.parts = {}
-    def handle_starttag(self, tag, attrs):
-        if tag.lower() == "script":
-            attrs = dict(attrs)
-            self.current = attrs.get("id")
-            if self.current:
-                self.parts[self.current] = []
-    def handle_endtag(self, tag):
-        if tag.lower() == "script":
-            self.current = None
-    def handle_data(self, data):
-        if self.current:
-            self.parts[self.current].append(data)
-
-
-def read_embedded_datasets(index_path: Path):
-    parser = ScriptCollector()
-    parser.feed(index_path.read_text(encoding="utf-8"))
-    if "embedded-meta" not in parser.parts:
-        raise RuntimeError("embedded-meta script tag not found in index.html")
-    meta = json.loads("".join(parser.parts["embedded-meta"]))
+def read_existing_gaia_ids(data_dir: Path):
+    meta = json.loads((data_dir / "meta.json").read_text(encoding="utf-8"))
     ids_by_set = {}
     for key in ("near", "far", "mc"):
-        tag = "embedded-" + key
-        if tag not in parser.parts:
-            raise RuntimeError(f"{tag} script tag not found")
-        raw = base64.b64decode("".join(parser.parts[tag]).strip())
+        raw = base64.b64decode((data_dir / f"{key}.b64.txt").read_bytes())
         offsets, offset = {}, 0
         for col in meta[key]["columns"]:
             offsets[col["name"]] = (offset, col["type"])
@@ -69,6 +40,8 @@ def read_embedded_datasets(index_path: Path):
         lo_off, lo_type = offsets["sid_lo"]
         if hi_type != "u32" or lo_type != "u32":
             raise RuntimeError(f"Unexpected Gaia ID column types in {key}")
+        if len(raw) != meta[key]["bytes"]:
+            raise RuntimeError(f"Binary length mismatch for {key}: {len(raw)} != {meta[key]['bytes']}")
         ids = set()
         for i in range(meta[key]["count"]):
             hi = struct.unpack_from("<I", raw, hi_off + i * 4)[0]
@@ -79,10 +52,12 @@ def read_embedded_datasets(index_path: Path):
     return ids_by_set
 
 
-def tap_query(cache: Path) -> Path:
+def tap_query(cache: Path, refresh: bool) -> Path:
     """Submit an async VizieR TAP job and save its CSV result locally."""
     cache.mkdir(parents=True, exist_ok=True)
     result_path = cache / "high_quality_open_cluster_members.csv"
+    if refresh and result_path.exists():
+        result_path.unlink()
     if result_path.exists() and result_path.stat().st_size:
         return result_path
 
@@ -112,40 +87,33 @@ def tap_query(cache: Path) -> Path:
         if phase == "COMPLETED":
             break
         if phase in ("ERROR", "ABORTED"):
-            with urllib.request.urlopen(job_url, timeout=60) as response:
-                detail = response.read().decode("utf-8", "replace")
-            raise RuntimeError(f"VizieR TAP job {phase}: {detail[:2000]}")
+            raise RuntimeError(f"VizieR TAP job ended with phase {phase}: {job_url}")
         time.sleep(5)
     else:
         raise TimeoutError("VizieR TAP query exceeded 30 minutes.")
 
     with urllib.request.urlopen(job_url + "/results/result", timeout=300) as response:
         data = response.read()
-    result_path.write_bytes(data)
     if not data:
         raise RuntimeError("VizieR TAP returned an empty result.")
+    result_path.write_bytes(data)
     return result_path
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--index", type=Path, default=Path("wip/mw/index.html"))
+    ap.add_argument("--data-dir", type=Path, default=Path("wip/mw"))
     ap.add_argument("--cache", type=Path, default=Path(".cache/gaia-clusters"))
     ap.add_argument("--out", type=Path, default=Path("gaia-cluster-overlap"))
     ap.add_argument("--refresh", action="store_true", help="Run a fresh TAP query instead of using cached CSV.")
     args = ap.parse_args()
 
-    print("Reading existing Gaia DR3 source IDs from app data …")
-    existing = read_embedded_datasets(args.index)
+    print("Reading Gaia DR3 source IDs from existing binary datasets …")
+    existing = read_existing_gaia_ids(args.data_dir)
     union = set().union(*existing.values())
     print("Existing Gaia IDs:", {k: len(v) for k, v in existing.items()}, "union:", len(union))
 
-    if args.refresh:
-        cached = args.cache / "high_quality_open_cluster_members.csv"
-        if cached.exists():
-            cached.unlink()
-    csv_path = tap_query(args.cache)
-
+    csv_path = tap_query(args.cache, args.refresh)
     member_count_by_cluster = collections.Counter()
     cluster_names = {}
     ids_by_cluster = collections.defaultdict(set)
@@ -156,7 +124,6 @@ def main():
     with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         for row in reader:
-            # TAP column names are case-preserving but normalize defensively.
             row = {str(k).strip().lower(): (v or "").strip() for k, v in row.items() if k}
             cluster_id = row.get("id", "")
             try:
@@ -206,6 +173,7 @@ def main():
         "catalogue": "Hunt & Reffert 2024, VizieR J/A+A/686/A42",
         "selection": "Type=o, CMDCl50>0.5, CST>5",
         "selected_clusters_with_members": len(ids_by_cluster),
+        "expected_high_quality_clusters": 3530,
         "existing_app_gaia_ids": {k: len(v) for k, v in existing.items()},
         "existing_app_gaia_id_union": len(union),
         "selected_member_rows": sum(member_count_by_cluster.values()),
@@ -226,6 +194,8 @@ def main():
     summary_path = args.out / "summary.json"
     summary_path.write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    if len(ids_by_cluster) != 3530:
+        print(f"WARNING: expected 3530 selected clusters, received {len(ids_by_cluster)}.")
     print("Wrote:", summary_path, cluster_csv)
 
 
