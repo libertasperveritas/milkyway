@@ -115,22 +115,44 @@ def main():
     parser.add_argument("--data-dir", type=Path, default=Path("wip/mw"))
     parser.add_argument("--out", type=Path, default=Path("gaia-dr4-pilot"))
     parser.add_argument("--sample-per-set", type=int, default=3333)
+    parser.add_argument("--batch-size", type=int, default=100)
     parser.add_argument("--timeout", type=int, default=1800)
     args = parser.parse_args()
     if not 1 <= args.sample_per_set <= 10000:
         parser.error("--sample-per-set must be between 1 and 10000")
+    if not 1 <= args.batch_size <= 1000:
+        parser.error("--batch-size must be between 1 and 1000")
 
+    args.out.mkdir(parents=True, exist_ok=True)
+    batch_dir = args.out / "batches"
+    batch_dir.mkdir(parents=True, exist_ok=True)
     samples = read_sample_ids(args.data_dir, args.sample_per_set)
     all_ids = sorted(set().union(*[set(v) for v in samples.values()]))
     print("Sample sizes:", {k: len(v) for k, v in samples.items()}, "unique union:", len(all_ids))
     if not all_ids:
         raise RuntimeError("No Gaia source IDs found in pilot sample.")
 
-    # Keep one TAP request comfortably small. The table's dr3_source_id is indexed.
+    # Small, persistent batches make the TAP workload gentler and resumable.
     results = []
-    batch_size = 400
-    for start in range(0, len(all_ids), batch_size):
+    batch_size = args.batch_size
+    total_batches = (len(all_ids) + batch_size - 1) // batch_size
+    for batch_number, start in enumerate(range(0, len(all_ids), batch_size), start=1):
         batch = all_ids[start:start + batch_size]
+        batch_file = batch_dir / f"crossmatch_batch_{batch_number:04d}.csv"
+        if batch_file.exists():
+            try:
+                with batch_file.open("r", encoding="utf-8-sig", newline="") as stream:
+                    reader = csv.DictReader(stream)
+                    if not {"dr3_source_id", "dr4_source_id"}.issubset(set(reader.fieldnames or [])):
+                        raise ValueError("Cached batch has an unexpected CSV header")
+                    batch_rows = list(reader)
+                results.extend(batch_rows)
+                print(f"Reused saved batch {batch_number}/{total_batches}: {len(batch)} IDs, {len(batch_rows)} rows")
+                continue
+            except Exception as exc:
+                print(f"Discarding invalid saved batch {batch_number}: {exc}")
+                batch_file.unlink(missing_ok=True)
+
         id_list = ",".join(str(x) for x in batch)
         query = f"""
 SELECT n.dr3_source_id, n.source_id AS dr4_source_id,
@@ -142,11 +164,11 @@ FROM gaiadr4.dr3_neighbourhood AS n
 JOIN gaiadr4.gaia_source AS s ON s.source_id = n.source_id
 WHERE n.dr3_source_id IN ({id_list})
 """
-        batch_file = args.out / f"crossmatch_batch_{start // batch_size + 1:03d}.csv"
-        job_url = run_tap(query, batch_file, args.timeout)
+        run_tap(query, batch_file, args.timeout)
         with batch_file.open("r", encoding="utf-8-sig", newline="") as stream:
-            results.extend(csv.DictReader(stream))
-        print(f"Completed batch {start // batch_size + 1}: {len(batch)} IDs, {batch_file.stat().st_size} bytes")
+            batch_rows = list(csv.DictReader(stream))
+        results.extend(batch_rows)
+        print(f"Completed batch {batch_number}/{total_batches}: {len(batch)} IDs, {len(batch_rows)} rows, {batch_file.stat().st_size} bytes")
 
     sample_sets = {k: set(v) for k, v in samples.items()}
     rows_by_dr3 = {}
