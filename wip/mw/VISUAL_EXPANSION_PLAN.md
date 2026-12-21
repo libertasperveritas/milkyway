@@ -114,8 +114,8 @@ Die hochqualitative Teilmenge umfasst 3.530 offene Sternhaufen und 539 Bewegungs
 1. Für die erste sichtbare Sternhaufen-Ebene ausschließlich Typ `o` verwenden; Typ `m` kann später als separat benannte Ebene „Bewegungsgruppen“ ergänzt werden.
 2. Typen `g`, `d` und `r` nicht in die offene-Sternhaufen-Ebene übernehmen.
 3. Für eine konservative erste Auswahl die hochqualitative Teilmenge der offenen Sternhaufen verwenden (3.530 Objekte).
-4. Mitgliedssterne anhand der Cluster-ID zuordnen und für die Darstellung eine dokumentierte Mitgliedsregel festlegen. `Prob`, `inrj` und `inrt` sind dabei getrennte Kriterien; sie dürfen nicht verwechselt werden.
-5. Doppelte Sterne anhand der Gaia-DR3-Source-ID (`GaiaDR3`) ausschließen, sofern die bestehenden Stern-Datensätze diese Identifikatoren enthalten. Falls sie nicht enthalten sind, ist ein räumlich/astrometrischer Abgleich nur eine Näherung und muss als solcher dokumentiert werden.
+4. Mitgliedssterne anhand der Cluster-ID zuordnen und für die Darstellung eine dokumentierte Mitgliedsregel festlegen. `Prob` ist eine kontinuierliche Mitgliedswahrscheinlichkeit zwischen 0 und 1 (die CDS-Spaltenbeschreibung zeigt dafür eine verkürzte [0/1]-Kennzeichnung); `inrj` und `inrt` sind dagegen binäre Radius-Flags. Diese Kriterien dürfen nicht verwechselt werden.
+5. Doppelte Gaia-Sterne anhand der Gaia-DR3-Source-ID (`GaiaDR3`) exakt ausschließen: Der vorhandene Code behält `sid_hi` und `sid_lo` bereits in den Sternobjekten `near`, `far` und `mc` als getrennte 32-Bit-Werte (`sidHi`/`sidLo`). Die 64-Bit-ID muss beim Abgleich als Paar verglichen werden; sie darf nicht in eine normale JavaScript-Number umgewandelt werden. Damit ist ein exakter ID-Abgleich für diese drei Gaia-Datensätze möglich. Die 2MASS-Ebene `ir` führt keine Gaia-Source-IDs; sie ist separat zu behandeln und nicht Teil des exakten Gaia-ID-Abgleichs.
 6. Vor dem Einbau untersuchen, ob die Mitgliedssterne bereits in den vorhandenen Gaia-Datensätzen enthalten sind. Erst danach die tatsächlich zusätzlichen Sterne zählen.
 7. Positionen und Entfernungen in das bestehende Szenenkoordinatensystem überführen; Einheit, Bezugssystem und Parallaxenbehandlung explizit dokumentieren.
 8. Neue Daten separat schaltbar halten und Dateigröße, Startzeit sowie Quest-3-Speicherbedarf vor dem Einbau abschätzen.
@@ -124,4 +124,6 @@ Die hochqualitative Teilmenge umfasst 3.530 offene Sternhaufen und 539 Bewegungs
 
 Die Fachpublikation ist Open Access unter CC BY 4.0 veröffentlicht. Für die konkrete Weiterverteilung der CDS/VizieR-Datendateien sind zusätzlich die im CDS-Katalog angegebenen Nutzungs- und Zitierbedingungen zu prüfen. Die Anwendung soll mindestens die Publikation, den Katalog-Identifier und den Datenabruf dokumentieren; keine pauschale Lizenzfreigabe für sämtliche Datendateien unterstellen.
 
-**Entscheidung:** Der Katalog bleibt der bevorzugte Kandidat. Noch kein Einbau von Sternen oder Objekten, bis vorhandene Gaia-IDs bzw. die Grenzen eines Duplikatabgleichs, Datenformat und Nutzungsbedingungen geklärt sind.
+**Technischer Zwischenstand zum Duplikatabgleich:** Die vorhandenen Gaia-DR3-IDs sind in `near`, `far` und `mc` bereits als High-/Low-32-Bit-Paare vorhanden. Ein exakter Abgleich ist daher für diese Datensätze vorgesehen. Die 2MASS-Ebene ist nicht ID-abgleichbar und wird nicht als Gaia-Quelle behandelt.
+
+**Entscheidung:** Der Katalog bleibt der bevorzugte Kandidat. Noch kein Einbau von Sternen oder Objekten, bis die tatsächlichen Überschneidungszahlen, das Datenformat und die Nutzungsbedingungen anhand der heruntergeladenen Tabellen geprüft sind.
