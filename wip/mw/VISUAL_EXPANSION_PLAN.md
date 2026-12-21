@@ -84,31 +84,44 @@ Die Anwendung besitzt bereits eine umfangreiche Objektbasis. Der größte fachli
 
 **Status:** Bestandsaufnahme und Plan. In diesem Commit werden noch keine visuellen Inhalte oder wissenschaftlichen Datensätze verändert.
 
+## Konkreter Datenkandidat: Hunt & Reffert (2024)
 
-## Konkreter Datenkandidat für die erste Erweiterung
+**Hunt & Reffert – Improving the open cluster census. III. (A&A 686, A42, 2024)**
 
-Die Recherche hat einen besonders passenden Kandidaten ergeben:
+- VizieR-Katalog: `J/A+A/686/A42`
+- Haupttabelle `clusters`: 7.167 Einträge.
+- Mitgliedertabelle `members`: 1.291.929 Stern-Einträge.
+- Die Mitgliedertabelle enthält Gaia-DR3-Source-IDs (`GaiaDR3`), Clustername/-ID, Positionsdaten, Parallaxe, Eigenbewegung und Photometrie.
+- Relevante Mitglieds-Felder sind unter anderem `inrj` (innerhalb des Jacobi-Radius), `inrt` (innerhalb des geschätzten King-Tidalradius) und `Prob` (Mitgliedswahrscheinlichkeit). Die Beispielwerte zeigen, dass `Prob` als kontinuierlicher Wert zwischen 0 und 1 behandelt werden muss; es ist kein bloßes Ja/Nein-Feld.
+- Quellen: [VizieR-Katalog](https://cdsarc.cds.unistra.fr/viz-bin/cat/J/A+A/686/A42), [ReadMe](https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/J/A%2BA/686/A42?format=html&tex=true), [Fachpublikation](https://doi.org/10.1051/0004-6361/202348662).
 
-**Hunt & Reffert – Gaia-DR3-Katalog offener Sternhaufen (2024)**
+### Wissenschaftliche Klassifikation – wichtige Präzisierung
 
-- Hauptkatalog: 7.167 Sternhaufen.
-- Zugehörige Mitgliedertabelle: 1.291.929 Stern-Einträge.
-- Die Mitgliedertabelle ermöglicht nicht nur zusätzliche Markierungen für Sternhaufen, sondern potenziell echte zusätzliche Einzelsterne mit Gaia-DR3-Identifikatoren.
-- Die Arbeit unterscheidet Qualitätsstufen; für den ersten Einbau soll konservativ mit einer hochzuverlässigen Auswahl begonnen werden.
-- Quelle: VizieR, Katalog J/A+A/686/A42, Tabellen `clusters` und `members`.
-- Fachpublikation: Hunt & Reffert, A&A 686, A42 (2024), https://arxiv.org/abs/2303.13424
-- Katalogzugang: https://cdsarc.cds.unistra.fr/viz-bin/cat/J/A+A/686/A42
+Der Katalog ist nicht pauschal ein Katalog ausschließlich gebundener offener Sternhaufen. Die Autoren klassifizieren die Objekte anhand der Jacobi-Radius-Wahrscheinlichkeit und der Jacobi-Masse:
 
-Gaia DR3 selbst umfasst rund 1,81 Milliarden Quellen und stellt einen offiziellen ESA-TAP-Zugang für gezielte ADQL-Abfragen bereit: https://gea.esac.esa.int/archive/documentation/GDR3/
+| Typ | Bedeutung | Anzahl |
+|---|---|---:|
+| `o` | Open Cluster: P(rJ) ≥ 0,5 und MJ ≥ 40 M☉ | 5.647 |
+| `m` | Moving Group: P(rJ) < 0,5 oder MJ < 40 M☉ | 1.309 |
+| `g` | Kugelsternhaufen | 132 |
+| `d` | Zu weit entfernt (d ≥ 15 kpc) | 62 |
+| `r` | Manuell verworfen, z. B. Galaxie/Fehler | 17 |
 
-### Vorgehen für diesen Kandidaten
+Die hochqualitative Teilmenge umfasst 3.530 offene Sternhaufen und 539 Bewegungsgruppen. Diese Qualitätsdefinition bezieht sich zusätzlich auf die frühere Klassifikation aus Paper II: mediane CMD-Klasse > 0,5 und astrometrisches Cluster-Signal-Rausch-Verhältnis CST > 5σ. Die 4.105 Objekte aus Paper II dürfen daher nicht als Zahl der hochqualitativen offenen Sternhaufen des bereinigten Paper-III-Katalogs übernommen werden.
 
-1. Tabellenbeschreibung und Spalteneinheiten aus dem VizieR-ReadMe prüfen.
-2. Prüfen, welche Gaia-Source-IDs bereits in den bestehenden Stern-Datensätzen enthalten sind.
-3. Zunächst nur hochzuverlässige Cluster und deren Mitgliedssterne berücksichtigen.
-4. Doppelte Sterne anhand der Gaia-Source-ID ausschließen.
-5. Positionen und Entfernungen in das bestehende Szenenkoordinatensystem überführen.
-6. Den neuen Layer separat schaltbar halten und in einem eigenen Commit integrieren.
-7. Keine zusätzliche Datenmenge festlegen, bevor Dateigröße, Startzeit und Quest-3-Speicherbedarf abgeschätzt wurden.
+### Vorgesehene Auswahl für die VR-Anwendung
 
-**Entscheidung:** Dieser Katalog ist der erste bevorzugte Kandidat für echte zusätzliche Sternhaufen und deren Mitgliedssterne. Ein Einbau erfolgt erst nach Prüfung des Tabellenformats, der Qualitätsschwellen und der Lizenz-/Nutzungsbedingungen.
+1. Für die erste sichtbare Sternhaufen-Ebene ausschließlich Typ `o` verwenden; Typ `m` kann später als separat benannte Ebene „Bewegungsgruppen“ ergänzt werden.
+2. Typen `g`, `d` und `r` nicht in die offene-Sternhaufen-Ebene übernehmen.
+3. Für eine konservative erste Auswahl die hochqualitative Teilmenge der offenen Sternhaufen verwenden (3.530 Objekte).
+4. Mitgliedssterne anhand der Cluster-ID zuordnen und für die Darstellung eine dokumentierte Mitgliedsregel festlegen. `Prob`, `inrj` und `inrt` sind dabei getrennte Kriterien; sie dürfen nicht verwechselt werden.
+5. Doppelte Sterne anhand der Gaia-DR3-Source-ID (`GaiaDR3`) ausschließen, sofern die bestehenden Stern-Datensätze diese Identifikatoren enthalten. Falls sie nicht enthalten sind, ist ein räumlich/astrometrischer Abgleich nur eine Näherung und muss als solcher dokumentiert werden.
+6. Vor dem Einbau untersuchen, ob die Mitgliedssterne bereits in den vorhandenen Gaia-Datensätzen enthalten sind. Erst danach die tatsächlich zusätzlichen Sterne zählen.
+7. Positionen und Entfernungen in das bestehende Szenenkoordinatensystem überführen; Einheit, Bezugssystem und Parallaxenbehandlung explizit dokumentieren.
+8. Neue Daten separat schaltbar halten und Dateigröße, Startzeit sowie Quest-3-Speicherbedarf vor dem Einbau abschätzen.
+
+### Lizenz und Quellenhinweis
+
+Die Fachpublikation ist Open Access unter CC BY 4.0 veröffentlicht. Für die konkrete Weiterverteilung der CDS/VizieR-Datendateien sind zusätzlich die im CDS-Katalog angegebenen Nutzungs- und Zitierbedingungen zu prüfen. Die Anwendung soll mindestens die Publikation, den Katalog-Identifier und den Datenabruf dokumentieren; keine pauschale Lizenzfreigabe für sämtliche Datendateien unterstellen.
+
+**Entscheidung:** Der Katalog bleibt der bevorzugte Kandidat. Noch kein Einbau von Sternen oder Objekten, bis vorhandene Gaia-IDs bzw. die Grenzen eines Duplikatabgleichs, Datenformat und Nutzungsbedingungen geklärt sind.
