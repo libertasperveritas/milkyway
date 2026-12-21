@@ -4,9 +4,9 @@
 Run from the repository root:
   python scripts/analyze_gaia_cluster_overlap.py --index wip/mw/index.html
 
-Only Python's standard library is required. The script downloads the two CDS
-fixed-width tables on first run and caches them in .cache/gaia-clusters/.
-It does not modify application data.
+Uses only Python's standard library. The VizieR TAP query returns only the
+five required member columns for the high-quality open-cluster sample; it does
+not download the 1.2 GB+ full fixed-width member table. No app data is changed.
 """
 from __future__ import annotations
 
@@ -15,16 +15,19 @@ import base64
 import collections
 import csv
 import html.parser
+import io
 import json
 import struct
+import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = "https://cdsarc.cds.unistra.fr/ftp/J/A%2BA/686/A42/"
-TABLES = {
-    "clusters.dat": BASE + "clusters.dat",
-    "members.dat": BASE + "members.dat",
-}
+TAP = "https://tapvizier.cds.unistra.fr/TAPVizieR/tap"
+ADQL = """SELECT m.ID, m.Name, m.GaiaDR3, m.Prob, m.inrj, m.inrt
+FROM "J/A+A/686/A42/members" AS m
+JOIN "J/A+A/686/A42/clusters" AS c ON m.ID = c.ID
+WHERE c.Type = 'o' AND c.CMDCl50 > 0.5 AND c.CST > 5"""
 
 
 class ScriptCollector(html.parser.HTMLParser):
@@ -58,13 +61,10 @@ def read_embedded_datasets(index_path: Path):
         if tag not in parser.parts:
             raise RuntimeError(f"{tag} script tag not found")
         raw = base64.b64decode("".join(parser.parts[tag]).strip())
-        columns = meta[key]["columns"]
         offsets, offset = {}, 0
-        for col in columns:
+        for col in meta[key]["columns"]:
             offsets[col["name"]] = (offset, col["type"])
             offset += meta[key]["count"] * {"u32": 4, "u16": 2, "u8": 1}.get(col["type"], 4)
-        if "sid_hi" not in offsets or "sid_lo" not in offsets:
-            raise RuntimeError(f"{key} has no sid_hi/sid_lo columns")
         hi_off, hi_type = offsets["sid_hi"]
         lo_off, lo_type = offsets["sid_lo"]
         if hi_type != "u32" or lo_type != "u32":
@@ -79,35 +79,52 @@ def read_embedded_datasets(index_path: Path):
     return ids_by_set
 
 
-def get_table(name: str, cache: Path) -> Path:
+def tap_query(cache: Path) -> Path:
+    """Submit an async VizieR TAP job and save its CSV result locally."""
     cache.mkdir(parents=True, exist_ok=True)
-    path = cache / name
-    if not path.exists():
-        request = urllib.request.Request(TABLES[name], headers={"User-Agent": "VR-Werkstatt-Gaia-audit/1.0"})
-        with urllib.request.urlopen(request, timeout=120) as response, path.open("wb") as target:
-            while True:
-                block = response.read(1024 * 1024)
-                if not block:
-                    break
-                target.write(block)
-    return path
+    result_path = cache / "high_quality_open_cluster_members.csv"
+    if result_path.exists() and result_path.stat().st_size:
+        return result_path
 
+    form = urllib.parse.urlencode({
+        "REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv",
+        "QUERY": ADQL, "PHASE": "RUN",
+    }).encode()
+    req = urllib.request.Request(
+        TAP + "/async", data=form,
+        headers={"Content-Type": "application/x-www-form-urlencoded",
+                 "User-Agent": "VR-Werkstatt-Gaia-audit/1.0"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=120) as response:
+        job_url = response.geturl().rstrip("/")
+        location = response.headers.get("Location")
+        if location:
+            job_url = urllib.parse.urljoin(job_url + "/", location).rstrip("/")
+    if job_url.endswith("/async"):
+        raise RuntimeError("VizieR TAP did not return a job URL.")
 
-def rows(path: Path):
-    with path.open("r", encoding="ascii", errors="replace") as stream:
-        for line in stream:
-            if line.strip() and not line.startswith("#"):
-                yield line.rstrip("\r\n")
+    phase_url = job_url + "/phase"
+    deadline = time.time() + 1800
+    while time.time() < deadline:
+        with urllib.request.urlopen(phase_url, timeout=60) as response:
+            phase = response.read().decode("ascii", "replace").strip().upper()
+        if phase == "COMPLETED":
+            break
+        if phase in ("ERROR", "ABORTED"):
+            with urllib.request.urlopen(job_url, timeout=60) as response:
+                detail = response.read().decode("utf-8", "replace")
+            raise RuntimeError(f"VizieR TAP job {phase}: {detail[:2000]}")
+        time.sleep(5)
+    else:
+        raise TimeoutError("VizieR TAP query exceeded 30 minutes.")
 
-
-def number(text: str):
-    text = text.strip()
-    if not text or text == "?":
-        return None
-    try:
-        return float(text)
-    except ValueError:
-        return None
+    with urllib.request.urlopen(job_url + "/results/result", timeout=300) as response:
+        data = response.read()
+    result_path.write_bytes(data)
+    if not data:
+        raise RuntimeError("VizieR TAP returned an empty result.")
+    return result_path
 
 
 def main():
@@ -115,6 +132,7 @@ def main():
     ap.add_argument("--index", type=Path, default=Path("wip/mw/index.html"))
     ap.add_argument("--cache", type=Path, default=Path(".cache/gaia-clusters"))
     ap.add_argument("--out", type=Path, default=Path("gaia-cluster-overlap"))
+    ap.add_argument("--refresh", action="store_true", help="Run a fresh TAP query instead of using cached CSV.")
     args = ap.parse_args()
 
     print("Reading existing Gaia DR3 source IDs from app data …")
@@ -122,74 +140,54 @@ def main():
     union = set().union(*existing.values())
     print("Existing Gaia IDs:", {k: len(v) for k, v in existing.items()}, "union:", len(union))
 
-    clusters_file = get_table("clusters.dat", args.cache)
-    members_file = get_table("members.dat", args.cache)
-
-    # CDS ReadMe byte positions are one-based and inclusive.
-    selected_clusters = {}
-    cluster_types = collections.Counter()
-    for line in rows(clusters_file):
-        if len(line) < 768:
-            continue
-        kind = line[280:281].strip()
-        cluster_types[kind or "(blank)"] += 1
-        cst = number(line[282:293])
-        cmd50 = number(line[758:768])
-        cluster_id = line[21:25].strip()
-        # Hunt & Reffert high-quality open-cluster cut:
-        # type=o, CMDCl50 > 0.5, astrometric CST > 5.
-        if kind == "o" and cst is not None and cst > 5 and cmd50 is not None and cmd50 > 0.5:
-            selected_clusters[cluster_id] = line[0:20].strip()
-
-    if len(selected_clusters) != 3530:
-        print(f"WARNING: expected 3530 high-quality open clusters; selected {len(selected_clusters)}.")
-        print("Check the ReadMe version and selection definition before interpreting results.")
+    if args.refresh:
+        cached = args.cache / "high_quality_open_cluster_members.csv"
+        if cached.exists():
+            cached.unlink()
+    csv_path = tap_query(args.cache)
 
     member_count_by_cluster = collections.Counter()
+    cluster_names = {}
     ids_by_cluster = collections.defaultdict(set)
     all_member_ids = set()
     duplicate_membership_rows = 0
     prob_ge_05 = prob_ge_08 = in_jacobi = in_king = 0
-    matched_near = matched_far = matched_mc = matched_union = 0
-    new_ids = set()
 
-    for line in rows(members_file):
-        if len(line) < 78:
-            continue
-        cluster_id = line[29:33].strip()
-        if cluster_id not in selected_clusters:
-            continue
-        try:
-            source_id = int(line[34:53].strip())
-        except ValueError:
-            continue
-        hi, lo = (source_id >> 32) & 0xFFFFFFFF, source_id & 0xFFFFFFFF
-        pair = (hi, lo)
-        member_count_by_cluster[cluster_id] += 1
-        if pair in ids_by_cluster[cluster_id]:
-            duplicate_membership_rows += 1
-        ids_by_cluster[cluster_id].add(pair)
-        all_member_ids.add(pair)
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        for row in reader:
+            # TAP column names are case-preserving but normalize defensively.
+            row = {str(k).strip().lower(): (v or "").strip() for k, v in row.items() if k}
+            cluster_id = row.get("id", "")
+            try:
+                source_id = int(row["gaiadr3"])
+            except (KeyError, ValueError):
+                continue
+            pair = ((source_id >> 32) & 0xFFFFFFFF, source_id & 0xFFFFFFFF)
+            cluster_names[cluster_id] = row.get("name", "")
+            member_count_by_cluster[cluster_id] += 1
+            if pair in ids_by_cluster[cluster_id]:
+                duplicate_membership_rows += 1
+            ids_by_cluster[cluster_id].add(pair)
+            all_member_ids.add(pair)
 
-        prob = number(line[58:78])
-        if prob is not None and prob >= 0.5:
-            prob_ge_05 += 1
-        if prob is not None and prob >= 0.8:
-            prob_ge_08 += 1
-        if line[54:55].strip() == "1":
-            in_jacobi += 1
-        if line[56:57].strip() == "1":
-            in_king += 1
+            try:
+                probability = float(row.get("prob", ""))
+            except ValueError:
+                probability = None
+            if probability is not None and probability >= 0.5: prob_ge_05 += 1
+            if probability is not None and probability >= 0.8: prob_ge_08 += 1
+            if row.get("inrj") == "1": in_jacobi += 1
+            if row.get("inrt") == "1": in_king += 1
 
-    for pair in all_member_ids:
-        hits = [key for key, ids in existing.items() if pair in ids]
-        if hits:
-            matched_union += 1
-            if "near" in hits: matched_near += 1
-            if "far" in hits: matched_far += 1
-            if "mc" in hits: matched_mc += 1
-        else:
-            new_ids.add(pair)
+    matched_by_set = {
+        key: sum(1 for pair in all_member_ids if pair in ids)
+        for key, ids in existing.items()
+    }
+    matched_union_ids = set()
+    for ids in existing.values():
+        matched_union_ids.update(all_member_ids.intersection(ids))
+    new_ids = all_member_ids - matched_union_ids
 
     args.out.mkdir(parents=True, exist_ok=True)
     cluster_csv = args.out / "cluster_overlap.csv"
@@ -197,26 +195,26 @@ def main():
         writer = csv.writer(stream)
         writer.writerow(["cluster_id", "cluster_name", "member_rows", "unique_gaia_ids",
                          "already_in_app", "new_gaia_ids", "overlap_fraction"])
-        for cid, name in sorted(selected_clusters.items(), key=lambda item: item[1]):
+        for cid in sorted(ids_by_cluster, key=lambda x: cluster_names.get(x, x)):
             ids = ids_by_cluster[cid]
             overlap = sum(1 for pair in ids if pair in union)
-            writer.writerow([cid, name, member_count_by_cluster[cid], len(ids),
-                             overlap, len(ids) - overlap,
+            writer.writerow([cid, cluster_names.get(cid, ""), member_count_by_cluster[cid],
+                             len(ids), overlap, len(ids) - overlap,
                              round(overlap / len(ids), 6) if ids else ""])
 
     summary = {
         "catalogue": "Hunt & Reffert 2024, VizieR J/A+A/686/A42",
         "selection": "Type=o, CMDCl50>0.5, CST>5",
-        "selected_clusters": len(selected_clusters),
-        "cluster_types_in_catalogue": dict(cluster_types),
+        "selected_clusters_with_members": len(ids_by_cluster),
         "existing_app_gaia_ids": {k: len(v) for k, v in existing.items()},
         "existing_app_gaia_id_union": len(union),
+        "selected_member_rows": sum(member_count_by_cluster.values()),
         "selected_member_unique_gaia_ids": len(all_member_ids),
         "duplicate_membership_rows_within_selected_sample": duplicate_membership_rows,
-        "unique_ids_already_in_app_union": matched_union,
-        "unique_ids_already_in_near": matched_near,
-        "unique_ids_already_in_far": matched_far,
-        "unique_ids_already_in_mc": matched_mc,
+        "unique_ids_already_in_app_union": len(matched_union_ids),
+        "unique_ids_already_in_near": matched_by_set["near"],
+        "unique_ids_already_in_far": matched_by_set["far"],
+        "unique_ids_already_in_mc": matched_by_set["mc"],
         "unique_new_gaia_ids": len(new_ids),
         "membership_rows_prob_ge_0_5": prob_ge_05,
         "membership_rows_prob_ge_0_8": prob_ge_08,
