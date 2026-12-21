@@ -8,6 +8,7 @@ on:
       - "scripts/analyze_gaia_cluster_overlap.py"
       - "scripts/gaia_dr4_pilot.py"
       - "scripts/check_gaia_data_quality.py"
+      - "scripts/check_gaia_app_data.py"
       - "wip/mw/**"
       - ".github/workflows/gaia-overlap-audit.yml"
   workflow_dispatch:
@@ -16,6 +17,34 @@ permissions:
   contents: read
 
 jobs:
+  app-data-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/visual-expansion
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate offline data audit
+        run: python -m py_compile scripts/check_gaia_app_data.py
+
+      - name: Run offline Gaia app-data integrity audit
+        run: python scripts/check_gaia_app_data.py --data-dir wip/mw
+
+      - name: Upload offline data-quality report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaia-app-data-quality
+          path: gaia-app-data-quality/
+          if-no-files-found: error
+          retention-days: 30
+
   overlap-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 45
