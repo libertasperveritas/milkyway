@@ -90,8 +90,23 @@ jobs:
       - name: Validate DR4 and data-quality scripts
         run: python -m py_compile scripts/gaia_dr4_pilot.py scripts/check_gaia_data_quality.py
 
-      - name: Run expanded Gaia DR3 to DR4 crossmatch pilot (up to 9,999 unique IDs)
-        run: python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 3333
+      - name: Restore completed Gaia DR4 batches
+        uses: actions/cache/restore@v4
+        with:
+          path: gaia-dr4-pilot/batches
+          key: gaia-dr4-pilot-${{ github.ref_name }}-${{ github.run_id }}-${{ hashFiles('scripts/gaia_dr4_pilot.py') }}
+          restore-keys: |
+            gaia-dr4-pilot-${{ github.ref_name }}-
+
+      - name: Run resumable Gaia DR3 to DR4 crossmatch pilot (up to 9,999 unique IDs)
+        run: python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 3333 --batch-size 100
+
+      - name: Save completed Gaia DR4 batches, even after a failed query
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: gaia-dr4-pilot/batches
+          key: gaia-dr4-pilot-${{ github.ref_name }}-${{ github.run_id }}-${{ hashFiles('scripts/gaia_dr4_pilot.py') }}
 
       - name: Check Gaia data quality (read-only)
         run: python scripts/check_gaia_data_quality.py --data-dir wip/mw --pilot-dir gaia-dr4-pilot
