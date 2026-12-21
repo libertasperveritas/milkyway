@@ -1677,5 +1677,10 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); rmc = d.rmc ? buildRMC(d.rmc) : null; ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); if (rmc) SETS.rmc = rmc; initScene(); hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); rmc = d.rmc ? buildRMC(d.rmc) : null; ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); if (rmc) SETS.rmc = rmc; initScene();
+  // Einmalig benötigte Quelldatensätze nach dem Szenenaufbau freigeben.
+  // BufferAttributes behalten ihre benötigten TypedArrays selbst; die hier
+  // erzeugten Geometrien und wissenschaftlichen Datenpunkte bleiben erhalten.
+  lgD = gxD = dustD = cephD = cosD = sdssD = cwD = null;
+  hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
