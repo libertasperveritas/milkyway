@@ -291,10 +291,16 @@ async function loadAll() {
   const embMeta = document.getElementById('embedded-meta');
   if (embMeta) {
     const meta = JSON.parse(embMeta.textContent); const out = {};
+    // Metadaten werden nach dem Parsen nicht mehr aus dem HTML benötigt.
+    embMeta.textContent = '';
     for (const k of Object.keys(meta)) {
-      const b64 = document.getElementById('embedded-' + k).textContent.trim(); const bin = atob(b64);
+      const node = document.getElementById('embedded-' + k);
+      if (!node) throw new Error('Eingebetteter Datensatz fehlt: ' + k);
+      const b64 = node.textContent.trim(); const bin = atob(b64);
       const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       out[k] = columns(meta[k], u.buffer);
+      // Den großen Base64-Text nach dem Decodieren aus dem DOM entfernen.
+      node.textContent = '';
     }
     return out;
   }
