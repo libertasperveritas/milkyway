@@ -83,3 +83,32 @@ Ein Teil dieser Darstellungen ist ausdrücklich modellhaft oder aus Aufnahmen ab
 Die Anwendung besitzt bereits eine umfangreiche Objektbasis. Der größte fachliche Mehrwert entsteht daher voraussichtlich nicht durch beliebige zusätzliche Punktmengen, sondern durch gezielt ausgewählte zusätzliche Gaia-Sterne, sauber dokumentierte Sternhaufen und eine bessere Darstellung vorhandener Nebel und Galaxien.
 
 **Status:** Bestandsaufnahme und Plan. In diesem Commit werden noch keine visuellen Inhalte oder wissenschaftlichen Datensätze verändert.
+
+
+## Konkreter Datenkandidat für die erste Erweiterung
+
+Die Recherche hat einen besonders passenden Kandidaten ergeben:
+
+**Hunt & Reffert – Gaia-DR3-Katalog offener Sternhaufen (2024)**
+
+- Hauptkatalog: 7.167 Sternhaufen.
+- Zugehörige Mitgliedertabelle: 1.291.929 Stern-Einträge.
+- Die Mitgliedertabelle ermöglicht nicht nur zusätzliche Markierungen für Sternhaufen, sondern potenziell echte zusätzliche Einzelsterne mit Gaia-DR3-Identifikatoren.
+- Die Arbeit unterscheidet Qualitätsstufen; für den ersten Einbau soll konservativ mit einer hochzuverlässigen Auswahl begonnen werden.
+- Quelle: VizieR, Katalog J/A+A/686/A42, Tabellen `clusters` und `members`.
+- Fachpublikation: Hunt & Reffert, A&A 686, A42 (2024), https://arxiv.org/abs/2303.13424
+- Katalogzugang: https://cdsarc.cds.unistra.fr/viz-bin/cat/J/A+A/686/A42
+
+Gaia DR3 selbst umfasst rund 1,81 Milliarden Quellen und stellt einen offiziellen ESA-TAP-Zugang für gezielte ADQL-Abfragen bereit: https://gea.esac.esa.int/archive/documentation/GDR3/
+
+### Vorgehen für diesen Kandidaten
+
+1. Tabellenbeschreibung und Spalteneinheiten aus dem VizieR-ReadMe prüfen.
+2. Prüfen, welche Gaia-Source-IDs bereits in den bestehenden Stern-Datensätzen enthalten sind.
+3. Zunächst nur hochzuverlässige Cluster und deren Mitgliedssterne berücksichtigen.
+4. Doppelte Sterne anhand der Gaia-Source-ID ausschließen.
+5. Positionen und Entfernungen in das bestehende Szenenkoordinatensystem überführen.
+6. Den neuen Layer separat schaltbar halten und in einem eigenen Commit integrieren.
+7. Keine zusätzliche Datenmenge festlegen, bevor Dateigröße, Startzeit und Quest-3-Speicherbedarf abgeschätzt wurden.
+
+**Entscheidung:** Dieser Katalog ist der erste bevorzugte Kandidat für echte zusätzliche Sternhaufen und deren Mitgliedssterne. Ein Einbau erfolgt erst nach Prüfung des Tabellenformats, der Qualitätsschwellen und der Lizenz-/Nutzungsbedingungen.
