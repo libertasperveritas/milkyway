@@ -60,13 +60,13 @@ jobs:
       - name: Validate DR4 pilot script
         run: python -m py_compile scripts/gaia_dr4_pilot.py
 
-      - name: Run small Gaia DR3 to DR4 crossmatch pilot
-        run: python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 300
+      - name: Run expanded Gaia DR3 to DR4 crossmatch pilot (up to 9,999 unique IDs)
+        run: python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 3333
 
       - name: Upload DR4 pilot results
         uses: actions/upload-artifact@v4
         with:
-          name: gaia-dr4-crossmatch-pilot
+          name: gaia-dr4-crossmatch-pilot-10k
           path: gaia-dr4-pilot/
           if-no-files-found: error
           retention-days: 30
