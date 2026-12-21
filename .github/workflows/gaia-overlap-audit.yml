@@ -6,7 +6,7 @@ on:
       - feature/visual-expansion
     paths:
       - "scripts/analyze_gaia_cluster_overlap.py"
-      - "wip/mw/index.html"
+      - "wip/mw/**"
       - ".github/workflows/gaia-overlap-audit.yml"
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ jobs:
         run: python -m py_compile scripts/analyze_gaia_cluster_overlap.py
 
       - name: Run Gaia source-ID overlap audit
-        run: python scripts/analyze_gaia_cluster_overlap.py --index wip/mw/index.html
+        run: python scripts/analyze_gaia_cluster_overlap.py --data-dir wip/mw
 
       - name: Upload audit results
         uses: actions/upload-artifact@v4
