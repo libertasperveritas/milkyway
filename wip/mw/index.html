@@ -287,6 +287,15 @@ function columns(meta, buf) {
   meta.columns.forEach((c) => { const T = { u32: Uint32Array, u16: Uint16Array, u8: Uint8Array }[c.type] || Float32Array; cols[c.name] = new T(buf, off, n); off += n * T.BYTES_PER_ELEMENT; });
   return { n, cols, meta };
 }
+// Base64 möglichst direkt in Bytes dekodieren; ältere Browser behalten den sicheren Fallback.
+function decodeBase64Bytes(text) {
+  const clean = text.trim();
+  if (typeof Uint8Array.fromBase64 === 'function') return Uint8Array.fromBase64(clean);
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
 async function loadAll() {
   const embMeta = document.getElementById('embedded-meta');
   if (embMeta) {
@@ -296,9 +305,8 @@ async function loadAll() {
     for (const k of Object.keys(meta)) {
       const node = document.getElementById('embedded-' + k);
       if (!node) throw new Error('Eingebetteter Datensatz fehlt: ' + k);
-      const b64 = node.textContent.trim(); const bin = atob(b64);
-      const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-      out[k] = columns(meta[k], u.buffer);
+      const bytes = decodeBase64Bytes(node.textContent);
+      out[k] = columns(meta[k], bytes.buffer);
       // Den großen Base64-Text nach dem Decodieren aus dem DOM entfernen.
       node.textContent = '';
     }
@@ -308,7 +316,7 @@ async function loadAll() {
   const keys = Object.keys(meta); const total = keys.reduce((a, k) => a + meta[k].bytes, 0); let done = 0;
   const prog = (base) => (g) => { const v = base + g; $('lbar').style.width = (100 * v / total) + '%'; $('ltext').textContent = (v / 1048576).toFixed(1) + ' von ' + (total / 1048576).toFixed(1) + ' MB'; };
   // Binärdaten liegen als Base64-Text neben der Seite
-  const b64 = (buf) => { const t = new TextDecoder().decode(buf).trim(); const bin = atob(t); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  const b64 = (buf) => decodeBase64Bytes(new TextDecoder().decode(buf)).buffer;
   const f = 4 / 3;
   const out = {};
   for (const k of keys) { const base = done; const raw = await fetchBytes(k + '.b64.txt', (g) => prog(base)(g / f)); done += meta[k].bytes; out[k] = raw; }
