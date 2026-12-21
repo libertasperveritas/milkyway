@@ -193,3 +193,27 @@ Gaia@AIP weist nach der DR4-Veröffentlichung selbst auf hohe Zugriffslast und m
 
 
 **Lizenzhinweis präzisiert:** Gaia@AIP-Metadaten kennzeichnen sowohl `gaiadr4.gaia_source` als auch `gaiadr4.dr3_neighbourhood` mit CC BY-NC 3.0 IGO. Das ist für eine schulische, nicht-kommerzielle Nutzung möglicherweise passend, schließt eine pauschale Freigabe für kommerzielle Verwertung aber aus. Lizenz- und Attributionstext müssen vor einer Veröffentlichung geprüft werden.
+
+
+### Umgesetzter technischer Schritt: DR3→DR4-Pilot
+
+Das Skript `scripts/gaia_dr4_pilot.py` wurde ergänzt. Es liest die Gaia-IDs aus den vorhandenen Binärdatensätzen `near`, `far` und `mc`, zieht je Datensatz eine deterministische, gleichmäßig über die Datensatzreihenfolge verteilte Stichprobe und fragt die indexierte Spalte `dr3_source_id` in `gaiadr4.dr3_neighbourhood` ab. Über den DR4-`source_id` wird anschließend `gaiadr4.gaia_source` verbunden.
+
+Der Pilot fragt zunächst maximal 300 IDs je Datensatz ab (bis zu 900 unterschiedliche DR3-IDs insgesamt) und exportiert:
+- DR3-/DR4-Quellenzuordnung,
+- Match-Wahrscheinlichkeit und Winkelabstand,
+- DR4-Position, Parallaxe und Unsicherheit,
+- Eigenbewegung und Radialgeschwindigkeit,
+- G-Helligkeit, BP-RP-Farbe, RUWE,
+- Temperatur, Metallizität und GSP-Photometric-Distanz, soweit vorhanden.
+
+Das Skript verändert keine vorhandenen Anwendungsdaten. Die Ausgabe landet ausschließlich im GitHub-Actions-Artefakt `gaia-dr4-crossmatch-pilot`.
+
+Der Workflow wurde um einen **eigenständigen Job `dr4-pilot`** ergänzt. Er läuft parallel zum bisherigen Hunt-&-Reffert-Audit, damit ein VizieR-Timeout den DR4-Pilot nicht blockiert. Die Syntaxprüfung wird vor der Abfrage ausgeführt. Die eigentliche TAP-Abfrage muss durch den Workflow-Lauf noch erfolgreich bestätigt werden.
+
+**Korrektur zur Kataloggröße:** Die aktuelle Gaia@AIP-Metadatenseite weist für `gaiadr4.gaia_source` 2.000.033.276 Zeilen und rund 1,2 TB aus; `gaiadr4.dr3_neighbourhood` umfasst 2.448.832.159 Zeilen und 137,4 GB. Diese Größen sind ein weiterer Grund für den kleinen, indexgestützten Pilot statt eines Bulk-Downloads.
+
+Quellen:
+- Gaia@AIP `gaia_source`-Schema: https://gaia.aip.de/metadata/gaiadr4/gaia_source/
+- Gaia@AIP `dr3_neighbourhood`-Schema: https://gaia.aip.de/metadata/gaiadr4/dr3_neighbourhood/
+- Gaia@AIP TAP-Zugriff: https://gaia.aip.de/tap/
