@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Small, reproducible Gaia DR3 -> DR4 crossmatch pilot for the VR-Milkyway app.
+"""Reproducible Gaia DR3 -> DR4 crossmatch pilot for the VR-Milkyway app.
 
 Run:
-  python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 300
+  python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 3333
 
 The pilot samples existing Gaia IDs evenly from the app's near/far/mc datasets.
 It does not modify app data. Results are written to gaia-dr4-pilot/.
@@ -114,11 +114,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, default=Path("wip/mw"))
     parser.add_argument("--out", type=Path, default=Path("gaia-dr4-pilot"))
-    parser.add_argument("--sample-per-set", type=int, default=300)
+    parser.add_argument("--sample-per-set", type=int, default=3333)
     parser.add_argument("--timeout", type=int, default=1800)
     args = parser.parse_args()
-    if not 1 <= args.sample_per_set <= 1000:
-        parser.error("--sample-per-set must be between 1 and 1000")
+    if not 1 <= args.sample_per_set <= 10000:
+        parser.error("--sample-per-set must be between 1 and 10000")
 
     samples = read_sample_ids(args.data_dir, args.sample_per_set)
     all_ids = sorted(set().union(*[set(v) for v in samples.values()]))
