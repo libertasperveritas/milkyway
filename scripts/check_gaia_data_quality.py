@@ -89,7 +89,15 @@ def main() -> int:
             errors.append({"check": "invalid_dr3_id_in_export", "dataset": "",
                            "count": "1", "detail": "Export row has missing or invalid DR3 ID"})
 
-    expected_ids = set().union(*set_ids.values())
+    sample_per_set = int(summary.get("sample_per_set_requested", 0))
+    if sample_per_set < 1:
+        raise RuntimeError("Pilot summary has no valid sample_per_set_requested")
+    sampled_sets: dict[str, set[int]] = {}
+    for key, values in sets.items():
+        n = min(sample_per_set, len(values))
+        indices = sorted({round(i * (len(values) - 1) / max(1, n - 1)) for i in range(n)})
+        sampled_sets[key] = {values[i] for i in indices if values[i]}
+    expected_ids = set().union(*sampled_sets.values())
     returned_ids = set(rows_by_dr3)
     unknown_ids = returned_ids - expected_ids
     missing_rows = expected_ids - returned_ids
