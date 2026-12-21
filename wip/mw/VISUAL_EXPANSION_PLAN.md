@@ -126,4 +126,23 @@ Die Fachpublikation ist Open Access unter CC BY 4.0 veröffentlicht. Für die ko
 
 **Technischer Zwischenstand zum Duplikatabgleich:** Die vorhandenen Gaia-DR3-IDs sind in `near`, `far` und `mc` bereits als High-/Low-32-Bit-Paare vorhanden. Ein exakter Abgleich ist daher für diese Datensätze vorgesehen. Die 2MASS-Ebene ist nicht ID-abgleichbar und wird nicht als Gaia-Quelle behandelt.
 
-**Entscheidung:** Der Katalog bleibt der bevorzugte Kandidat. Noch kein Einbau von Sternen oder Objekten, bis die tatsächlichen Überschneidungszahlen, das Datenformat und die Nutzungsbedingungen anhand der heruntergeladenen Tabellen geprüft sind.
+### Reproduzierbarer ID-Abgleich – vorbereitet
+
+Das Skript `scripts/analyze_gaia_cluster_overlap.py` wurde ergänzt. Es:
+
+- liest die eingebetteten Gaia-IDs aus `near`, `far` und `mc` direkt aus `wip/mw/index.html`;
+- dekodiert die IDs exakt als High-/Low-32-Bit-Paare;
+- fragt über den asynchronen VizieR-TAP-Dienst nur die benötigten Mitgliedsspalten der hochqualitativen offenen Sternhaufen ab;
+- zählt eindeutige Überschneidungen und neue IDs, Mehrfachmitgliedschaften sowie Mitgliedswahrscheinlichkeiten und Radius-Flags;
+- schreibt eine Gesamtauswertung und eine CSV mit Ergebnissen pro Sternhaufen;
+- verändert keine Anwendungsdaten.
+
+Aufruf im Repository-Root:
+
+```bash
+python scripts/analyze_gaia_cluster_overlap.py --index wip/mw/index.html
+```
+
+Der TAP-Weg wurde bewusst gewählt, damit nicht die vollständige, sehr große Fixed-Width-Mitgliedertabelle heruntergeladen werden muss. Die tatsächliche Abfrage wurde in dieser Entwicklungsumgebung noch nicht ausgeführt. Es liegen daher weiterhin **keine gemessenen Überschneidungszahlen und keine wissenschaftlichen Abweichungsbefunde** vor. Vor einer Interpretation müssen außerdem die erwarteten 3.530 Cluster mit der tatsächlich gelieferten Ergebnismenge abgeglichen werden.
+
+**Entscheidung:** Der Katalog bleibt der bevorzugte Kandidat. Noch kein Einbau von Sternen oder Objekten, bis der reproduzierbare Abgleich ausgeführt, die Ergebnisse geprüft und die Nutzungsbedingungen der CDS-Datendateien abschließend dokumentiert sind.
