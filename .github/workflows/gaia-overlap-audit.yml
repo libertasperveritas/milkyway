@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/analyze_gaia_cluster_overlap.py"
       - "scripts/gaia_dr4_pilot.py"
+      - "scripts/check_gaia_data_quality.py"
       - "wip/mw/**"
       - ".github/workflows/gaia-overlap-audit.yml"
   workflow_dispatch:
@@ -57,11 +58,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate DR4 pilot script
-        run: python -m py_compile scripts/gaia_dr4_pilot.py
+      - name: Validate DR4 and data-quality scripts
+        run: python -m py_compile scripts/gaia_dr4_pilot.py scripts/check_gaia_data_quality.py
 
       - name: Run expanded Gaia DR3 to DR4 crossmatch pilot (up to 9,999 unique IDs)
         run: python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 3333
+
+      - name: Check Gaia data quality (read-only)
+        run: python scripts/check_gaia_data_quality.py --data-dir wip/mw --pilot-dir gaia-dr4-pilot
+
+      - name: Upload data-quality report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaia-data-quality-report
+          path: gaia-data-quality/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload DR4 pilot results
         uses: actions/upload-artifact@v4
