@@ -130,7 +130,7 @@ Die Fachpublikation ist Open Access unter CC BY 4.0 veröffentlicht. Für die ko
 
 Das Skript `scripts/analyze_gaia_cluster_overlap.py` wurde ergänzt. Es:
 
-- liest die eingebetteten Gaia-IDs aus `near`, `far` und `mc` direkt aus `wip/mw/index.html`;
+- liest die Gaia-IDs aus den separaten Binärdateien `near.b64.txt`, `far.b64.txt` und `mc.b64.txt` anhand der Spaltendefinitionen in `meta.json`;
 - dekodiert die IDs exakt als High-/Low-32-Bit-Paare;
 - fragt über den asynchronen VizieR-TAP-Dienst nur die benötigten Mitgliedsspalten der hochqualitativen offenen Sternhaufen ab;
 - zählt eindeutige Überschneidungen und neue IDs, Mehrfachmitgliedschaften sowie Mitgliedswahrscheinlichkeiten und Radius-Flags;
@@ -140,9 +140,53 @@ Das Skript `scripts/analyze_gaia_cluster_overlap.py` wurde ergänzt. Es:
 Aufruf im Repository-Root:
 
 ```bash
-python scripts/analyze_gaia_cluster_overlap.py --index wip/mw/index.html
+python scripts/analyze_gaia_cluster_overlap.py --data-dir wip/mw
 ```
 
 Der TAP-Weg wurde bewusst gewählt, damit nicht die vollständige, sehr große Fixed-Width-Mitgliedertabelle heruntergeladen werden muss. Die tatsächliche Abfrage wurde in dieser Entwicklungsumgebung noch nicht ausgeführt. Es liegen daher weiterhin **keine gemessenen Überschneidungszahlen und keine wissenschaftlichen Abweichungsbefunde** vor. Vor einer Interpretation müssen außerdem die erwarteten 3.530 Cluster mit der tatsächlich gelieferten Ergebnismenge abgeglichen werden.
 
 **Entscheidung:** Der Katalog bleibt der bevorzugte Kandidat. Noch kein Einbau von Sternen oder Objekten, bis der reproduzierbare Abgleich ausgeführt, die Ergebnisse geprüft und die Nutzungsbedingungen der CDS-Datendateien abschließend dokumentiert sind.
+
+
+## Gaia DR4 – neuer Datenkandidat und Pilotstrategie (Dezember 2026)
+
+Gaia DR4 wurde am 2. Dezember 2026 veröffentlicht. Die Daten umfassen rund 2,8 Milliarden verarbeitete Quellen und etwa 400 TB einschließlich umfangreicher Epochendaten. Für die VR-Anwendung ist nicht der vollständige Download sinnvoll, sondern eine gezielte Auswahl aus den Katalogtabellen. Gaia@AIP stellt den vollständigen DR4-Katalog einschließlich Epochendaten bereit; ARI Heidelberg bietet ebenfalls einen DR4-TAP-Dienst und eine Tabelle für releaseübergreifende Quellenzuordnungen.
+
+### Relevante Tabellen für einen ersten Pilot
+
+| Datenprodukt | Möglicher Nutzen |
+|---|---|
+| `gaiadr4.gaia_source` | Positionen, Parallaxen, Eigenbewegungen, Photometrie und Katalogparameter als Stern-Grundlage |
+| `gaiadr4.dr3_neighbourhood` | Zuordnung von DR3- zu DR4-Quellen; Match-Wahrscheinlichkeit muss geprüft werden |
+| `gaiadr4.nss_*` | Nicht-einzelne Sterne, Doppel- und Mehrfachsysteme sowie Orbitalparameter |
+| `gaiadr4.vari_*` | Veränderliche Sterne und Klassifikationen, z. B. Cepheiden, RR-Lyrae, Bedeckungsveränderliche |
+| `gaiadr4.gaia_exoplanet_candidates` | Gaia-Exoplanetenkandidaten; ausdrücklich als Kandidaten und nicht als bestätigte Planeten kennzeichnen |
+| `gaiadr4.interstellar_medium_params` | Zusätzliche Informationen zum interstellaren Medium und zur Staubverteilung |
+
+Die Tabellenbezeichnungen sind im Gaia@AIP-DR4-Inventar dokumentiert. Vor einer Abfrage müssen die Spalten, Einheiten, Qualitätsflags, Verknüpfungsschlüssel und Nutzungsbedingungen aus dem aktuellen Datenmodell ausgelesen werden.
+
+### Vorgeschlagener Pilotumfang
+
+1. **Crossmatch:** Die vorhandenen DR3-Source-IDs aus `near`, `far` und `mc` über `dr3_neighbourhood` auf DR4 abbilden. Nur eindeutige bzw. ausreichend sichere Zuordnungen übernehmen; Mehrfachtreffer und nicht zuordenbare Quellen separat zählen.
+2. **Qualitätsprüfung:** DR4-Astrometrie nicht allein anhand einer Helligkeitsgrenze auswählen. Messunsicherheiten, Astrometrie-Qualität, Parallaxe-Signal-Rausch-Verhältnis, RUWE bzw. die DR4-spezifischen Qualitätsindikatoren berücksichtigen.
+3. **Kleiner Testausschnitt:** Zunächst einen begrenzten, räumlich repräsentativen Ausschnitt nahe der Sonne und einen Ausschnitt in einer interessanten Sternentstehungsregion abrufen. Umfang zunächst höchstens 50.000–100.000 Quellen.
+4. **Dynamik:** Wenn Radialgeschwindigkeit und Eigenbewegung ausreichend zuverlässig vorhanden sind, dreidimensionale Bewegungsvektoren ableiten. Fehlende Radialgeschwindigkeiten nicht künstlich ergänzen; diese Quellen bleiben als 2D-Bewegung gekennzeichnet.
+5. **Spezialebenen:** Doppelsterne, Veränderliche und Exoplanetenkandidaten als separate Ebenen behandeln, nicht mit dem normalen Sternbestand vermischen.
+6. **Vergleich:** DR3 und DR4 hinsichtlich Position, Parallaxe, Eigenbewegung und photometrischen Parametern vergleichen. Unterschiede sind zunächst Datenrelease-/Modellunterschiede und keine astronomischen Entdeckungen.
+7. **VR-Abnahme:** Neue Daten in einem separaten, abschaltbaren Layer integrieren und auf der Quest 3 gegen Startzeit, FPS, Speicher und Stabilität testen.
+
+### Datenzugriff und aktueller Teststatus
+
+Der erste automatisierte Hunt-&-Reffert-Abgleich hat die lokalen Daten erfolgreich gelesen und 338.648 eindeutige Gaia-DR3-IDs im Bestand gefunden. Die anschließende Verbindung zum VizieR-TAP-Endpunkt ist im GitHub-Actions-Lauf nach 120 Sekunden in einen Netzwerk-Timeout gelaufen. Es wurden deshalb keine Katalogdaten geladen und keine Überschneidungszahlen erzeugt. Das ist ein Verfügbarkeitsproblem des Datenzugriffs, kein Ergebnis über die Sternhaufen.
+
+Gaia@AIP weist nach der DR4-Veröffentlichung selbst auf hohe Zugriffslast und mögliche Timeouts hin. Als alternative DR4-Abfragequelle ist der ARI-TAP-Dienst in Heidelberg dokumentiert. Für den VizieR-Abgleich soll als nächster Schritt ein robuster Zugriff mit Wiederholungsversuchen und einem alternativen Katalog-Downloadweg umgesetzt werden; Ergebnisse müssen lokal zwischengespeichert werden.
+
+### Quellen und technische Referenzen
+
+- Gaia@AIP DR4-Katalogübersicht: https://gaia.aip.de/cms/data/gdr4/
+- Gaia@AIP Tabelleninventar: https://gaia.aip.de/cms/data/catalogues/
+- ARI Heidelberg – DR4 online, TAP und `all_dr_neighbourhood`: https://gaia.ari.uni-heidelberg.de/news.html
+- ESA Gaia DR4: https://www.cosmos.esa.int/web/gaia/data-release-4
+- Gaia DR4 Archivbeschreibung (arXiv): https://arxiv.org/abs/2612.02808
+
+**Entscheidung:** DR4 wird als vorrangiger Kandidat für die nächste reale Stern-Datenebene aufgenommen. Noch keine DR4-Daten werden in die Anwendung übernommen. Erst werden Datenmodell, Crossmatch-Qualität und ein kleiner Pilotdatensatz geprüft.
