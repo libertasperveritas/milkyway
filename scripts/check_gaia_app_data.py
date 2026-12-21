@@ -60,13 +60,17 @@ def main() -> int:
                            "count": str(zeros), "detail": "Zero-valued Gaia source IDs"})
 
     sets = {key: set(ids) for key, ids in datasets.items()}
+    overlap_pairs = (("near", "far"), ("near", "mc"), ("far", "mc"))
     overlaps = {}
-    for left, right in (("near", "far"), ("near", "mc"), ("far", "mc")):
-        count = len(sets[left] & sets[right])
-        overlaps[f"{left}/{right}"] = count
-        if count:
+    overlap_rows = []
+    for left, right in overlap_pairs:
+        shared = sorted(sets[left] & sets[right])
+        overlaps[f"{left}/{right}"] = len(shared)
+        for source_id in shared:
+            overlap_rows.append({"dataset_a": left, "dataset_b": right, "gaia_dr3_source_id": source_id})
+        if shared:
             warnings.append({"check": "overlap_between_datasets", "dataset": f"{left}/{right}",
-                             "count": str(count), "detail": "Shared IDs are reported, not removed"})
+                             "count": str(len(shared)), "detail": "Shared IDs are reported, not removed"})
 
     report = {
         "status": "FAIL" if errors else ("WARN" if warnings else "PASS"),
@@ -78,6 +82,7 @@ def main() -> int:
             for key, ids in datasets.items()
         },
         "cross_dataset_overlaps": overlaps,
+        "overlap_detail_file": "overlap_ids.csv",
         "errors": errors,
         "warnings": warnings,
         "note": "Offline app-data integrity only; no DR4 matching and no data modification."
@@ -91,7 +96,12 @@ def main() -> int:
             writer.writerow({"severity": "ERROR", **issue})
         for issue in warnings:
             writer.writerow({"severity": "WARNING", **issue})
+    with (args.out / "overlap_ids.csv").open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=["dataset_a", "dataset_b", "gaia_dr3_source_id"])
+        writer.writeheader()
+        writer.writerows(overlap_rows)
     print(json.dumps(report, indent=2))
+    print(f"Detailed shared-ID list: {args.out / 'overlap_ids.csv'} ({len(overlap_rows)} rows)")
     return 1 if errors else 0
 
 
