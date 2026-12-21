@@ -156,14 +156,14 @@ Gaia DR4 wurde am 2. Dezember 2026 veröffentlicht. Die Daten umfassen rund 2,8 
 
 | Datenprodukt | Möglicher Nutzen |
 |---|---|
-| `gaiadr4.gaia_source` | Positionen, Parallaxen, Eigenbewegungen, Photometrie und Katalogparameter als Stern-Grundlage |
-| `gaiadr4.dr3_neighbourhood` | Zuordnung von DR3- zu DR4-Quellen; Match-Wahrscheinlichkeit muss geprüft werden |
+| `gaiadr4.gaia_source` | Positionen, Parallaxen, Eigenbewegungen, Photometrie und Katalogparameter als Stern-Grundlage; ca. 2,0 Mrd. Zeilen / 1,2 TB, daher nur gezielte Abfragen |
+| `gaiadr4.dr3_neighbourhood` | Zuordnung von DR3- zu DR4-Quellen über `dr3_source_id`; enthält `source_id`, `probable_match`, Winkelabstand und Helligkeitsdifferenz; ca. 2,45 Mrd. Zeilen / 137,4 GB, daher unbedingt indexgestützt und in kleinen Batches abfragen |
 | `gaiadr4.nss_*` | Nicht-einzelne Sterne, Doppel- und Mehrfachsysteme sowie Orbitalparameter |
 | `gaiadr4.vari_*` | Veränderliche Sterne und Klassifikationen, z. B. Cepheiden, RR-Lyrae, Bedeckungsveränderliche |
 | `gaiadr4.gaia_exoplanet_candidates` | Gaia-Exoplanetenkandidaten; ausdrücklich als Kandidaten und nicht als bestätigte Planeten kennzeichnen |
 | `gaiadr4.interstellar_medium_params` | Zusätzliche Informationen zum interstellaren Medium und zur Staubverteilung |
 
-Die Tabellenbezeichnungen sind im Gaia@AIP-DR4-Inventar dokumentiert. Vor einer Abfrage müssen die Spalten, Einheiten, Qualitätsflags, Verknüpfungsschlüssel und Nutzungsbedingungen aus dem aktuellen Datenmodell ausgelesen werden.
+Die Tabellenbezeichnungen und Spalten sind im Gaia@AIP-DR4-Inventar dokumentiert. Für `gaia_source` sind unter anderem `ra`, `dec`, `parallax`, `parallax_error`, `parallax_over_error`, `pmra`, `pmdec`, `radial_velocity`, `phot_g_mean_mag`, `bp_rp`, `teff`, `mh`, `ruwe` und Qualitätsflags vorhanden. Vor einer Abfrage müssen die Spalten, Einheiten, Qualitätsflags, Verknüpfungsschlüssel und Nutzungsbedingungen aus dem aktuellen Datenmodell ausgelesen werden.
 
 ### Vorgeschlagener Pilotumfang
 
@@ -179,7 +179,7 @@ Die Tabellenbezeichnungen sind im Gaia@AIP-DR4-Inventar dokumentiert. Vor einer 
 
 Der erste automatisierte Hunt-&-Reffert-Abgleich hat die lokalen Daten erfolgreich gelesen und 338.648 eindeutige Gaia-DR3-IDs im Bestand gefunden. Die anschließende Verbindung zum VizieR-TAP-Endpunkt ist im GitHub-Actions-Lauf nach 120 Sekunden in einen Netzwerk-Timeout gelaufen. Es wurden deshalb keine Katalogdaten geladen und keine Überschneidungszahlen erzeugt. Das ist ein Verfügbarkeitsproblem des Datenzugriffs, kein Ergebnis über die Sternhaufen.
 
-Gaia@AIP weist nach der DR4-Veröffentlichung selbst auf hohe Zugriffslast und mögliche Timeouts hin. Als alternative DR4-Abfragequelle ist der ARI-TAP-Dienst in Heidelberg dokumentiert. Für den VizieR-Abgleich soll als nächster Schritt ein robuster Zugriff mit Wiederholungsversuchen und einem alternativen Katalog-Downloadweg umgesetzt werden; Ergebnisse müssen lokal zwischengespeichert werden.
+Gaia@AIP weist nach der DR4-Veröffentlichung selbst auf hohe Zugriffslast und mögliche Timeouts hin. Als alternative DR4-Abfragequelle ist der ARI-TAP-Dienst in Heidelberg dokumentiert. Die AIP-Metadatenseiten weisen für die DR4-Katalogtabellen und `dr3_neighbourhood` eine Lizenz CC BY-NC 3.0 IGO aus. Das ist eine nicht-kommerzielle Lizenz: Eine spätere kommerzielle Nutzung der daraus abgeleiteten oder weitergegebenen Daten darf nicht einfach angenommen werden. Vor Veröffentlichung oder Produktivnutzung müssen die ESA-/DPAC-Lizenzbedingungen und die konkrete Nutzungsform rechtlich geprüft werden. Für den VizieR-Abgleich soll als nächster Schritt ein robuster Zugriff mit Wiederholungsversuchen und einem alternativen Katalog-Downloadweg umgesetzt werden; Ergebnisse müssen lokal zwischengespeichert werden.
 
 ### Quellen und technische Referenzen
 
@@ -190,3 +190,6 @@ Gaia@AIP weist nach der DR4-Veröffentlichung selbst auf hohe Zugriffslast und m
 - Gaia DR4 Archivbeschreibung (arXiv): https://arxiv.org/abs/2612.02808
 
 **Entscheidung:** DR4 wird als vorrangiger Kandidat für die nächste reale Stern-Datenebene aufgenommen. Noch keine DR4-Daten werden in die Anwendung übernommen. Erst werden Datenmodell, Crossmatch-Qualität und ein kleiner Pilotdatensatz geprüft.
+
+
+**Lizenzhinweis präzisiert:** Gaia@AIP-Metadaten kennzeichnen sowohl `gaiadr4.gaia_source` als auch `gaiadr4.dr3_neighbourhood` mit CC BY-NC 3.0 IGO. Das ist für eine schulische, nicht-kommerzielle Nutzung möglicherweise passend, schließt eine pauschale Freigabe für kommerzielle Verwertung aber aus. Lizenz- und Attributionstext müssen vor einer Veröffentlichung geprüft werden.
