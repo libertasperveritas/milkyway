@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible Gaia DR3 -> DR4 crossmatch pilot for the VR-Milkyway app.
 
-Run:
+Run expanded validation (up to 9,999 unique IDs):
   python scripts/gaia_dr4_pilot.py --data-dir wip/mw --sample-per-set 3333
 
 The pilot samples existing Gaia IDs evenly from the app's near/far/mc datasets.
