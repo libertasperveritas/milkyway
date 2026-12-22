@@ -1,0 +1,31 @@
+name: Quest 3 release preflight
+
+on:
+  pull_request:
+    branches: [quest-messdaten]
+    paths:
+      - "wip/mw/**"
+      - "scripts/validate_quest3_release.py"
+      - ".github/workflows/quest3-preflight.yml"
+  push:
+    branches: [release/quest3-test]
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release candidate
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate JavaScript and all bundled datasets
+        run: python scripts/validate_quest3_release.py
