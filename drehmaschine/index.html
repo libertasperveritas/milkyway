@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.0 mit Handbedienung · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.1 mit langem Bett · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Raum: Backstein Bricks051 und Beton Concrete034, ambientCG (CC0). Modelle (CC0, Mint/mint.gg): industrial-steel-shelving, wooden-folding-stepladder, metal-bench-vise, cross-pein-hammer, steel-combination-wrench, plastic-storage-bin, blue-steel-barrel, dovetail-wooden-crate, wet-floor-sign.<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Wände, Decke und Lichtkarten sind vorgerechnet (kein Echtzeitlicht).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -578,14 +578,14 @@ function box(w, h, d, mat, x, y, z, par = scene) { const mn = Math.min(w, h, d);
 function cylX(r, len, mat, x, y, z, par = scene, seg = 32) { const g = new THREE.CylinderGeometry(r, r, len, seg); g.rotateZ(Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); par.add(m); return m; }
 const __b0 = scene.children.length;
 // Bett, Füße, Spänewanne
-box(1.75, 0.16, 0.30, M.green, -0.05, 0.86, -0.47);
-box(1.7, 0.015, 0.06, M.steel, -0.05, 0.945, -0.52); box(1.7, 0.015, 0.05, M.steel, -0.05, 0.945, -0.38);
-box(0.42, 0.78, 0.5, M.green, -0.68, 0.39, -0.47); box(0.36, 0.78, 0.5, M.green, 0.62, 0.39, -0.47);
-box(1.05, 0.04, 0.5, M.dark, -0.03, 0.70, -0.47);
-cylX(0.011, 1.62, M.steel, -0.05, 0.83, -0.305); cylX(0.009, 1.62, M.steelD, -0.05, 0.80, -0.305);  // Leitspindel, Zugspindel
+box(2.2, 0.16, 0.30, M.green, 0.175, 0.86, -0.47);
+box(2.15, 0.015, 0.06, M.steel, 0.175, 0.945, -0.52); box(2.15, 0.015, 0.05, M.steel, 0.175, 0.945, -0.38);
+box(0.42, 0.78, 0.5, M.green, -0.68, 0.39, -0.47); box(0.36, 0.78, 0.5, M.green, 1.07, 0.39, -0.47);
+box(1.5, 0.04, 0.5, M.dark, 0.195, 0.70, -0.47);
+cylX(0.011, 2.07, M.steel, 0.175, 0.83, -0.305); cylX(0.009, 2.07, M.steelD, 0.175, 0.80, -0.305);  // Leitspindel, Zugspindel
 // Spindelkasten
 box(0.72, 0.42, 0.40, M.green, -0.58, 1.12, -0.47);
-box(0.06, 0.06, 0.03, M.dark, 0.62, 0.70, -0.205); const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 24), M.red); estop.rotation.x = Math.PI / 2; estop.position.set(0.62, 0.70, -0.18); scene.add(estop);
+box(0.06, 0.06, 0.03, M.dark, 1.07, 0.70, -0.205); const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 24), M.red); estop.rotation.x = Math.PI / 2; estop.position.set(1.07, 0.70, -0.18); scene.add(estop);
 // ---------- Schulmaschine: Schilder, Getriebeknöpfe, Positionsanzeige, Schutzhaube, Spritzwand, Lampe ----------
 function plate(w, h, pxW, pxH, draw, pos, ry = 0, opts = {}) { const ct = canvasTex(pxW, pxH); draw(ct.x, pxW, pxH); ct.t.needsUpdate = true;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ct.t, roughness: 0.5, metalness: opts.metal ?? 0.25, transparent: !!opts.transparent })); m.position.copy(pos); m.rotation.y = ry; scene.add(m); return m; }
@@ -624,7 +624,7 @@ setKnobs();
 // Positionsanzeige auf Säule über dem Spindelkasten (die DRO-Tafel sitzt darin)
 cylX(0.022, 0.001, M.steelD, -0.62, 1.33, -0.52); { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 16), M.dark); col.position.set(-0.62, 1.45, -0.52); scene.add(col); }
 // Spritzwand hinten mit Gebotszeichen „Augenschutz benutzen“
-box(1.95, 0.80, 0.02, M.white, -0.05, 1.30, -0.75); box(1.95, 0.04, 0.12, M.white, -0.05, 1.70, -0.70);
+box(2.4, 0.80, 0.02, M.white, 0.175, 1.30, -0.75); box(2.4, 0.04, 0.12, M.white, 0.175, 1.70, -0.70);
 plate(0.13, 0.13, 256, 256, (x, w) => { x.clearRect(0, 0, w, w); x.fillStyle = '#1f5fa8'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(128, 112, 62, 58, 0, 0, 7); x.fill(); x.fillStyle = '#1f5fa8';
   x.beginPath(); x.ellipse(98, 122, 26, 18, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(158, 122, 26, 18, 0, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(98, 122, 19, 12, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(158, 122, 19, 12, 0, 0, 7); x.fill(); },
   new THREE.Vector3(-0.42, 1.48, -0.739), 0, { transparent: true, metal: 0 });
@@ -769,10 +769,10 @@ const PHYS = { ok: false, R: null, world: null,
 // Späne mit echter Physik: Führungsbahnen mit Spalt, Spänewanne mit Rand, Bettschlitten bewegt sich mit
 const chipBody = new Array(CHIPS).fill(null); let carrBody = null;
 if (!Q.has('nophys')) PHYS.load(() => {
-  PHYS.box(-0.05, 0.905, -0.52, 0.85, 0.04, 0.03); PHYS.box(-0.05, 0.905, -0.38, 0.85, 0.04, 0.025);   // Führungsbahnen (Spalt dazwischen)
-  PHYS.box(-0.05, 0.86, -0.555, 0.875, 0.07, 0.025); PHYS.box(-0.05, 0.86, -0.34, 0.875, 0.07, 0.015);       // Bettwangen
-  PHYS.box(-0.03, 0.69, -0.47, 0.525, 0.03, 0.25);                                                           // Spänewanne
-  PHYS.box(-0.03, 0.75, -0.21, 0.525, 0.03, 0.005); PHYS.box(-0.03, 0.75, -0.73, 0.525, 0.03, 0.005);       // Wannenrand vorn/hinten
+  PHYS.box(0.175, 0.905, -0.52, 1.075, 0.04, 0.03); PHYS.box(0.175, 0.905, -0.38, 1.075, 0.04, 0.025);   // Führungsbahnen (Spalt dazwischen)
+  PHYS.box(0.175, 0.86, -0.555, 1.1, 0.07, 0.025); PHYS.box(0.175, 0.86, -0.34, 1.1, 0.07, 0.015);       // Bettwangen
+  PHYS.box(0.195, 0.69, -0.47, 0.75, 0.03, 0.25);                                                           // Spänewanne
+  PHYS.box(0.195, 0.75, -0.21, 0.75, 0.03, 0.005); PHYS.box(0.195, 0.75, -0.73, 0.75, 0.03, 0.005);       // Wannenrand vorn/hinten
   PHYS.box(0, -0.01, 0, 6, 0.01, 6);                                                                         // Boden
   carrBody = PHYS.kinBox(0, 0.97, AXZ + 0.02, 0.11, 0.025, 0.20); });                                        // Sattel
 function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipNext = (chipNext + 1) % CHIPS; c.live = 6; if (PHYS.ok) { PHYS.remove(chipBody[ci]); c.live = 25; } c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
@@ -789,7 +789,7 @@ function mkPanel(name, wM, hM, wPx, hPx, pos, look) { const ct = canvasTex(wPx, 
 const eye = new THREE.Vector3(0, 1.55, 0.05);
 const pult = mkPanel('pult', 0.50, 0.58, 900, 1044, new THREE.Vector3(-1.22, 1.30, -0.05), eye);
 const plan = mkPanel('plan', 0.56, 0.426, 1000, 760, new THREE.Vector3(-0.14, 2.02, -0.86), new THREE.Vector3(-0.05, 1.55, 0.05));   // immer oberhalb der Maschine
-const tech = mkPanel('tech', 0.66, 0.471, 1400, 1000, new THREE.Vector3(0.74, 1.50, -0.32), new THREE.Vector3(0, 1.55, 0.05));
+const tech = mkPanel('tech', 0.66, 0.471, 1400, 1000, new THREE.Vector3(1.55, 1.50, -0.12), new THREE.Vector3(0, 1.55, 0.05));
 { const board = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.52, 0.015), new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.95 })); board.position.copy(tech.m.position); board.quaternion.copy(tech.m.quaternion); board.translateZ(-0.009); scene.add(board);
   const leg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.25, 0.03), M.steelD); leg.position.set(board.position.x, 0.62, board.position.z - 0.02); scene.add(leg);
   for (const [px, py] of [[-0.31, 0.215], [0.31, 0.215], [-0.31, -0.215], [0.31, -0.215]]) { const pin = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), M.red); pin.position.copy(tech.m.position); pin.quaternion.copy(tech.m.quaternion); pin.translateX(px); pin.translateY(py); pin.translateZ(0.006); scene.add(pin); } }
@@ -1370,7 +1370,7 @@ function update(dt, cr) {
   carr.position.x = wx + CARR_DX; cross.position.set(-0.035, 0, wz + 0.04); top.position.set(-0.028, 1.022, -0.02); top.rotation.y = -S.alpha * DEG;
   wheelB.rotation.z = -wB; wheelP.rotation.z = -wP; wheelO.rotation.z = -wO; tailWheel.rotation.x = -wT;
   // Reitstock
-  const tx = drill ? 0.38 : 0.56; tail.position.x += (tx - 0.12 - tail.position.x) * Math.min(1, dt * 4);
+  const tx = drill ? 0.38 : 1.01; tail.position.x += (tx - 0.12 - tail.position.x) * Math.min(1, dt * 4);
   const bodyL = tail.position.x + 0.12 - 0.12; const qEnd = drill ? (S.zp + 145 + 25) * MM : bodyL - 0.06; const qL = Math.max(0.02, bodyL - qEnd); quill.scale.x = qL; quill.position.x = bodyL - qL / 2;
   drillGrp.position.x = S.zp * MM; drillGrp.visible = drill; toolGrp.visible = !drill;
   // Späne
