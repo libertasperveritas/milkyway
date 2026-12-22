@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.3 flüssig · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.4 · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Ausstattung und Pflanze: Poly Haven (CC0), vereinfacht. Raum: Backstein Bricks051 und Beton Concrete034, ambientCG (CC0). Modelle (CC0, Mint/mint.gg): industrial-steel-shelving, wooden-folding-stepladder, metal-bench-vise, cross-pein-hammer, steel-combination-wrench, plastic-storage-bin, blue-steel-barrel, dovetail-wooden-crate, wet-floor-sign.<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Wände, Decke und Lichtkarten sind vorgerechnet (kein Echtzeitlicht).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -541,6 +541,11 @@ box(2.15, 0.015, 0.06, M.steel, 0.175, 0.945, -0.52); box(2.15, 0.015, 0.05, M.s
 box(0.42, 0.78, 0.5, M.green, -0.68, 0.39, -0.47); box(0.36, 0.78, 0.5, M.green, 1.07, 0.39, -0.47);
 box(1.5, 0.04, 0.5, M.dark, 0.195, 0.70, -0.47);
 cylX(0.011, 2.07, M.steel, 0.175, 0.83, -0.305); cylX(0.009, 2.07, M.steelD, 0.175, 0.80, -0.305);  // Leitspindel, Zugspindel
+{ const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); g.fillStyle = '#c3c8cf'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#3d434b'; g.lineWidth = 11;
+  for (const o of [-32, 0, 32]) { g.beginPath(); g.moveTo(0, o + 32); g.lineTo(32, o); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 170); t.anisotropy = 4;
+  const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.0128, 0.0128, 2.05, 14, 1, true), lite({ map: t, metalness: 0.8, roughness: 0.4 })); lead.rotation.z = Math.PI / 2; lead.position.set(0.175, 0.83, -0.305); scene.add(lead); }
+box(0.045, 0.085, 0.07, M.green, 1.225, 0.815, -0.315);   // Endlager für Leit- und Zugspindel
 // Spindelkasten
 box(0.72, 0.42, 0.40, M.green, -0.58, 1.12, -0.47);
 box(0.06, 0.06, 0.03, M.dark, 1.07, 0.70, -0.205); const estop = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 24), M.red); estop.rotation.x = Math.PI / 2; estop.position.set(1.07, 0.70, -0.18); scene.add(estop);
@@ -603,7 +608,12 @@ for (let k = 0; k < 3; k++) { const j = new THREE.Group(); j.rotation.x = k * TA
 const mark = box(4, 6, 1, M.red, -140, 60, 0, chuck); mark.rotation.x = 0;
 // Reitstock
 const tail = new THREE.Group(); scene.add(tail);
-box(0.24, 0.16, 0.24, M.white, 0.12, AXY - 0.07 - 0.01, AXZ, tail); box(0.26, 0.05, 0.28, M.white, 0.12, 0.975, AXZ, tail);
+box(0.26, 0.035, 0.24, M.white, 0.12, 0.97, AXZ, tail);                       // Fußplatte auf den Führungsbahnen
+box(0.17, 0.07, 0.11, M.white, 0.13, 1.015, AXZ, tail);                         // Gehäusefuß
+cylX(0.048, 0.23, M.white, 0.12, AXY, AXZ, tail, 24);                           // Pinolengehäuse: Pinole sitzt auf Spitzenhöhe
+cylX(0.03, 0.02, M.steelD, -0.004, AXY, AXZ, tail, 20);
+box(0.012, 0.05, 0.012, M.steelD, 0.07, AXY + 0.065, AXZ, tail); const klemm = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), M.black); klemm.position.set(0.07, AXY + 0.095, AXZ); tail.add(klemm);
+const spitze = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.04, 20).rotateZ(Math.PI / 2), M.steel); spitze.position.set(-0.08, AXY, AXZ); tail.add(spitze);  // Körnerspitze
 const tailWheel = new THREE.Group(); tailWheel.position.set(0.26, AXY, AXZ); tail.add(tailWheel);
 const quill = cylX(0.022, 1, M.steel, 0, AXY, AXZ, scene);
 const drillGrp = new THREE.Group(); drillGrp.position.set(0, AXY, AXZ); drillGrp.scale.setScalar(MM); scene.add(drillGrp);
@@ -700,7 +710,7 @@ buildGhost();
 function applyClip() { const cp = S.half ? [clipPlane] : []; partMat.clippingPlanes = cp; ghost.children.forEach(m => m.material.clippingPlanes = cp); partMat.needsUpdate = true; }
 
 // Späne
-const CHIPS = 160, chipGeo = new THREE.TorusGeometry(2.2, 0.35, 4, 10, Math.PI * 1.4);
+const CHIPS = 360, chipGeo = new THREE.TubeGeometry(new (class extends THREE.Curve { getPoint(u, v = new THREE.Vector3()) { const a = u * Math.PI * 4.6; return v.set(Math.cos(a) * 2.3, (u - 0.5) * 7, Math.sin(a) * 2.3); } })(), 18, 0.55, 3);  // Wendelspan
 const chipMat = lite({ color: 0x8d9aaa, metalness: 0.9, roughness: 0.35 });
 const chipMesh = new THREE.InstancedMesh(chipGeo, chipMat, CHIPS); chipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); chipMesh.frustumCulled = false; scene.add(chipMesh);
 const chips = Array.from({ length: CHIPS }, () => ({ live: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), c: new THREE.Color() }));
@@ -735,9 +745,10 @@ if (!Q.has('nophys')) PHYS.load(() => {
   PHYS.box(0.195, 0.75, -0.21, 0.75, 0.03, 0.005); PHYS.box(0.195, 0.75, -0.73, 0.75, 0.03, 0.005);       // Wannenrand vorn/hinten
   PHYS.box(0, -0.01, 0, 6, 0.01, 6);                                                                         // Boden
   carrBody = PHYS.kinBox(0, 0.97, AXZ + 0.02, 0.11, 0.025, 0.20); });                                        // Sattel
-function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipNext = (chipNext + 1) % CHIPS; c.live = 6; if (PHYS.ok) { PHYS.remove(chipBody[ci]); c.live = 25; } c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
-  if (PHYS.ok) { c.v.z *= 0.55; chipBody[ci] = PHYS.dyn(c.p, c.v, c.w, 0.0024, 0.0008, 0.0024); }
-  c.c.setHSL(hot ? 0.6 : 0.58, hot ? 0.45 : 0.06, hot ? 0.45 : 0.62); chipMesh.setColorAt(chips.indexOf(c), c.c); if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true; }
+function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipNext = (chipNext + 1) % CHIPS; c.live = 6; const echt = PHYS.ok && ci % 3 === 0; if (PHYS.ok) { PHYS.remove(chipBody[ci]); chipBody[ci] = null; } if (echt) c.live = 25; c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
+  c.v.x *= 1.8; c.v.y *= 2.3; c.v.z *= 1.3;
+  if (echt) { c.v.z *= 0.55; chipBody[ci] = PHYS.dyn(c.p, c.v, c.w, 0.0026, 0.0034, 0.0026); }
+  const r = Math.random(); if (hot) c.c.setHSL(r < 0.45 ? 0.62 : r < 0.75 ? 0.11 : 0.74, 0.6, r < 0.75 ? 0.5 : 0.42); else c.c.setHSL(0.58, 0.08, 0.66 + r * 0.14); chipMesh.setColorAt(chips.indexOf(c), c.c); if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true; }
 
 // =====================================================================
 // TAFELN (Canvas)
@@ -916,6 +927,25 @@ function drawDRO() { const P = dro, g = P.x; P.btn = []; const t = TOOLS[S.tool]
   badge(S.spin, 'SPINDEL', UI.ok); badge(S.feed, 'VORSCHUB ' + (S.feedDir === 'L' ? 'LÄNGS' : 'PLAN'), UI.acc); badge(S.lock, 'SCHLOSSMUTTER P' + fmt(pSet() || 0, 2), '#c9a6ff'); badge(S.alpha !== 0, 'OBERSCHL. ' + fmt(S.alpha, 2) + '°', UI.warn); badge(S.ober, 'KURBEL: OBER', UI.warn);
   if (msg.t && T < msg.until) { g.font = F(500, 21); g.fillStyle = [UI.data, UI.warn, UI.bad][msg.lvl]; wrap(g, msg.t, 30, 365, P.W - 60, 24); }
   P.t.needsUpdate = true; }
+
+const fMax = t => t.kind === 'out' || t.kind === 'in' ? (t.id === 'T3' ? 0.15 : 0.5 * t.rn) : 0;   // Demowerte nach Faustregel
+const grenz = mkPanel('grenz', 0.34, 0.17, 720, 360, new THREE.Vector3(-0.96, 1.70, -0.38), new THREE.Vector3(-0.2, 1.55, 0.2));
+function eingabe() { const s = renderer.xr.getSession(); if (!s) return 'am Bildschirm';
+  if ([...s.inputSources].some(i => i.hand)) return 'Hände erkannt';
+  if (s.enabledFeatures && ![...s.enabledFeatures].includes('hand-tracking')) return 'Handverfolgung nicht freigegeben';
+  return 'Controller (für Hände: Controller weglegen)'; }
+function grenzWerte() { const run = S.cutting > 0 && S.aL > 0.05 && S.aR > 1e-6; return { ap: run ? S.aA / S.aL : 0, A: run ? S.aA / S.aR : 0, f: run ? (S.feed ? fSet() * (S.feedDir === 'L' ? 1 : 1 / 3) : S.fHand) : 0 }; }
+function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWerte(); P.btn = [];
+  g.fillStyle = '#10161f'; g.fillRect(0, 0, P.W, P.H); g.textAlign = 'left'; g.fillStyle = UI.ink; g.font = F(600, 30, 'IBM Plex Sans Condensed'); g.fillText('Grenzwerte · ' + (t.id === 'B14' ? 'Bohrer' : t.id + ' ' + t.name), 24, 42);
+  const bar = (y, name, v, max, unit, d) => { const q = max ? v / max : 0; g.fillStyle = UI.mut; g.font = F(500, 24); g.fillText(name, 24, y); g.textAlign = 'right'; g.fillStyle = UI.ink; g.fillText(max ? `${fmt(v, d)} / max. ${fmt(max, d)} ${unit}` : '–', P.W - 24, y); g.textAlign = 'left';
+    g.fillStyle = '#263041'; g.fillRect(24, y + 12, P.W - 48, 20); g.fillStyle = q > 1 ? UI.bad : q > 0.75 ? UI.warn : UI.ok; g.fillRect(24, y + 12, (P.W - 48) * Math.min(1, q), 20); };
+  if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
+  else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
+  g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v1.4 · Eingabe: ' + eingabe(), 24, 345); P.t.needsUpdate = true; }
+let lastG = '';
+function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
+  if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
 
 function drawLupe() { const P = lupe, g = P.x; P.btn = []; const t = TOOLS[S.tool], p = tipOf(S);
   const Wmm = [20, 40, 100][S.lupe], sc = P.W / Wmm, cz = p.z - Wmm * 0.1, cx = p.x; const X = z => P.W / 2 + (z - cz) * sc, Y = r => P.H / 2 + 40 + (r - cx) * sc;   // Radius nach unten: Meißel kommt von vorn (unten), wie am Bedienerplatz
@@ -1332,17 +1362,17 @@ function update(dt, cr) {
   // Reitstock
   const tx = drill ? 0.38 : 1.01; tail.position.x += (tx - 0.12 - tail.position.x) * Math.min(1, dt * 4);
   const bodyL = tail.position.x + 0.12 - 0.12; const qEnd = drill ? (S.zp + 145 + 25) * MM : bodyL - 0.06; const qL = Math.max(0.02, bodyL - qEnd); quill.scale.x = qL; quill.position.x = bodyL - qL / 2;
-  drillGrp.position.x = S.zp * MM; drillGrp.visible = drill; toolGrp.visible = !drill;
+  drillGrp.position.x = S.zp * MM; drillGrp.visible = drill; toolGrp.visible = !drill; spitze.visible = !drill;
   // Späne
-  if (chipAcc > 0.5) { chipAcc = Math.min(chipAcc, 6); while (chipAcc > 0.5) { chipAcc -= 0.5; tmp.set(p.z * MM, AXY + 0.003, AXZ + p.x * MM); spawnChip(tmp, Math.PI * 2 * p.x * n / 1000 > 120); } }
+  if (chipAcc > 0.09) { chipAcc = Math.min(chipAcc, 1.1); while (chipAcc > 0.09) { chipAcc -= 0.09; tmp.set(p.z * MM, AXY + 0.003, AXZ + p.x * MM); spawnChip(tmp, Math.PI * 2 * p.x * n / 1000 > 120); } }
   if (PHYS.ok) { if (carrBody) carrBody.setNextKinematicTranslation({ x: carr.position.x, y: 0.97, z: AXZ + 0.02 }); PHYS.step(dt); }
   for (let k = 0; k < CHIPS; k++) { const c = chips[k], bd = chipBody[k];
-    if (bd) { c.live -= dt; if (c.live <= 0) { PHYS.remove(bd); chipBody[k] = null; dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); } else { const tr = bd.translation(), q = bd.rotation(); dummy.position.set(tr.x, tr.y, tr.z); dummy.quaternion.set(q.x, q.y, q.z, q.w); dummy.scale.setScalar(MM); } dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); continue; }
-    if (c.live > 0) { c.live -= dt; c.v.y -= 9.81 * dt * 0.6; c.p.addScaledVector(c.v, dt); if (c.p.y < 0.72) { c.p.y = 0.72; c.v.set(0, 0, 0); } c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; dummy.position.copy(c.p); dummy.rotation.copy(c.r); dummy.scale.setScalar(c.live > 0.3 ? MM : 0); } else { dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); }
+    if (bd) { c.live -= dt; if (c.live <= 0) { PHYS.remove(bd); chipBody[k] = null; dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); } else { const tr = bd.translation(), q = bd.rotation(); dummy.position.set(tr.x, tr.y, tr.z); dummy.quaternion.set(q.x, q.y, q.z, q.w); dummy.scale.setScalar(MM * 1.8); } dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); continue; }
+    if (c.live > 0) { c.live -= dt; c.v.y -= 9.81 * dt * 0.6; c.p.addScaledVector(c.v, dt); if (c.p.y < 0.72) { c.p.y = 0.72; c.v.set(0, 0, 0); } c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; dummy.position.copy(c.p); dummy.rotation.copy(c.r); dummy.scale.setScalar(c.live > 0.3 ? MM * 1.8 : 0); } else { dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); }
     dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); } chipMesh.instanceMatrix.needsUpdate = true;
   // Werkstück neu aufbauen (gedrosselt)
   rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
-  uiT -= dt; if (uiT <= 0) { uiT = 0.12;
+  uiT -= dt; if (uiT <= 0) { uiT = 0.12; grenzTick();
     // Tafeln nur neu zeichnen (= Textur hochladen), wenn sich etwas geändert hat. Das Hochladen großer Texturen 10×/s kostete auf der Quest Bilder.
     const r2 = v => Math.round(v * 100); const kD = [r2(S.zc), r2(S.xc), r2(S.zp), r2(S.s), S.tool, S.oz, S.ox, nNow(), S.spin, S.feed, S.lock, S.feedDir, S.alpha, S.ober, msg.t, T < msg.until, S.cutting > 0 ? Math.round(S.fHand * 1000) : 0].join();
     const kL = [r2(S.zc), r2(S.xc), r2(S.zp), r2(S.s), S.alpha, S.tool, S.lupe, S.ghost, S.oz, S.ox, partVer].join();
