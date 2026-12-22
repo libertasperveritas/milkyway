@@ -20,7 +20,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-TAP = "https://gaia.aip.de/tap"
+TAP_ENDPOINTS = ("https://gaia.aip.de/tap", "https://gea.esac.esa.int/tap-server/tap")
 
 
 def read_sample_ids(data_dir: Path, per_set: int):
@@ -79,11 +79,23 @@ def run_tap(query: str, output: Path, timeout_seconds: int = 1800):
         "Content-Type": "application/x-www-form-urlencoded",
         "User-Agent": "VR-Werkstatt-Gaia-DR4-pilot/1.0",
     }
-    with request_with_retry(TAP + "/async", data=form, headers=headers) as response:
-        job_url = response.geturl().rstrip("/")
-        location = response.headers.get("Location")
-        if location:
-            job_url = urllib.parse.urljoin(job_url + "/", location).rstrip("/")
+    submission_errors = []
+    job_url = None
+    for tap_endpoint in TAP_ENDPOINTS:
+        try:
+            with request_with_retry(tap_endpoint.rstrip("/") + "/async", data=form, headers=headers) as response:
+                job_url = response.geturl().rstrip("/")
+                location = response.headers.get("Location")
+                if location:
+                    job_url = urllib.parse.urljoin(job_url + "/", location).rstrip("/")
+            if not job_url.endswith("/async"):
+                print(f"Accepted TAP job by {tap_endpoint}")
+                break
+        except Exception as exc:
+            submission_errors.append(f"{tap_endpoint}: {exc}")
+            print(f"TAP endpoint unavailable, trying fallback: {tap_endpoint}: {exc}")
+    if not job_url or job_url.endswith("/async"):
+        raise RuntimeError("All Gaia TAP endpoints failed: " + " | ".join(submission_errors))
     if job_url.endswith("/async"):
         raise RuntimeError("Gaia@AIP TAP did not return a UWS job URL.")
 
