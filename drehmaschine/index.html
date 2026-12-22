@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.6 · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.7 · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Ausstattung und Pflanze: Poly Haven (CC0), vereinfacht. Raum: Backstein Bricks051 und Beton Concrete034, ambientCG (CC0). Modelle (CC0, Mint/mint.gg): industrial-steel-shelving, wooden-folding-stepladder, metal-bench-vise, cross-pein-hammer, steel-combination-wrench, plastic-storage-bin, blue-steel-barrel, dovetail-wooden-crate, wet-floor-sign.<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Wände, Decke und Lichtkarten sind vorgerechnet (kein Echtzeitlicht).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -745,7 +745,7 @@ if (!Q.has('nophys')) PHYS.load(() => {
   PHYS.box(0.195, 0.75, -0.21, 0.75, 0.03, 0.005); PHYS.box(0.195, 0.75, -0.73, 0.75, 0.03, 0.005);       // Wannenrand vorn/hinten
   PHYS.box(0, -0.01, 0, 6, 0.01, 6);                                                                         // Boden
   carrBody = PHYS.kinBox(0, 0.97, AXZ + 0.02, 0.11, 0.025, 0.20); });                                        // Sattel
-function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipNext = (chipNext + 1) % CHIPS; c.live = 6; const echt = PHYS.ok && ci % 6 === 0; if (PHYS.ok) { PHYS.remove(chipBody[ci]); chipBody[ci] = null; } if (echt) c.live = 25; c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
+function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipNext = (chipNext + 1) % CHIPS; c.live = 6; const echt = PHYS.ok && ci % 10 === 0; if (PHYS.ok) { PHYS.remove(chipBody[ci]); chipBody[ci] = null; } if (echt) c.live = 25; c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
   c.v.x *= 1.8 + Math.random() * 1.6; c.v.y *= 2.3 + Math.random(); c.v.z *= 1.3 + Math.random() * 0.6;
   if (echt) { c.v.z *= 0.55; chipBody[ci] = PHYS.dyn(c.p, c.v, c.w, 0.0026, 0.0034, 0.0026); }
   const r = Math.random(); if (hot) c.c.setHSL(r < 0.45 ? 0.62 : r < 0.75 ? 0.11 : 0.74, 0.6, r < 0.75 ? 0.5 : 0.42); else c.c.setHSL(0.58, 0.08, 0.66 + r * 0.14); chipMesh.setColorAt(chips.indexOf(c), c.c); if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true; }
@@ -755,6 +755,8 @@ function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chi
 // =====================================================================
 function canvasTex(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { c, x: c.getContext('2d'), t }; }
 const panels = [];
+const wartend = new Set(); const neuZeigen = P => wartend.add(P);   // Hochladen verteilen: sonst ruckelt es beim Kurbeln
+function zeigeEine() { const P = wartend.values().next().value; if (P) { wartend.delete(P); P.t.needsUpdate = true; } }
 function mkPanel(name, wM, hM, wPx, hPx, pos, look) { const ct = canvasTex(wPx, hPx); const m = new THREE.Mesh(new THREE.PlaneGeometry(wM, hM), new THREE.MeshBasicMaterial({ map: ct.t, toneMapped: false }));
   m.position.copy(pos); if (look) m.lookAt(look); scene.add(m); const P = { name, m, ...ct, W: wPx, H: hPx, btn: [], hover: null }; panels.push(P); return P; }
 const eye = new THREE.Vector3(0, 1.55, 0.05);
@@ -778,7 +780,7 @@ function drawHilfe() { const P = hilfe, g = P.x; P.btn = []; P.m.visible = HILFE
   let y = 110; for (const [a, b] of rows) { g.font = F(700, 27, 'IBM Plex Sans Condensed'); g.fillStyle = '#1f5fa8'; g.fillText(a, 30, y); g.font = F(500, 27, 'IBM Plex Sans Condensed'); g.fillStyle = '#1d1f22'; g.fillText(b, 250, y); y += 40; }
   g.font = F(500, 21); g.fillStyle = '#555'; g.fillText('Uhrzeigersinn = zum Futter (Z) bzw. zur Mitte (X)', 30, P.H - 26);
   P.btn.push({ id: 'hilfe', x: P.W - 250, y: 18, w: 230, h: 60 }); rr(g, P.W - 250, 18, 230, 60, 10); g.fillStyle = '#1d1f22'; g.fill(); g.fillStyle = '#fff'; g.font = F(600, 26, 'IBM Plex Sans Condensed'); g.textAlign = 'center'; g.fillText('✕ ausblenden', P.W - 135, 58); g.textAlign = 'left';
-  P.t.needsUpdate = true; }
+  neuZeigen(P); }
 const lupe = mkPanel('lupe', 0.42, 0.42, 700, 700, new THREE.Vector3(0.40, 2.02, -0.82), new THREE.Vector3(0.1, 1.55, 0.05));      // rechts daneben
 const UI = { bg: '#11161e', panel: '#171e29', line: '#2a3445', ink: '#eceff5', mut: '#9aa3b5', acc: '#7cc4ff', ok: '#5fd38a', warn: '#ffb648', bad: '#ff6b6b', data: '#a6f0c6' };
 const F = (w, s, f = 'IBM Plex Sans') => `${w} ${s}px "${f}", system-ui, sans-serif`;
@@ -797,7 +799,7 @@ function wrap(g, text, x, y, w, lh) { const words = text.split(' '); let line = 
 
 function drawSchnell() { const P = schnell, g = P.x; P.btn = []; g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H);
   B(P, 'feed', 7, 7, 286, 90, S.feed ? 'Vorschub AUS' : 'Vorschub EIN', 'antippen', S.feed, TOOLS[S.tool].kind === 'drill');
-  B(P, 'spin', 7, 103, 286, 48, S.spin ? 'Spindel STOP' : 'Spindel EIN', '', S.spin); P.t.needsUpdate = true; }
+  B(P, 'spin', 7, 103, 286, 48, S.spin ? 'Spindel STOP' : 'Spindel EIN', '', S.spin); neuZeigen(P); }
 function drawPult() { drawSchnell(); const P = pult, g = P.x; P.btn = []; const t = TOOLS[S.tool];
   g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H); g.fillStyle = UI.ink; g.font = F(600, 36, 'IBM Plex Sans Condensed'); g.fillText('Bedienpult', 26, 50);
   g.font = F(400, 20); g.fillStyle = UI.mut; g.fillText('Rohteil Ø50 · S235JR · Spannlänge 30 mm', 26, 78);
@@ -821,7 +823,7 @@ function drawPult() { drawSchnell(); const P = pult, g = P.x; P.btn = []; const 
   B(P, 'half', 26, y, 160, 64, 'Halbschnitt', null, S.half); B(P, 'ghost', 194, y, 160, 64, 'Sollkontur', null, S.ghost); B(P, 'lupe', 362, y, 170, 64, lz); B(P, 'view', 540, y, 170, 64, S.view === 'pruef' ? 'Arbeitsplan' : 'Prüfen', null, S.view === 'pruef'); B(P, 'reset', 718, y, 156, 64, 'Neues Teil');
   y += 96; g.fillStyle = UI.mut; g.font = F(400, 19);
   y = wrap(g, 'Drehzahl, Vorschub und Steigung stellst du wie an der echten Maschine an den Getriebeknöpfen ein (anzeigen + Trigger = weiterdrehen, mit Grip zurück). Nur bei stehender Spindel! Kurbeln: Stick im Kreis drehen. Uhrzeigersinn = zum Futter (Z) bzw. zur Mitte (X). Grip gedrückt = fein (1/10). Bettschlitten 20 mm, Planschlitten 4 mm am Ø, Oberschlitten 2 mm, Pinole 4 mm je Umdrehung.', 26, y, 850, 26);
-  P.t.needsUpdate = true; }
+  neuZeigen(P); }
 
 function recFor(st) { const t = TOOLS[st.tool]; const vm = (t.vc[0] + t.vc[1]) / 2; const n = vm * 1000 / (Math.PI * st.d); let s = NST[0]; for (const v of NST) if (v <= n * 1.05) s = v; return { t, n, s }; }
 function drawPlan() { const P = plan, g = P.x; P.btn = []; g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H);
@@ -834,7 +836,7 @@ function drawPlan() { const P = plan, g = P.x; P.btn = []; g.fillStyle = UI.bg; 
       g.font = F(400, 19, 'IBM Plex Mono'); g.fillStyle = UI.mut; g.textAlign = 'right'; g.fillText(TOOLS[st.tool].id, P.W - 30, y); g.textAlign = 'left'; y += 38; });
     drawAdvice(g, 470);
   }
-  P.t.needsUpdate = true; }
+  neuZeigen(P); }
 function pruefRows() {
   if (WP === 'welle') { const ab = (a, b, t) => edgeZ(a, b, t);
     return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 20, 2 * Rz(-10), 0.2], ['Ø Freistich', 17.7, 2 * Rz(-22), 0.2], ['Ø 30', 30, 2 * Rz(-34), 0.2], ['Ø 38', 38, 2 * Rz(-53), 0.3], ['Ø 46', 46, 2 * Rz(-70), 0.3],
@@ -914,7 +916,7 @@ function drawTech() { const P = tech, g = P.x; P.btn = [];
   rows.forEach(([a, b], k) => { const y = by + k * bh / 4; if (k) line(bx, y, bx + bw, y, 1.2); g.font = F(400, 15); g.fillStyle = '#555'; g.fillText(a, bx + 10, y + 18); g.font = F(600, 23, 'IBM Plex Sans Condensed'); g.fillStyle = ink; g.fillText(b, bx + 120, y + 26); });
   line(bx + 110, by, bx + 110, by + bh, 1.2);
   g.font = F(600, 30, 'IBM Plex Sans Condensed'); g.fillStyle = ink; g.textAlign = 'left'; g.fillText('Technische Zeichnung', 72, 62);
-  P.t.needsUpdate = true; }
+  neuZeigen(P); }
 
 function drawDRO() { const P = dro, g = P.x; P.btn = []; const t = TOOLS[S.tool], p = tipOf(S), n = nNow();
   g.fillStyle = '#0a0d10'; g.fillRect(0, 0, P.W, P.H); rr(g, 10, 10, P.W - 20, P.H - 20, 16); g.fillStyle = '#1a1f26'; g.fill(); g.strokeStyle = '#3a4350'; g.lineWidth = 3; g.stroke();
@@ -930,7 +932,7 @@ function drawDRO() { const P = dro, g = P.x; P.btn = []; const t = TOOLS[S.tool]
   let x = 30; const badge = (on, t2, col) => { if (!on) return; x += tag(g, x, 330, t2, col) + 8; };
   badge(S.spin, 'SPINDEL', UI.ok); badge(S.feed, 'VORSCHUB ' + (S.feedDir === 'L' ? 'LÄNGS' : 'PLAN'), UI.acc); badge(S.lock, 'SCHLOSSMUTTER P' + fmt(pSet() || 0, 2), '#c9a6ff'); badge(S.alpha !== 0, 'OBERSCHL. ' + fmt(S.alpha, 2) + '°', UI.warn); badge(S.ober, 'KURBEL: OBER', UI.warn);
   if (msg.t && T < msg.until) { g.font = F(500, 21); g.fillStyle = [UI.data, UI.warn, UI.bad][msg.lvl]; wrap(g, msg.t, 30, 365, P.W - 60, 24); }
-  P.t.needsUpdate = true; }
+  neuZeigen(P); }
 
 const fMax = t => t.kind === 'out' || t.kind === 'in' ? (t.id === 'T3' ? 0.15 : 0.5 * t.rn) : 0;   // Demowerte nach Faustregel
 const grenz = mkPanel('grenz', 0.34, 0.17, 720, 360, new THREE.Vector3(-0.96, 1.70, -0.38), new THREE.Vector3(-0.2, 1.55, 0.2));
@@ -946,7 +948,7 @@ function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWer
   if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
   else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
   g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
-  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v1.6 · Eingabe: ' + eingabe(), 24, 345); P.t.needsUpdate = true; }
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v1.7 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
 let lastG = '';
 function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
   if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
@@ -983,7 +985,7 @@ function drawLupe() { const P = lupe, g = P.x; P.btn = []; const t = TOOLS[S.too
   g.font = F(500, 21); g.fillStyle = UI.mut; g.fillText('← Futter', 18, 76); g.textAlign = 'center'; g.fillText('Meißel kommt von vorn', P.W / 2, 76); g.textAlign = 'right'; g.fillText('Reitstock →', P.W - 18, 76); g.textAlign = 'left';
   const bar = Wmm >= 100 ? 10 : Wmm >= 40 ? 5 : 2; g.fillStyle = UI.ink; g.fillRect(18, P.H - 30, bar * sc, 6); g.font = F(500, 20, 'IBM Plex Mono'); g.fillText(bar + ' mm', 26 + bar * sc, P.H - 22);
   g.fillStyle = '#ff8a6c'; g.textAlign = 'right'; g.fillText(`Z ${fmtP(droZ(), 2)}  X ${fmtP(droX(), 2)}`, P.W - 18, P.H - 22); g.textAlign = 'left';
-  P.t.needsUpdate = true; }
+  neuZeigen(P); }
 
 function drawInfoBox() {}
 function drawAll() { drawPult(); drawPlan(); drawDRO(); drawLupe(); drawHilfe(); }
@@ -1011,7 +1013,7 @@ function hitPanel(o, d) { rc.set(o, d); let best = null; for (const P of panels)
   if (!best) return null; const px = best.h.uv.x * best.P.W, py = (1 - best.h.uv.y) * best.P.H; best.b = best.P.btn.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null; return best; }
 let hovered = null;
 function setHover(r) { const id = r && r.b ? r.P.name + '|' + r.b.id : null; if (id === hovered) return; hovered = id;
-  for (const K of KNOBS) K.bm.emissive.setHex(r && r.K === K ? 0x2a3550 : 0); if (r && r.K) say(`${KNAME[r.K.key]}: ${S[r.K.key]}  (Trigger/Klick = weiter, Grip/Umschalt = zurück)`, 0, 2.5); for (const P of panels) P.hover = r && r.P === P && r.b ? r.b.id : null; drawPult(); }
+  for (const K of KNOBS) K.bm.emissive.setHex(r && r.K === K ? 0x2a3550 : 0); if (r && r.K) say(`${KNAME[r.K.key]}: ${S[r.K.key]}  (Trigger/Klick = weiter, Grip/Umschalt = zurück)`, 0, 2.5); let pultNeu = false; for (const P of panels) { const h = r && r.P === P && r.b ? r.b.id : null; if (h !== (P.hover ?? null)) { P.hover = h; if (P === pult || P === schnell) pultNeu = true; } } if (pultNeu) drawPult(); }
 function mray(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); rc.setFromCamera(ndc, camera); return [rc.ray.origin.clone(), rc.ray.direction.clone()]; }
 let downAt = null;
 renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; setHover(hitPanel(...mray(e))); });
@@ -1507,7 +1509,7 @@ let __shK = '', __shT = 0;
 let __shSeen = '', __shStill = 0;
 // Schatten nur neu rechnen, wenn die Bewegung 0,4 s ruht (ein Schattendurchgang während der Kopfbewegung ließ die Brille ruckeln)
 function shadowTick(dt) { if (!REAL) return; const k = [carr.position.x, cross.position.z, tail.position.x, quill.scale.x].map(v => v.toFixed(3)).join(); if (k !== __shSeen) { __shSeen = k; __shStill = 0; return; } __shStill += dt; if (__shStill < 0.4) return; if (k !== __shK) { __shK = k; renderer.shadowMap.needsUpdate = true; window.__shN = (window.__shN || 0) + 1; window.__shLast = k; } }
-renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); let cr = null; if (renderer.xr.isPresenting) { cr = vrInput(); handInput(dt); } else controls.update(); update(dt, cr); shadowTick(dt);
+renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); let cr = null; if (renderer.xr.isPresenting) { cr = vrInput(); handInput(dt); } else controls.update(); update(dt, cr); zeigeEine(); shadowTick(dt);
   if (STEREO) renderStereo(); else renderer.render(scene, camera); __perf(); });
 window.__cam = camera; window.__controls = controls; window.__ready = true;
 </script>
