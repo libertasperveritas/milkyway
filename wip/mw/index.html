@@ -973,7 +973,7 @@ function buildObjects() {
   // Leuchten um das Schwarze Loch im Zentrum
   const gcb = cloudBuilder(); gcb.add(0, 0, 0, [1.0, 0.85, 0.6], 450, 0.35); gcb.add(0, 0, 0, [1.0, 1.0, 0.9], 120, 0.6);
   gcPts = new THREE.Points(gcb.geo(), gcMat); gcPts.frustumCulled = false; world.add(gcPts);
-  addLabel('Sagittarius A* (Markierung, nicht maßstäblich)', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
+  addLabel('Sagittarius A*', new THREE.Vector3(0, -600, 0), [1 / 20000, 1 / 700], { color: '#ffe0a0', size: 40, ang: 0.026, center: 0.5 });
   objPts = new THREE.Points(o.geo(), objMat); objPts.frustumCulled = false; world.add(objPts);
   buildLG(); buildNG();
   if (dustD) { // Staub: Anstieg der Gaia-Extinktion mit der Entfernung, je Himmelszelle und 100-pc-Schale
