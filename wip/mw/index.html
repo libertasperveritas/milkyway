@@ -234,7 +234,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
     { id: 'ng', label: 'Nahe Galaxien', focus: () => SUN.clone(), scale: 1 / 1.5e8, vr: [0, -0.1, 1.5], cam: [0.45, 0.35, 1.25],
       title: 'Die Galaxien in unserer Nachbarschaft', text: 'Die Ringe zeigen 100, 200 und 400 Millionen Lichtjahre um die Sonne. Du erkennst die Haufen (Virgo, Coma, Perseus) und dazwischen Fäden und große Leerräume. Alles bis zum Großen Attraktor gehört zu unserem Superhaufen Laniakea, etwa 500 Millionen Lichtjahre breit. Die Haufen wirken in Blickrichtung gestreckt, weil die Entfernung aus der Rotverschiebung stammt.', src: '2MASS Redshift Survey (Huchra et al. 2012). Entfernung = Rotverschiebung geteilt durch H0 = 70 km/s/Mpc, gerechnet im Ruhesystem der kosmischen Hintergrundstrahlung (Näherung). 19 nahe Galaxien mit gerundeten Literaturentfernungen. Haufen und Laniakea: Literaturwerte (Tully et al. 2014). Farbe: nach Galaxientyp im Katalog.', data: 'beides' },
     { id: 'cos', label: 'Unser Universum', focus: () => SUN.clone(), scale: 1 / 2.0e9, vr: [0, -0.1, 1.5], cam: [0.5, 0.4, 1.2],
-      title: 'Das kosmische Netz: SDSS und Simulation', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz aus Filamenten, Haufen und riesigen Leerräumen. Die grünen Punkte sind 300.000 echte Galaxien aus dem Sloan Digital Sky Survey (SDSS), gemessen bis rund 5,6 Milliarden Lichtjahre. Sie decken nur einen Teil des Himmels ab, das erkennst du an der Keilform. Die violetten bis orangen Punkte außerhalb sind eine Simulation, keine Messung: Sie füllt den Rest des Himmels bis 1,6 Milliarden Lichtjahre mit einem Netz, wie es Großrechner-Simulationen zeigen. Die Entfernung der SDSS-Galaxien stammt aus der Rotverschiebung.', src: 'Grün, gemessen: SDSS DR18 (Spektren, Rotverschiebung 0,02 bis 0,45), Entfernung im flachen ΛCDM mit H0 = 70. Violett/orange, Simulation: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Spektrum. Die Fädenhülle um dich (sie wächst beim Rausfliegen aus dem Netz heraus) ist eine eigene Rechnung (Zel\u2019dovich-Kaustiken in zwei Maßstäben, 4 Mio. Teilchen, Farbskala nach Großrechner-Simulationen); kein Millennium- oder TNG-Lauf, keine Messung.', data: 'beides' },
+      title: 'Das kosmische Netz: SDSS und Simulation', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz aus Filamenten, Haufen und riesigen Leerräumen. Die grünen Punkte sind 300.000 echte Galaxien aus dem Sloan Digital Sky Survey (SDSS), gemessen bis rund 5,6 Milliarden Lichtjahre. Sie decken nur einen Teil des Himmels ab, das erkennst du an der Keilform. Die violetten bis orangen Punkte außerhalb sind eine Simulation, keine Messung: Sie füllt den Rest des Himmels bis 1,6 Milliarden Lichtjahre mit einem Netz, wie es Großrechner-Simulationen zeigen. Die Entfernung der SDSS-Galaxien stammt aus der Rotverschiebung.', src: 'Grün, gemessen: SDSS DR18 (Spektren, Rotverschiebung 0,02 bis 0,45), Entfernung im flachen ΛCDM mit H0 = 70. Violett/orange, Simulation: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Spektrum. Die Fädenhülle um dich (sie wächst beim Rausfliegen aus dem Netz heraus) ist eine eigene Rechnung (Zel\u2019dovich-Kaustiken in zwei Maßstäben, 4 Mio. Teilchen, Farbskala nach Großrechner-Simulationen); kein Millennium- oder TNG-Lauf, keine Messung. Ganz außen: DESI DR1 (DESI Collaboration, CC BY 4.0), Stichprobe aus dem Cosmic Web Atlas.', data: 'beides' },
     { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y + 200, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
       title: 'Sternenflug durch die Milchstraße', text: 'Mit rund 130 Lichtjahren pro Sekunde geradeaus durch den Bereich, den Gaia vermessen hat: von 9.800 Lichtjahren hinter der Sonne an der Sonne vorbei bis 9.800 Lichtjahre Richtung Zentrum. Rund 19.600 Lichtjahre, der Flug dauert 2 Minuten 30 Sekunden. Die Bahn liegt etwa 650 Lichtjahre über der Scheibe, damit es in Flugrichtung nicht zu hell wird. Drück die Taste noch einmal, um anzuhalten.', src: 'Sterne: Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
     { id: 'gcir', label: 'Infrarot-Zentrum', hidden: true, focus: () => new THREE.Vector3(-300, 0, 0), scale: 1 / 500, vr: [0, 0, 1.3], cam: [-3.0, 0.25, 0.01],
@@ -451,7 +451,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '22.12.2026 · Nr. 33 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '22.12.2026 · Nr. 34 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -654,6 +654,53 @@ function webWindow() {
 }
 // 3D-Punktwolken des kosmischen Netzes (eigener N-Körper-Lauf, Modell): cw1 Faden, cw2 Knoten, cw3 ganzes Netz als Hülle. Ursprung = Mitte des Fadens = Mitte der Punktwolke um die Sonne.
 const CW_R = [5.0e8, 2.08e9, 6.25e9]; // Radius der Stufen in pc (Darstellungsmaßstab, passt ineinander)
+// ---------- Äußerste Ebene: DESI DR1 (gemessen) und Hintergrundstrahlung ----------
+let desiPts = null, desiMat = null, cmbMesh = null, cmbMat = null;
+const CMB_R = 1.41e10; // pc, rund 46 Mrd. Lj (heutiger Abstand)
+function buildOuter(d) {
+  const { n, cols } = d;
+  // mitbewegter Abstand, flaches ΛCDM, H0 = 70, Ωm = 0,3
+  const DZ = 3.5 / 2000, tab = new Float64Array(2001); const inv = (z) => 1 / Math.sqrt(0.3 * (1 + z) ** 3 + 0.7);
+  for (let i = 1; i <= 2000; i++) tab[i] = tab[i - 1] + (inv((i - 1) * DZ) + inv(i * DZ)) / 2 * DZ;
+  const M = [[-0.0548755604, -0.8734370902, -0.4838350155], [0.4941094279, -0.4448296300, 0.7469822445], [-0.8676661490, -0.1980763734, 0.4559837762]]; // äquatorial -> galaktisch
+  const COL = [[0.78, 0.86, 1.0], [1.0, 0.62, 0.3], [0.35, 0.8, 0.95], [1.0, 0.45, 0.85]]; // helle Galaxien, rote Riesen, sternbildende, Quasare
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), A = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const ra = cols.ra[i] / 65535 * 2 * Math.PI, de = (cols.dec[i] / 65535 * 180 - 90) * Math.PI / 180, zi = cols.z[i] / 65535 * 3.5 / DZ;
+    const k = Math.min(1999, Math.floor(zi)), dpc = (tab[k] + (tab[k + 1] - tab[k]) * (zi - k)) * 4282.7e6;
+    const e = [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)];
+    const g = M.map((r) => r[0] * e[0] + r[1] * e[1] + r[2] * e[2]);
+    const q = lbToScene(Math.atan2(g[1], g[0]) * 180 / Math.PI, Math.asin(Math.max(-1, Math.min(1, g[2]))) * 180 / Math.PI, dpc);
+    P.set(q, i * 3); C.set(COL[cols.t[i]], i * 3); A[i] = [0.07, 0.2, 0.22, 0.3][cols.t[i]]; // nahe Galaxien sitzen sehr dicht, deshalb schwächer
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setAttribute('a', new THREE.BufferAttribute(A, 1));
+  desiMat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uPix: { value: 1 } },
+    vertexShader: 'attribute vec3 color; attribute float a; varying float vA; uniform float uPix; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = 1.4 * uPix; vA = a; }',
+    fragmentShader: 'uniform float uAlpha; varying vec3 vC; varying float vA; void main(){ gl_FragColor = vec4(vC, vA * uAlpha); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  desiPts = new THREE.Points(geo, desiMat); desiPts.frustumCulled = false; desiPts.visible = false; desiPts.renderOrder = -2; helio.add(desiPts);
+  // Hintergrundstrahlung: Fleckenmuster als Illustration (keine Messkarte)
+  cmbMat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uAlpha; varying vec3 vD;
+      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float nz(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      void main(){ float v = 0.5 * nz(vD * 14.0) + 0.3 * nz(vD * 31.0) + 0.2 * nz(vD * 67.0);
+        float t = clamp((v - 0.5) * 2.6 + 0.5, 0.0, 1.0);
+        vec3 c = t < 0.5 ? mix(vec3(0.05, 0.15, 0.55), vec3(0.35, 0.55, 0.6), t * 2.0) : mix(vec3(0.35, 0.55, 0.6), vec3(0.85, 0.35, 0.1), t * 2.0 - 1.0);
+        gl_FragColor = vec4(c, 0.16 * uAlpha); }`,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  cmbMesh = new THREE.Mesh(new THREE.SphereGeometry(CMB_R, 96, 64), cmbMat); cmbMesh.frustumCulled = false; cmbMesh.visible = false; cmbMesh.renderOrder = -3; helio.add(cmbMesh);
+  addLabel('Hintergrundstrahlung, 46 Mrd. Lj (Muster: Illustration)', new THREE.Vector3(0, -CMB_R * 0.8, 0).add(SUN), [1 / 3.5e10, 1 / 4e9], { color: '#ffd9a0', size: 34, ang: 0.024, center: 0.5, always: true }).outer = true;
+}
+function updateOuter(ls, pix) {
+  if (!desiPts) return;
+  const a = sstep(lg(1 / 6e8), lg(1 / 2e9), ls), b = sstep(lg(1 / 2.5e9), lg(1 / 8e9), ls);
+  desiMat.uniforms.uAlpha.value = a; desiMat.uniforms.uPix.value = pix; desiPts.visible = a > 0.005;
+  cmbMat.uniforms.uAlpha.value = b; cmbMesh.visible = b > 0.005;
+}
 function buildCw() {
   cwD.forEach((cd, k) => {
     if (!cd) return; const n = cd.n, c = cd.cols, ext = cd.meta.ext, Rp = CW_R[k], f = Rp / cd.meta.R, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
@@ -1118,7 +1165,7 @@ function vrAnchor(off) {
   const h = headWorld(new THREE.Vector3()); const f = headDir(new THREE.Vector3()); f.y = 0; if (f.lengthSq() < 1e-6) f.set(0, 0, -1); f.normalize();
   return h.addScaledVector(f, off[2]).add(new THREE.Vector3(0, off[1], 0));
 }
-const MIN_SCALE = 1 / 8e9;
+const MIN_SCALE = 1 / 3e10;
 const GCFAM = ['gc', 'gcir', 'sgra', 'sgra2', 'sgra3'];
 function pressDest(id) {
   if (id === 'gc' && (currentDest === 'sgra' || currentDest === 'sgra3')) { flyTo('gc'); return; }
@@ -1704,7 +1751,7 @@ function frame() {
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
     if (dustMat) { dustMat.uniforms.uH.value = Hpx; dustMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 1500), lg(1 / 500), ls)) * sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls); dustPts.visible = dustMat.uniforms.uAlpha.value > 0.005; }
-    if (cwPts.length) updateCw(ls); ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cwOn = cwPts.length > 0; const cA2 = cA * (cwOn ? 1 - sstep(lg(1 / 6e8), lg(1 / 1.5e9), ls) : 1), sA2 = cA * (cwOn ? 1 - sstep(lg(1 / 3e9), lg(1 / 8e9), ls) : 1); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = sA2; sdssPts.visible = sA2 > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
+    updateOuter(ls, pix); if (cwPts.length) updateCw(ls); ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cwOn = cwPts.length > 0; const cA2 = cA * (cwOn ? 1 - sstep(lg(1 / 6e8), lg(1 / 1.5e9), ls) : 1), sA2 = cA * (cwOn ? 1 - sstep(lg(1 / 3e9), lg(1 / 8e9), ls) : 1); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = sA2; sdssPts.visible = sA2 > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
     modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); if (extraMat) { extraMat.uniforms.uAlpha.value = modelMat.uniforms.uAlpha.value * thin * 0.5; extraPts.visible = extraMat.uniforms.uAlpha.value > 0.01; } mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
     if (rmcMat) { for (const k of ['uCam', 'uPix']) { const v = mcMat.uniforms[k].value; if (v.copy) rmcMat.uniforms[k].value.copy(v); else rmcMat.uniforms[k].value = v; }
       const rNear = sstep(lg(1 / 4000), lg(1 / 1200), ls); rmcMat.uniforms.uMinAlpha.value = 0.025 * rNear; rmcMat.uniforms.uBoost.value = mcMat.uniforms.uBoost.value + RMC_BOOST - 3 * (1 - rNear); rmcMat.uniforms.uAlpha.value = mcMat.uniforms.uAlpha.value * rNear; rmcPts.visible = rmcMat.uniforms.uAlpha.value > 0.01; }
@@ -1719,7 +1766,7 @@ function frame() {
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
     for (const L of labels) {
-      const on = s > 1 / 6e8 && (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1] && (!L.ir || irFade > 0.5) && (!L.when || L.when()); L.s.visible = on; if (!on) continue;
+      const on = (s > 1 / 6e8 || L.outer === true) && (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1] && (!L.ir || irFade > 0.5) && (!L.when || L.when()); L.s.visible = on; if (!on) continue;
       v3.copy(L.pc).multiplyScalar(s).add(world.position);
       const d = v3.distanceTo(camW); const h = Math.max(1e-4, d * L.ang); L.s.position.copy(v3); L.s.scale.set(h * L.aspect, h, 1);
     }
@@ -1760,7 +1807,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); rmc = d.rmc ? buildRMC(d.rmc) : null; ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); if (rmc) SETS.rmc = rmc; initScene();
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); rmc = d.rmc ? buildRMC(d.rmc) : null; ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); if (rmc) SETS.rmc = rmc; initScene(); if (d.desi) buildOuter(d.desi);
   // Einmalig benötigte Quelldatensätze nach dem Szenenaufbau freigeben.
   // BufferAttributes behalten ihre benötigten TypedArrays selbst; die hier
   // erzeugten Geometrien und wissenschaftlichen Datenpunkte bleiben erhalten.

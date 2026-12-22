@@ -52,7 +52,7 @@ for name, info in meta.items():
     total_points += int(info["count"])
     total_bytes += len(decoded)
 
-if total_points != 3_453_948:
+if total_points != 4_053_991:
     raise SystemExit(f"FAIL: unexpected total point count: {total_points}")
 
 # Verify the app uses the external metadata/data loading path and its module map.
