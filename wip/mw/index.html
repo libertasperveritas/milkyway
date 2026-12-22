@@ -200,10 +200,11 @@ let tourOn = false, tourT = 0;
 // Sternenflug: weich anfahren und ausrollen. tourRun = Sekunden seit Start, tourBrake = laufendes Ausrollen
 const TOUR_ACC = 8, TOUR_DEC = 8, TOUR_STOP = 3; // Sekunden: Anfahren, Ausrollen am Ziel, Ausrollen nach „Stoppen“
 let tourRun = 0, tourBrake = null;
+let farKept = 0, extraPts = null, extraMat = null; // Zusatzsterne (Modell) für den Blick von außen
 const TAGS = { mess: 'MESSDATEN', modell: 'MODELL', beides: 'MESSDATEN + MODELL' };
 const DESTS = [
   { id: 'galaxy', label: 'Milchstraße', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 9000, vr: [0, -0.55, 2.3], cam: [0, 2.6, 3.0],
-    title: 'Die Milchstraße von außen', text: 'Rund 100.000 Lichtjahre Durchmesser, ein Balken in der Mitte, vier große Spiralarme. Die Sonne liegt etwa 26.700 Lichtjahre vom Zentrum entfernt. Die bunten Punkte sind gemessene Orte von 199 jungen Sternen (Maser), ihre Farbe zeigt den Spiralarm. Die hellen Arme sind an diese Punkte angepasst, die blasseren Fortsetzungen sind Modell. Der braune Dunst um die Sonne ist der gemessene Staub. Der gelbe Kreis zeigt, wie weit die Gaia-Sterne in diesem Raum reichen.', src: 'Maser: Reid et al. 2019 (BeSSeL, VLBI-Parallaxen). Spiralarme: logarithmische Spiralen an die Maser angepasst, außerhalb der Messpunkte blasser fortgesetzt (Modell). Staub: Gaia DR3 (GSP-Phot-Extinktion von rund 465 Millionen Sternen, bis etwa 5.000 Parsec). Balken, Scheibe: Modell. Gelber Bereich und Magellansche Wolken: echte Gaia-Messungen.', data: 'beides' },
+    title: 'Die Milchstraße von außen', text: 'Rund 100.000 Lichtjahre Durchmesser, ein Balken in der Mitte, vier große Spiralarme. Die Sonne liegt etwa 26.700 Lichtjahre vom Zentrum entfernt. Die bunten Punkte sind gemessene Orte von 199 jungen Sternen (Maser), ihre Farbe zeigt den Spiralarm. Die hellen Arme sind an diese Punkte angepasst, die blasseren Fortsetzungen sind Modell. Der braune Dunst um die Sonne ist der gemessene Staub. Aus der Ferne wird nur ein Teil der Gaia-Sterne gezeigt, damit um die Sonne keine künstliche Kugel entsteht; zusätzliche Modellsterne füllen die Scheibe. Der gelbe Kreis zeigt, wie weit die Gaia-Sterne in diesem Raum reichen.', src: 'Maser: Reid et al. 2019 (BeSSeL, VLBI-Parallaxen). Spiralarme: logarithmische Spiralen an die Maser angepasst, außerhalb der Messpunkte blasser fortgesetzt (Modell). Staub: Gaia DR3 (GSP-Phot-Extinktion von rund 465 Millionen Sternen, bis etwa 5.000 Parsec). Balken, Scheibe: Modell. Gelber Bereich und Magellansche Wolken: echte Gaia-Messungen.', data: 'beides' },
   { id: 'arm', label: 'Orion-Arm', focus: () => SUN.clone(), scale: 1 / 1600, vr: [0, -0.3, 1.6], cam: [0, 1.6, 3.4],
     title: 'Unsere Nachbarschaft im Orion-Arm', text: '150.000 leuchtstarke Sterne bis knapp 10.000 Lichtjahre, alle von Gaia vermessen. Die Scheibe ist flach: nach oben und unten reicht sie nur wenige tausend Lichtjahre. Dunkle Lücken sind Staubwolken, die das Licht dahinter verschlucken.', src: 'Gaia DR3, Entfernungen nach Bailer-Jones et al. 2021. Spiralarme im Hintergrund: Modell.', data: 'beides' },
   { id: 'sun', label: 'Sonnenumgebung', focus: () => SUN.clone(), scale: 0.104, vr: [0, -0.15, 1.6], cam: [0, 0.5, 1.5],
@@ -231,7 +232,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
     { id: 'lg', label: 'Lokale Gruppe', focus: () => objPos.m31().multiplyScalar(0.5), scale: 1 / 5e5, vr: [0, -0.1, 1.5], cam: [0.4, 0.3, 0.9],
       title: 'Die Lokale Gruppe', text: 'Unsere Heimat im Universum: rund 3 Millionen Lichtjahre Durchmesser, zusammengehalten von der Schwerkraft. Zwei große Spiralgalaxien dominieren sie, die Milchstraße und Andromeda (M31), dazu kommt der Dreiecksnebel (M33). Um sie kreisen über 700 kleine Zwerggalaxien aus der Datenbank, die du hier als Lichtpunkte siehst. Blau schimmern Zwerge mit Gas, gelb die alten ohne Gas. Andromeda fliegt mit etwa 110 km/s auf uns zu. Zoom heran, dann siehst du die Galaxien selbst.', src: 'Orte, Entfernungen, Helligkeiten und Größen: Local Volume Database (Pace 2025, gesammelte Messungen aus der Fachliteratur). M31 und M33: McConnachie 2012. Das Aussehen von M31 und M33 ist ein Modell. Zwerge sind als Lichtpunkte mit ihrer gemessenen Größe gezeichnet.', data: 'beides' },
     { id: 'ng', label: 'Nahe Galaxien', focus: () => SUN.clone(), scale: 1 / 1.5e8, vr: [0, -0.1, 1.5], cam: [0.45, 0.35, 1.25],
-      title: 'Die Galaxien in unserer Nachbarschaft', text: 'Jeder Punkt ist eine Galaxie, zusammen 43.000 aus dem 2MASS Redshift Survey, im Infrarot gemessen. Die Ringe zeigen 100, 200 und 400 Millionen Lichtjahre um die Sonne. Du erkennst die Haufen (Virgo, Coma, Perseus) und dazwischen Fäden und große Leerräume. Alles bis zum Großen Attraktor gehört zu unserem Superhaufen Laniakea, etwa 500 Millionen Lichtjahre breit. Die Haufen wirken in Blickrichtung gestreckt, weil die Entfernung aus der Rotverschiebung stammt.', src: '2MASS Redshift Survey (Huchra et al. 2012). Entfernung = Rotverschiebung geteilt durch H0 = 70 km/s/Mpc, gerechnet im Ruhesystem der kosmischen Hintergrundstrahlung (Näherung). 19 nahe Galaxien mit gerundeten Literaturentfernungen. Haufen und Laniakea: Literaturwerte (Tully et al. 2014). Farbe: nach Galaxientyp im Katalog.', data: 'beides' },
+      title: 'Die Galaxien in unserer Nachbarschaft', text: 'Jeder Punkt ist eine Galaxie. Rund 43.000 sind gemessen (2MASS Redshift Survey, im Infrarot). Weil der Katalog nur die helleren erfasst, stehen dazwischen 90.000 schwächere Modell-Galaxien, dicht an den gemessenen. Die Ringe zeigen 100, 200 und 400 Millionen Lichtjahre um die Sonne. Du erkennst die Haufen (Virgo, Coma, Perseus) und dazwischen Fäden und große Leerräume. Alles bis zum Großen Attraktor gehört zu unserem Superhaufen Laniakea, etwa 500 Millionen Lichtjahre breit. Die Haufen wirken in Blickrichtung gestreckt, weil die Entfernung aus der Rotverschiebung stammt.', src: '2MASS Redshift Survey (Huchra et al. 2012). Entfernung = Rotverschiebung geteilt durch H0 = 70 km/s/Mpc, gerechnet im Ruhesystem der kosmischen Hintergrundstrahlung (Näherung). 19 nahe Galaxien mit gerundeten Literaturentfernungen. Haufen und Laniakea: Literaturwerte (Tully et al. 2014). Farbe: nach Galaxientyp im Katalog.', data: 'beides' },
     { id: 'cos', label: 'Unser Universum', focus: () => SUN.clone(), scale: 1 / 2.0e9, vr: [0, -0.1, 1.5], cam: [0.5, 0.4, 1.2],
       title: 'Das kosmische Netz: SDSS und Simulation', text: 'Im größten Maßstab ordnet sich die Materie zu einem Netz aus Filamenten, Haufen und riesigen Leerräumen. Die grünen Punkte sind 300.000 echte Galaxien aus dem Sloan Digital Sky Survey (SDSS), gemessen bis rund 5,6 Milliarden Lichtjahre. Sie decken nur einen Teil des Himmels ab, das erkennst du an der Keilform. Die violetten bis orangen Punkte außerhalb sind eine Simulation, keine Messung: Sie füllt den Rest des Himmels bis 1,6 Milliarden Lichtjahre mit einem Netz, wie es Großrechner-Simulationen zeigen. Die Entfernung der SDSS-Galaxien stammt aus der Rotverschiebung.', src: 'Grün, gemessen: SDSS DR18 (Spektren, Rotverschiebung 0,02 bis 0,45), Entfernung im flachen ΛCDM mit H0 = 70. Violett/orange, Simulation: eigene Rechnung in Zel\u2019dovich-Näherung mit ΛCDM-Spektrum. Die Fädenhülle um dich (sie wächst beim Rausfliegen aus dem Netz heraus) ist eine eigene Rechnung (Zel\u2019dovich-Kaustiken in zwei Maßstäben, 4 Mio. Teilchen, Farbskala nach Großrechner-Simulationen); kein Millennium- oder TNG-Lauf, keine Messung.', data: 'beides' },
     { id: 'tour', label: 'Sternenflug', focus: () => new THREE.Vector3(TOUR_X0, SUN.y + 200, 0), scale: 1 / 400, vr: [0, -0.1, 0.6], cam: [-1.5, 0.12, 0.001],
@@ -480,6 +481,7 @@ const lg = Math.log10;
 
 const starVS = `
   attribute vec3 color; attribute float absMag; attribute float unc;
+  attribute float keep; uniform float uThin;
   uniform vec3 uCam; uniform float uPix; uniform float uBoost; uniform float uAlpha; uniform float uMaxSize; uniform float uMinAlpha;
   varying vec3 vColor; varying float vAlpha; varying float vGlow;
   void main(){
@@ -494,6 +496,8 @@ const starVS = `
     gl_PointSize = base * (1.0 + 2.2 * vGlow) * uPix;
     vAlpha = clamp(f * 3.0, uMinAlpha, 1.0) * uAlpha * (1.0 - 0.6 * unc);
     vColor = color;
+    float kk = mix(1.0, keep, uThin); vAlpha *= kk;
+    if (kk < 0.004) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
   }`;
 const starFS = `
   varying vec3 vColor; varying float vAlpha; varying float vGlow;
@@ -505,7 +509,7 @@ const starFS = `
     gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.5), (core + halo + glow) * vAlpha);
   }`;
 function starMaterial() {
-  return new THREE.ShaderMaterial({ uniforms: { uCam: { value: new THREE.Vector3() }, uPix: { value: 1 }, uBoost: { value: 0 }, uAlpha: { value: 1 }, uMaxSize: { value: 26 }, uMinAlpha: { value: 0.14 } },
+  return new THREE.ShaderMaterial({ uniforms: { uCam: { value: new THREE.Vector3() }, uPix: { value: 1 }, uBoost: { value: 0 }, uAlpha: { value: 1 }, uMaxSize: { value: 26 }, uMinAlpha: { value: 0.14 }, uThin: { value: 0 } },
     vertexShader: starVS, fragmentShader: starFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 }
 const modelMat = new THREE.ShaderMaterial({
@@ -713,6 +717,12 @@ function buildNG() {
   for (let i = 0; i < n0; i++) { const x = c0.x[i], y = c0.y[i], z = c0.z[i], r = Math.hypot(x, y, z), sb = Math.abs(y) / r;
     if (sb > 0.139 && sb < 0.342 && r01() < 0.7) { const nb = (r01() * 0.139) * (r01() < 0.5 ? -1 : 1), cb = Math.sqrt(1 - nb * nb), ph = r01() * Math.PI * 2;
       fx.push(r * cb * Math.cos(ph)); fy.push(r * nb); fz.push(r * cb * Math.sin(ph)); fk.push(c0.mk[i]); fr.push(c0.rpc[i]); ft.push(c0.t[i]); } }
+  // Begleitgalaxien (Modell): Der Katalog erfasst nur die helleren Galaxien, je weiter weg, desto weniger. Kleine, schwächere Galaxien
+  // werden dicht (wenige Mpc) um gemessene gesetzt, die großen Leerräume bleiben dadurch leer.
+  { const w = new Float64Array(n0); let sum = 0; for (let i = 0; i < n0; i++) { sum += Math.min(3, Math.max(0.2, Math.hypot(c0.x[i], c0.y[i], c0.z[i]) / 1.0e8)); w[i] = sum; }
+    const gs = () => Math.sqrt(-2 * Math.log(r01() + 1e-9)) * Math.cos(6.2831853 * r01());
+    for (let k = 0; k < 90000; k++) { const u = r01() * sum; let a = 0, b = n0 - 1; while (a < b) { const m = (a + b) >> 1; if (w[m] < u) a = m + 1; else b = m; }
+      fx.push(c0.x[a] + gs() * 2.0e6); fy.push(c0.y[a] + gs() * 2.0e6); fz.push(c0.z[a] + gs() * 2.0e6); fk.push(c0.mk[a] + 1.2); fr.push(c0.rpc[a] * 0.6); ft.push(c0.t[a]); } }
   const n = n0 + fx.length, cols = { x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mk: new Float32Array(n), rpc: new Float32Array(n), t: new Float32Array(n) };
   for (const k of ['x', 'y', 'z', 'mk', 'rpc', 't']) cols[k].set(c0[k]);
   cols.x.set(fx, n0); cols.y.set(fy, n0); cols.z.set(fz, n0); cols.mk.set(fk, n0); cols.rpc.set(fr, n0); cols.t.set(ft, n0);
@@ -1018,6 +1028,18 @@ function initScene() {
   const mg = new THREE.BufferGeometry();
   mg.setAttribute('position', new THREE.BufferAttribute(model.pos, 3)); mg.setAttribute('color', new THREE.BufferAttribute(model.col, 3)); mg.setAttribute('size', new THREE.BufferAttribute(model.size, 1));
   modelPts = new THREE.Points(mg, modelMat); modelPts.frustumCulled = false; world.add(modelPts);
+  { // Zusatzsterne (Modell): Scheibe und Arme dichter, Zentrum bleibt wie es war
+    const P = mg.attributes.position.array, C = mg.attributes.color.array, Z = mg.attributes.size.array, N = Z.length, M = 90000;
+    let sd = 2027; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const gs = () => Math.sqrt(-2 * Math.log(r01() + 1e-9)) * Math.cos(6.2831853 * r01());
+    const p2 = new Float32Array(M * 3), c2 = new Float32Array(M * 3), z2 = new Float32Array(M);
+    for (let k = 0, t = 0; k < M && t < M * 40; t++) { const i = Math.floor(r01() * N), x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+      if (Math.hypot(x, z) < 3500) continue;
+      p2[k * 3] = x + gs() * 320; p2[k * 3 + 1] = y + gs() * 70; p2[k * 3 + 2] = z + gs() * 320;
+      c2.set(C.subarray(i * 3, i * 3 + 3), k * 3); z2[k] = Z[i] * 0.75; k++; }
+    const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(p2, 3)); g2.setAttribute('color', new THREE.BufferAttribute(c2, 3)); g2.setAttribute('size', new THREE.BufferAttribute(z2, 1));
+    extraMat = modelMat.clone(); extraPts = new THREE.Points(g2, extraMat); extraPts.frustumCulled = false; world.add(extraPts);
+  }
   buildObjects();
   const mk = (S) => {
     const g = new THREE.BufferGeometry();
@@ -1025,7 +1047,15 @@ function initScene() {
     g.setAttribute('absMag', new THREE.BufferAttribute(S.absM, 1)); g.setAttribute('unc', new THREE.BufferAttribute(S.unc, 1));
     const m = starMaterial(); const p = new THREE.Points(g, m); p.frustumCulled = false; helio.add(p); return [p, m];
   };
-  [farPts, farMat] = mk(far); [nearPts, nearMat] = mk(near); [mcPts, mcMat] = mk(mc); if (rmc) [rmcPts, rmcMat] = mk(rmc);
+  // Dichtekern der fernen Gaia-Auswahl für den Blick von außen ausdünnen: nahe der Sonne sind viel mehr Sterne erfasst als weiter weg
+  const thinFar = (p) => { let sd = 4711; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const keep = new Float32Array(far.N); for (let i = 0; i < far.N; i++) { const d = Math.hypot(far.pos[i * 3], far.pos[i * 3 + 1], far.pos[i * 3 + 2]);
+      const q = Math.min(1, Math.max(0.08, Math.pow(d / 1800, 1.7))) * (1 - 0.7 * sstep(2200, 3000, d)); keep[i] = r01() < q ? 1 : 0; }
+    p.geometry.setAttribute('keep', new THREE.BufferAttribute(keep, 1));
+    // Reihenfolge: behaltene Sterne zuerst, dann lassen sich die übrigen beim Blick von außen ganz weglassen
+    const idx = new Uint32Array(far.N); let a = 0, b = far.N; for (let i = 0; i < far.N; i++) { if (keep[i]) idx[a++] = i; else idx[--b] = i; }
+    p.geometry.setIndex(new THREE.BufferAttribute(idx, 1)); farKept = a; };
+  [farPts, farMat] = mk(far); thinFar(farPts); [nearPts, nearMat] = mk(near); [mcPts, mcMat] = mk(mc); if (rmc) [rmcPts, rmcMat] = mk(rmc);
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(ir.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(ir.col, 3)); g.setAttribute('ks', new THREE.BufferAttribute(ir.ks, 1));
     irPts = new THREE.Points(g, irMat); irPts.frustumCulled = false; irPts.visible = false; helio.add(irPts); }
 
@@ -1642,7 +1672,8 @@ function frame() {
     const ht = fmtLy(camLocal.length() * LY);  // Standpunkt -> Sonne (Ursprung der Gaia-Koordinaten)
     if (ht !== lastHome) { lastHome = ht; $('homeRead').textContent = ht; panelDirty = true; }
     // Ebenen je nach Maßstab ein- und ausblenden
-    const nearA = sstep(lg(1 / 500), lg(1 / 90), ls);
+    const nearA = sstep(lg(1 / 220), lg(1 / 50), ls);
+    const thin = 1 - sstep(lg(1 / 650), lg(1 / 420), ls); // 1 = Blick aus der Ferne
     const farA = (1 - 0.75 * sstep(lg(0.02), lg(0.15), ls)) * (1 - sstep(lg(1 / 40000), lg(1 / 150000), ls));
     const minA = 0.03 + 0.11 * sstep(lg(1 / 3000), lg(1 / 200), ls);
     for (const [m, a] of [[nearMat, nearA], [farMat, farA]]) {
@@ -1652,6 +1683,8 @@ function frame() {
     farMat.uniforms.uBoost.value = userBoost + 4.5 * (1 - sstep(lg(1 / 400), lg(1 / 40), ls)) - 1.5 * (1 - sstep(lg(1 / 9000), lg(1 / 2500), ls));
     nearMat.uniforms.uBoost.value = userBoost;
     nearPts.visible = nearA > 0.01;
+    farMat.uniforms.uThin.value = thin;
+    farPts.geometry.setDrawRange(0, thin > 0.999 ? farKept : Infinity);
     // Magellan-Sterne: immer da, in großen Maßstäben verstärkt (sonst aus 160.000 Lj unsichtbar)
     mcMat.uniforms.uCam.value.copy(camLocal); mcMat.uniforms.uPix.value = pix; mcMat.uniforms.uAlpha.value = 1; mcMat.uniforms.uMinAlpha.value = 0.05 + 0.25 * (1 - sstep(lg(1 / 60000), lg(1 / 8000), ls));
     mcMat.uniforms.uBoost.value = userBoost + 2.5 + 3.0 * (1 - sstep(lg(1 / 100000), lg(1 / 8000), ls));
@@ -1659,9 +1692,10 @@ function frame() {
     irMat.uniforms.uAlpha.value = irFade; irMat.uniforms.uPix.value = pix; irMat.uniforms.uBoost.value = userBoost; irPts.visible = irFade > 0.01;
     modelMat.uniforms.uPix.value = pix;
     modelMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 700), lg(1 / 150), ls)) * (0.35 + 0.65 * sstep(lg(1 / 90000), lg(1 / 14000), ls));
-    modelMat.uniforms.uHide.value = sstep(lg(1 / 20000), lg(1 / 4000), ls);
+    modelMat.uniforms.uHide.value = sstep(lg(1 / 20000), lg(1 / 4000), ls) * (1 - 0.35 * thin);
     modelMat.uniforms.uAlpha.value *= 1 - 0.85 * irFade;
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
+    if (extraMat) { const u = extraMat.uniforms, m = modelMat.uniforms; u.uPix.value = m.uPix.value; u.uBoost.value = m.uBoost.value; u.uHide.value = m.uHide.value; u.uAlpha.value = m.uAlpha.value * thin * 0.5; extraPts.visible = u.uAlpha.value > 0.01; }
     const Hpx = vr ? 1700 : renderer.domElement.height;
     objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; maserMat.uniforms.uH.value = Hpx;
     for (const nb of NEBS) { const a = nb.hidden ? 0 : sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; if (nb.vol.visible) { nb.vol.updateMatrixWorld(true); nb.volMat.uniforms.uInvM.value.copy(nb.vol.matrixWorld).invert(); } nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
@@ -1670,7 +1704,7 @@ function frame() {
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
     if (dustMat) { dustMat.uniforms.uH.value = Hpx; dustMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 1500), lg(1 / 500), ls)) * sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls); dustPts.visible = dustMat.uniforms.uAlpha.value > 0.005; }
     if (cwPts.length) updateCw(ls); ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cwOn = cwPts.length > 0; const cA2 = cA * (cwOn ? 1 - sstep(lg(1 / 6e8), lg(1 / 1.5e9), ls) : 1), sA2 = cA * (cwOn ? 1 - sstep(lg(1 / 3e9), lg(1 / 8e9), ls) : 1); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = sA2; sdssPts.visible = sA2 > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
-    modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
+    modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); if (extraMat) { extraMat.uniforms.uAlpha.value = modelMat.uniforms.uAlpha.value * thin * 0.5; extraPts.visible = extraMat.uniforms.uAlpha.value > 0.01; } mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
     if (rmcMat) { for (const k of ['uCam', 'uPix']) { const v = mcMat.uniforms[k].value; if (v.copy) rmcMat.uniforms[k].value.copy(v); else rmcMat.uniforms[k].value = v; }
       const rNear = sstep(lg(1 / 4000), lg(1 / 1200), ls); rmcMat.uniforms.uMinAlpha.value = 0.025 * rNear; rmcMat.uniforms.uBoost.value = mcMat.uniforms.uBoost.value + RMC_BOOST - 3 * (1 - rNear); rmcMat.uniforms.uAlpha.value = mcMat.uniforms.uAlpha.value * rNear; rmcPts.visible = rmcMat.uniforms.uAlpha.value > 0.01; }
     lgMat.uniforms.uDmax.value = 1.2e6 * (1 + 12 * sstep(lg(1 / 2.5e6), lg(1 / 6e6), ls)); lgMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 3000), ls)) * (1 - sstep(lg(1 / 3e6), lg(1 / 2.5e7), ls)); lgPts.visible = lgMat.uniforms.uAlpha.value > 0.005;
