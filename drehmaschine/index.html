@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>Vorschau v0.1 · Raum v2 (Grafik-Update) · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v1.0 mit Handbedienung · Raum v2 · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Raum: Backstein Bricks051 und Beton Concrete034, ambientCG (CC0). Modelle (CC0, Mint/mint.gg): industrial-steel-shelving, wooden-folding-stepladder, metal-bench-vise, cross-pein-hammer, steel-combination-wrench, plastic-storage-bin, blue-steel-barrel, dovetail-wooden-crate, wet-floor-sign.<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Wände, Decke und Lichtkarten sind vorgerechnet (kein Echtzeitlicht).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -49,6 +49,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const REAL = !Q.has('einfach');   // Realismus-Stufe (v0.6): ?einfach = alte, schlichte Darstellung zum Vergleich
@@ -801,7 +802,7 @@ function drawHilfe() { const P = hilfe, g = P.x; P.btn = []; P.m.visible = HILFE
   g.fillStyle = '#f3f1e8'; g.fillRect(0, 0, P.W, P.H); g.strokeStyle = '#1d1f22'; g.lineWidth = 6; g.strokeRect(6, 6, P.W - 12, P.H - 12);
   g.fillStyle = '#1d1f22'; g.font = F(700, 38, 'IBM Plex Sans Condensed'); g.fillText('So bedienst du die Maschine', 30, 58);
   const rows = [['Linker Stick', 'im Kreis drehen = Handrad Bettschlitten (Z)'], ['', 'bzw. Oberschlitten / Pinole'], ['Rechter Stick', 'im Kreis drehen = Planschlitten (X)'], ['Grip halten', 'fein kurbeln (1/10)'],
-    ['A', 'Spindel EIN / AUS'], ['B', 'Vorschub EIN / AUS'], ['X', 'Schlossmutter (Gewinde)'], ['Y', 'Bett- ↔ Oberschlitten'], ['Trigger', 'Tafel antippen, Knopf weiterdrehen'], ['Grip + Trigger', 'Knopf zurückdrehen']];
+    ['A', 'Spindel EIN / AUS'], ['B', 'Vorschub EIN / AUS'], ['X', 'Schlossmutter (Gewinde)'], ['Y', 'Bett- ↔ Oberschlitten'], ['Trigger', 'Tafel antippen, Knopf weiterdrehen'], ['Grip + Trigger', 'Knopf zurückdrehen'], ['Hand am Rad', 'Daumen + Zeigefinger zu, dann drehen'], ['Hand an Taste', 'antippen oder zielen und kneifen']];
   let y = 110; for (const [a, b] of rows) { g.font = F(700, 27, 'IBM Plex Sans Condensed'); g.fillStyle = '#1f5fa8'; g.fillText(a, 30, y); g.font = F(500, 27, 'IBM Plex Sans Condensed'); g.fillStyle = '#1d1f22'; g.fillText(b, 250, y); y += 40; }
   g.font = F(500, 21); g.fillStyle = '#555'; g.fillText('Uhrzeigersinn = zum Futter (Z) bzw. zur Mitte (X)', 30, P.H - 26);
   P.btn.push({ id: 'hilfe', x: P.W - 250, y: 18, w: 230, h: 60 }); rr(g, P.W - 250, 18, 230, 60, 10); g.fillStyle = '#1d1f22'; g.fill(); g.fillStyle = '#fff'; g.font = F(600, 26, 'IBM Plex Sans Condensed'); g.textAlign = 'center'; g.fillText('✕ ausblenden', P.W - 135, 58); g.textAlign = 'left';
@@ -1043,17 +1044,17 @@ async function beginXR(s) { xrSession = s; renderer.xr.setFramebufferScaleFactor
 // Im normalen Browser lehnt dieser Aufruf ohne Berührung ab, das ist unschädlich. offerSession zeigt danach auf der Quest einen VR-Knopf an.
 let earlyTried = false;
 function earlyVR() { if (earlyTried || !('xr' in navigator) || Q.has('stereo')) return; earlyTried = true;
-  try { navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }).then(s => { initAudio(); return beginXR(s); }).catch(() => {}); } catch (e) {}
-  setTimeout(() => { try { if (!xrSession && navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', { optionalFeatures: ['local-floor'] }).then(s => { initAudio(); return beginXR(s); }).catch(() => {}); } catch (e) {} }, 1500); }
-vrBtn.onclick = async () => { initAudio(); if (xrSession) return xrSession.end(); try { await beginXR(await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] })); } catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; } };
+  try { navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }).then(s => { initAudio(); return beginXR(s); }).catch(() => {}); } catch (e) {}
+  setTimeout(() => { try { if (!xrSession && navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }).then(s => { initAudio(); return beginXR(s); }).catch(() => {}); } catch (e) {} }, 1500); }
+vrBtn.onclick = async () => { initAudio(); if (xrSession) return xrSession.end(); try { await beginXR(await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] })); } catch (e) { $('vrnote').textContent = 'VR konnte nicht starten: ' + e.message; } };
 checkVR();
 const ctrl = [], m4 = new THREE.Matrix4();
 const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
 for (let k = 0; k < 2; k++) { const c = renderer.xr.getController(k); rig.add(c);
   const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.6 })); line.scale.z = 1.5; c.add(line); c.userData.line = line;
-  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.gp = e.data.gamepad; c.userData.prev = []; });
+  c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.istHand = !!e.data.hand; c.userData.gp = e.data.gamepad; c.userData.prev = []; });
   c.addEventListener('disconnected', () => { c.userData.gp = null; });
-  c.addEventListener('selectstart', () => { const r = hitPanel(...cray(c)); const gp = c.userData.gp; if (r && r.b) press(r.K ? r.b.id + ':' + (gp && gp.buttons[1] && gp.buttons[1].pressed ? -1 : 1) : r.b.id); });
+  c.addEventListener('selectstart', () => { initAudio(); if (c.userData.istHand && handNah(c)) return; const r = hitPanel(...cray(c)); const gp = c.userData.gp; if (r && r.b) press(r.K ? r.b.id + ':' + (gp && gp.buttons[1] && gp.buttons[1].pressed ? -1 : 1) : r.b.id); });
   ctrl.push(c); }
 function cray(c) { m4.identity().extractRotation(c.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(m4)]; }
 function stickCrank(c) { const gp = c.userData.gp; const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0; if (Math.hypot(ax, ay) < 0.55) { c.userData.pa = null; return 0; }
@@ -1066,6 +1067,235 @@ function vrInput() { let best = null; const cr = { L: 0, R: 0 }, fine = { L: 1, 
     const ha = gp.hapticActuators && gp.hapticActuators[0]; const hv = hapt[h === 'L' ? 0 : 1]; if (hv > 0.05) { try { if (ha) ha.pulse(Math.min(1, hv), 30); else if (gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: 30, strongMagnitude: Math.min(1, hv), weakMagnitude: Math.min(1, hv) }); } catch (e) {} } }
   hapt = [hapt[0] * 0.5, hapt[1] * 0.5]; setHover(best);
   return { L: cr.L * fine.L, R: cr.R * fine.R }; }
+
+// Greifen v2: geführtes Anfassen für Quest-WebXR (three.js r160).
+// Typen: 'frei' | 'schieben' | 'schraube' | 'drehen' | 'druecken'. Stecken = 'schieben'/'schraube' mit start:'frei'.
+function createGreifen(THREE, opt = {}) {
+  const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), TAU = Math.PI * 2;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const items = [], acts = new Map();
+
+  // ---- Teil anmelden. Aktuelle Lage des Objekts = Endlage (fest verbaut, Fortschritt 1). ----
+  function add(obj, o = {}) {
+    obj.updateWorldMatrix(true, true);
+    const it = Object.assign({ typ: 'frei', weg: 0, umdrehungen: 1, verstaerkung: 2, start: 'gefuehrt',
+      abziehbar: false, fang: 0.03, winkel: 45, reichweite: 0.04, radius: 0.035, p: 0 }, o);
+    it.obj = obj;
+    // Sitz und Achse relativ zum Elternteil merken, damit die Baugruppe gedreht/verschoben werden darf
+    const pq = obj.parent ? obj.parent.getWorldQuaternion(Q()) : Q();
+    it.lS = obj.position.clone(); it.lQ = obj.quaternion.clone();
+    it.lA = (o.achse || new THREE.Vector3(0, 1, 0)).clone().normalize().applyQuaternion(pq.invert()); // o.achse: Weltachse, zeigt aus dem Werkstück heraus
+    sync(it);
+    it.zustand = it.typ === 'frei' || it.start === 'frei' ? 'frei' : 'gefuehrt';
+    it.fertig = it.p >= 1;
+    if (it.zustand === 'gefuehrt') pose(it);
+    items.push(it); return it;
+  }
+  function sync(it) {
+    const par = it.obj.parent; if (par) par.updateWorldMatrix(true, false);
+    const pq = par ? par.getWorldQuaternion(Q()) : Q();
+    it.sitz = par ? par.localToWorld(it.lS.clone()) : it.lS.clone();
+    it.achse = it.lA.clone().applyQuaternion(pq); it.q0 = pq.multiply(it.lQ);
+  }
+  function setWorld(obj, pos, quat) {
+    const par = obj.parent; if (!par) { obj.position.copy(pos); obj.quaternion.copy(quat); return; }
+    par.updateWorldMatrix(true, false);
+    obj.position.copy(par.worldToLocal(pos.clone()));
+    obj.quaternion.copy(par.getWorldQuaternion(Q()).invert().multiply(quat));
+    obj.updateMatrixWorld(true);
+  }
+  // Lage aus dem Fortschritt: rechtsgängig, im Uhrzeigersinn = rein
+  function pose(it) {
+    sync(it);
+    const hub = it.typ === 'schraube' || it.typ === 'schieben' ? it.weg * (1 - it.p) : it.typ === 'druecken' ? -it.weg * it.p : 0;
+    const pos = it.sitz.clone().addScaledVector(it.achse, hub);
+    const dreh = it.typ === 'schraube' || it.typ === 'drehen' ? -TAU * it.umdrehungen * it.p : 0;
+    setWorld(it.obj, pos, Q().setFromAxisAngle(it.achse, dreh).multiply(it.q0));
+  }
+  function progress(it, p, a) {
+    p = clamp(p, 0, 1); const alt = it.p; if (p === alt) return; it.p = p; pose(it);
+    if (Math.floor(p * 8) !== Math.floor(alt * 8)) fb(a, 'raste', it);
+    it.onFortschritt?.(p, it);
+    if (p >= 0.999 && !it.fertig) { it.fertig = true; fb(a, 'fertig', it); it.onFertig?.(it); }
+    else if (p < 0.9 && it.fertig) { it.fertig = false; it.onGeloest?.(it); }
+  }
+  function fb(a, art, it) { a?.buzz?.(art === 'fertig' ? 0.9 : art === 'raste' ? 0.25 : 0.4, art === 'fertig' ? 90 : 25); opt.onFeedback?.(art, it); }
+
+  // Drehwinkel um die Achse seit dem letzten Bild: Handgelenk drehen (Ratsche) oder Kreisen (Kurbel)
+  function turnAngle(it, g, a) {
+    const d = a.quat.clone().multiply(g.q.clone().invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+    const twist = 2 * Math.atan2(d.x * it.achse.x + d.y * it.achse.y + d.z * it.achse.z, d.w) * it.verstaerkung;
+    const r = v => v.clone().sub(it.sitz).projectOnPlane(it.achse);
+    const r0 = r(g.pos), r1 = r(a.pos); let orbit = 0;
+    if (r0.length() > it.radius && r1.length() > it.radius) orbit = Math.atan2(r0.clone().cross(r1).dot(it.achse), r0.dot(r1));
+    const w = Math.abs(orbit) > Math.abs(twist) ? orbit : twist;
+    return Math.abs(w) < 1.5 ? w : 0; // Tracking-Sprünge verwerfen
+  }
+  const dist = (it, pt) => new THREE.Box3().setFromObject(it.obj).distanceToPoint(pt);
+  function nearest(pt) {
+    let best = null, score = Infinity; const s = V();
+    for (const it of items) { if (it.typ === 'druecken' || it.gehalten || it.gesperrt || !it.obj.visible) continue;
+      const b = new THREE.Box3().setFromObject(it.obj), d = b.distanceToPoint(pt); if (d > it.reichweite) continue;
+      const sc = d * 10 + b.getSize(s).length(); if (sc < score) { score = sc; best = it; } }
+    return best;
+  }
+  function grab(it, a) {
+    const inv = a.quat.clone().invert(), p = it.obj.getWorldPosition(V());
+    it.gehalten = true; fb(a, 'griff', it); it.onGriff?.(it);
+    return { it, pos: a.pos.clone(), q: a.quat.clone(), p0: it.p, start: a.pos.clone(),
+      offP: p.sub(a.pos).applyQuaternion(inv), offQ: inv.multiply(it.obj.getWorldQuaternion(Q())), weg: 0, lost: 0 };
+  }
+  function release(s) { const g = s.g; if (!g) return; s.g = null; g.it.gehalten = false; g.it.onLosgelassen?.(g.it); }
+
+  function hold(s, a, dt) {
+    const g = s.g, it = g.it;
+    if (it.zustand === 'frei') {
+      const want = g.offP.clone().applyQuaternion(a.quat).add(a.pos), wq = a.quat.clone().multiply(g.offQ);
+      const k = 1 - Math.exp(-dt * 25); // Zittern glätten
+      const pos = it.obj.getWorldPosition(V()).lerp(want, k), q = it.obj.getWorldQuaternion(Q()).slerp(wq, k);
+      setWorld(it.obj, pos, q);
+      if (it.typ !== 'frei') { // einfädeln?
+        const rel = pos.clone().sub(it.sitz), h = rel.dot(it.achse), seit = rel.projectOnPlane(it.achse).length();
+        const soll = it.achse.clone().applyQuaternion(it.q0.clone().invert()), ist = soll.applyQuaternion(q);
+        const schief = Math.min(ist.angleTo(it.achse), it.verdrehbar ? ist.angleTo(it.achse.clone().negate()) : Math.PI);
+        if (seit < it.fang && h > it.weg - 0.02 && h < it.weg + 0.02 && schief < it.winkel * Math.PI / 180) {
+          it.zustand = 'gefuehrt'; it.p = 0; pose(it); g.p0 = 0; g.start.copy(a.pos); g.abzug = 0; fb(a, 'eingerastet', it); it.onEingefaedelt?.(it);
+        }
+      }
+    } else {
+      const along = a.pos.clone().sub(g.pos).dot(it.achse);
+      // am Anschlag weiterziehen = abnehmen
+      if (it.abziehbar && it.p <= 0.001 && it.typ !== 'drehen') {
+        g.abzug = Math.max(0, (g.abzug || 0) + along);
+        if (g.abzug > 0.03) { it.zustand = 'frei'; const inv = a.quat.clone().invert();
+          g.offP.copy(it.obj.getWorldPosition(V()).addScaledVector(it.achse, g.abzug).sub(a.pos)).applyQuaternion(inv);
+          g.offQ.copy(inv.multiply(it.obj.getWorldQuaternion(Q())));
+          setWorld(it.obj, it.obj.getWorldPosition(V()).addScaledVector(it.achse, g.abzug), it.obj.getWorldQuaternion(Q())); fb(a, 'abgezogen', it); it.onAbgezogen?.(it); }
+      }
+      if (it.zustand === 'gefuehrt') {
+        if (it.typ === 'schieben') progress(it, it.p - along / it.weg, a);
+        if (it.typ === 'schraube' || it.typ === 'drehen') progress(it, it.p - turnAngle(it, g, a) / (TAU * it.umdrehungen), a);
+      }
+    }
+    g.pos.copy(a.pos); g.q.copy(a.quat);
+  }
+
+  // Drücken mit der Fingerspitze: nur von vorn, Auslösen bei 90 % Weg
+  function press(a, s) {
+    for (const it of items) { if (it.typ !== 'druecken' || !a.tip) continue;
+      const rel = a.tip.clone().sub(it.sitz), h = rel.dot(it.achse), seit = rel.projectOnPlane(it.achse).length();
+      const top = it.flaeche ?? 0.012, key = s.press || (s.press = new Map()), st = key.get(it) || { drin: false, vorn: false };
+      const innen = seit < (it.tastenradius ?? 0.035) && h < top && h > top - 0.05;
+      if (innen && !st.drin) st.drin = st.vorn; // nur wenn vorher davor
+      if (!innen) st.drin = false;
+      st.vorn = seit < (it.tastenradius ?? 0.035) && h >= top - 0.004 && h < top + 0.08;
+      key.set(it, st);
+      const p = st.drin ? clamp((top - h) / it.weg, 0, 1) : 0;
+      if (st.drin) it.drueckt = s;
+      else if (it.drueckt !== s) continue;
+      else it.drueckt = null;
+      it.p = p; pose(it);
+      if (p >= 0.9 && !it.unten) { it.unten = true; fb(a, 'fertig', it); it.onDruck?.(it); }
+      if (p < 0.3) it.unten = false;
+    }
+  }
+
+  // actors: [{id, pos, quat, pinch, tip, ok, buzz}] in Weltkoordinaten
+  function step(actors, dt) {
+    items.forEach(sync);
+    for (const a of actors) {
+      let s = acts.get(a.id); if (!s) acts.set(a.id, s = { g: null, war: false, hover: null });
+      if (a.ok === false) { if (s.g) { s.g.lost += dt; if (s.g.lost > 0.4) release(s); } continue; }
+      if (s.g) {
+        if (a.pinch) { if (s.g.lost) { s.g.pos.copy(a.pos); s.g.q.copy(a.quat); s.g.lost = 0; } hold(s, a, dt); }
+        else { s.g.lost += dt; if (s.g.lost > 0.12) release(s); } // kurze Aussetzer überbrücken
+      } else {
+        const near = nearest(a.pos);
+        if (near !== s.hover) { if (s.hover) opt.onHover?.(s.hover, false); if (near) opt.onHover?.(near, true); s.hover = near; }
+        if (a.pinch && !s.war && near) s.g = grab(near, a);
+        if (!s.g && !a.pinch) press(a, s);
+      }
+      s.war = a.pinch;
+    }
+  }
+
+  // ---- Eingabe aus three.js lesen (Hände mit eigener Kneif-Hysterese, sonst Controller) ----
+  const hyst = [false, false], src = [null, null]; let bound = false;
+  // früh anmelden, sonst geht das 'connected'-Ereignis verloren
+  function bind(renderer) { if (bound) return; bound = true; for (let i = 0; i < 2; i++) { const c = renderer.xr.getController(i);
+    c.addEventListener('connected', e => src[i] = e.data); c.addEventListener('disconnected', () => src[i] = null); } }
+  if (opt.renderer) bind(opt.renderer);
+  function actors(renderer) {
+    bind(renderer); const out = [];
+    for (let i = 0; i < 2; i++) {
+      const c = renderer.xr.getController(i);
+      const s = src[i] || c.userData.src;
+      const a = { id: i, pos: V(), quat: Q(), pinch: false, tip: null, ok: true };
+      if (s?.hand) {
+        const j = renderer.xr.getHand(i).joints, t = j?.['thumb-tip'], f = j?.['index-finger-tip'], w = j?.wrist;
+        if (!t || !f || !w || f.visible === false) { a.ok = false; out.push(a); continue; }
+        const tp = t.getWorldPosition(V()), fp = f.getWorldPosition(V()), d = tp.distanceTo(fp);
+        hyst[i] = hyst[i] ? d < 0.038 : d < 0.02;
+        a.pinch = hyst[i]; a.pos.addVectors(tp, fp).multiplyScalar(0.5); w.getWorldQuaternion(a.quat); a.tip = fp;
+      } else if (s) {
+        const grip = renderer.xr.getControllerGrip(i); grip.getWorldPosition(a.pos); grip.getWorldQuaternion(a.quat);
+        a.pinch = !!(s.gamepad?.buttons[1]?.pressed || s.gamepad?.buttons[0]?.pressed);
+        a.tip = c.localToWorld(new THREE.Vector3(0, 0, -0.04));
+        a.buzz = (v, ms) => { try { s.gamepad?.hapticActuators?.[0]?.pulse(v, ms); } catch (e) {} };
+      } else continue;
+      out.push(a);
+    }
+    return out;
+  }
+  return { add, step, items, pose, progress, actors, near: nearest, update: (renderer, dt) => { if (renderer.xr.isPresenting) step(actors(renderer), dt); } };
+}
+
+// ---------- Handbedienung (Greif-Baustein v2): Räder kurbeln, Knöpfe drehen, Tasten antippen ----------
+// Controller bleiben unverändert: Der Baustein bekommt nur die Hände.
+const HG = createGreifen(THREE, { renderer,
+  onHover: (it, on) => { it.obj.material.visible = on; },
+  onFeedback: art => { if (art === 'griff') klick(420); } });
+function klick(f) { if (!AC || !SND) return; const t = AC.currentTime, o = AC.createOscillator(), g = SND.gain(0); o.frequency.value = f; g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.connect(g); o.start(t); o.stop(t + 0.07); }
+let handDt = 0;
+// Unsichtbarer Greifring je Rad/Knopf; leuchtet, wenn die Hand nah genug ist
+function griff(parent, pos, achse, r, turns, onDreh, opt = {}) {
+  const geo = new THREE.TorusGeometry(r, 0.008, 8, 32); if (achse.x) geo.rotateY(Math.PI / 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x3d8bff, transparent: true, opacity: 0.55, depthWrite: false })); m.material.visible = false;
+  m.position.copy(pos); parent.add(m);
+  let alt = 0.5;
+  return HG.add(m, Object.assign({ typ: 'drehen', achse, umdrehungen: turns, p: 0.5, verstaerkung: 1,
+    onFortschritt: (p, it) => { onDreh((p - alt) * turns); alt = p; if (p < 0.2 || p > 0.8) { it.p = alt = 0.5; } } }, opt)); // endlos drehen
+}
+const Z1 = new THREE.Vector3(0, 0, 1), X1 = new THREE.Vector3(1, 0, 0);
+function gesperrt(t) { if (T - (S._lw || 0) > 3) { S._lw = T; say(t, 1); } }
+// k = Umdrehungen, positiv = im Uhrzeigersinn
+griff(carr, wheelB.position, Z1, 0.08, 1000, k => { if (TOOLS[S.tool].kind === 'drill') return gesperrt('Beim Bohren die Pinole am Reitstock kurbeln.');
+  if (S.lock) return gesperrt('Schlossmutter ist zu – der Bettschlitten läuft mit der Leitspindel.'); wB += k * TAU; move({ zc: -k * HW.bett }, handDt); }, { radius: 0.03, reichweite: 0.05 });
+griff(cross, wheelP.position, Z1, 0.05, 1000, k => { if (TOOLS[S.tool].kind === 'drill') return; wP += k * TAU; move({ xc: -k * HW.plan }, handDt); }, { radius: 0.025 });
+griff(top, wheelO.position, Z1, 0.04, 1000, k => { if (TOOLS[S.tool].kind === 'drill') return; if (!S.ober) return gesperrt('Erst am Pult den Oberschlitten wählen.'); wO += k * TAU; move({ s: k * HW.ober }, handDt); }, { radius: 0.022 });
+griff(tail, tailWheel.position, X1, 0.065, 1000, k => { if (TOOLS[S.tool].kind !== 'drill') return gesperrt('Die Pinole wird nur beim Bohren gebraucht.'); wT += k * TAU; move({ zp: -k * HW.pinole }, handDt); }, { radius: 0.03, reichweite: 0.05 });
+// Getriebeknöpfe: alle 40° eine Stellung
+for (const K of KNOBS) { let acc = 0; griff(scene, K.g0.position.clone().add(new THREE.Vector3(0, 0, 0.035)), Z1, 0.028, 1000,
+  k => { acc += k * 360; if (Math.abs(acc) >= 40) { turnKnob(K.key, Math.sign(acc)); klick(900); acc = 0; } }, { radius: 0.05, verstaerkung: 1.5, onGriff: () => { acc = 0; } }); }
+
+const handFactory = new XRHandModelFactory();
+for (let i = 0; i < 2; i++) { const h = renderer.xr.getHand(i); h.add(handFactory.createHandModel(h, 'boxes')); rig.add(h); }
+// Tasten auf den Tafeln mit der Zeigefingerspitze antippen (nur von vorn)
+const tipZ = new Map(), tipL = new THREE.Vector3();
+function poke(a) { if (!a.tip || a.pinch) return;
+  for (const P of panels) { const key = a.id + P.name; if (!P.m.visible) continue;
+    P.m.worldToLocal(tipL.copy(a.tip)); const g = P.m.geometry.parameters, vor = tipZ.get(key), z = tipL.z; tipZ.set(key, z);
+    if (vor === undefined || !(vor > 0.004 && z <= 0.004 && z > -0.04) || Math.abs(tipL.x) > g.width / 2 || Math.abs(tipL.y) > g.height / 2) continue;
+    const px = (tipL.x / g.width + 0.5) * P.W, py = (0.5 - tipL.y / g.height) * P.H, b = P.btn.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+    if (b) { klick(1200); press(b.id); } } }
+function handInput(dt) { handDt = dt; scene.updateMatrixWorld();
+  const all = HG.actors(renderer), hands = all.filter(a => !a.buzz); for (const id of [0, 1]) if (!hands.some(a => a.id === id)) hands.push({ id, ok: false }); // Hand weg (z. B. Controller genommen): loslassen
+  HG.step(hands, dt); hands.forEach(a => a.ok && poke(a)); }
+// Kneifen direkt an einem Griff oder einer Tafel darf nicht zusätzlich als Strahl-Klick zählen
+function handNah(c) { const h = renderer.xr.getHand(ctrl.indexOf(c)), j = h.joints || {}, t = j['thumb-tip'], f = j['index-finger-tip']; if (!t || !f) return false;
+  const a = f.getWorldPosition(new THREE.Vector3()), p = t.getWorldPosition(new THREE.Vector3()).add(a).multiplyScalar(0.5);
+  if (HG.items.some(it => it.obj.getWorldPosition(new THREE.Vector3()).distanceTo(p) < it.obj.geometry.parameters.radius + 0.05)) return true;
+  return panels.some(P => { if (!P.m.visible) return false; const l = P.m.worldToLocal(a.clone()), g = P.m.geometry.parameters; return Math.abs(l.z) < 0.05 && Math.abs(l.x) < g.width / 2 && Math.abs(l.y) < g.height / 2; }); }
 
 // Ton (einfach): Spindelbrummen + Schnittgeräusch
 // ---------- Sound (MODELL: im Code erzeugt, keine Aufnahmen) ----------
@@ -1138,7 +1368,7 @@ function update(dt, cr) {
   const post = drill ? [10, 120] : t.post; const pz = drill ? S.zc : p.z, px = drill ? 60 : p.x;
   const wx = (pz + post[0]) * MM, wz = AXZ + (px + post[1]) * MM; postGrp.position.set(wx, AXY + 0.012, wz); postGrp.rotation.y = 0;
   carr.position.x = wx + CARR_DX; cross.position.set(-0.035, 0, wz + 0.04); top.position.set(-0.028, 1.022, -0.02); top.rotation.y = -S.alpha * DEG;
-  wheelB.rotation.z = -wB; wheelP.rotation.z = -wP; wheelO.rotation.z = -wO; tailWheel.rotation.x = wT;
+  wheelB.rotation.z = -wB; wheelP.rotation.z = -wP; wheelO.rotation.z = -wO; tailWheel.rotation.x = -wT;
   // Reitstock
   const tx = drill ? 0.38 : 0.56; tail.position.x += (tx - 0.12 - tail.position.x) * Math.min(1, dt * 4);
   const bodyL = tail.position.x + 0.12 - 0.12; const qEnd = drill ? (S.zp + 145 + 25) * MM : bodyL - 0.06; const qL = Math.max(0.02, bodyL - qEnd); quill.scale.x = qL; quill.position.x = bodyL - qL / 2;
@@ -1254,7 +1484,7 @@ let __shK = '', __shT = 0;
 let __shSeen = '', __shStill = 0;
 // Schatten nur neu rechnen, wenn die Bewegung 0,4 s ruht (ein Schattendurchgang während der Kopfbewegung ließ die Brille ruckeln)
 function shadowTick(dt) { if (!REAL) return; const k = [carr.position.x, cross.position.z, tail.position.x, quill.scale.x].map(v => v.toFixed(3)).join(); if (k !== __shSeen) { __shSeen = k; __shStill = 0; return; } __shStill += dt; if (__shStill < 0.4) return; if (k !== __shK) { __shK = k; renderer.shadowMap.needsUpdate = true; window.__shN = (window.__shN || 0) + 1; window.__shLast = k; } }
-renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); let cr = null; if (renderer.xr.isPresenting) cr = vrInput(); else controls.update(); update(dt, cr); shadowTick(dt);
+renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); let cr = null; if (renderer.xr.isPresenting) { cr = vrInput(); handInput(dt); } else controls.update(); update(dt, cr); shadowTick(dt);
   if (STEREO) renderStereo(); else renderer.render(scene, camera); __perf(); });
 window.__cam = camera; window.__controls = controls; window.__ready = true;
 </script>
