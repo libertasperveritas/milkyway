@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v2.0 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v2.1 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Halle und Maschine: selbst in Blender gebaut, Licht und Schatten vorberechnet (kein Echtzeitlicht).<br>Werkzeuge, Pflanze, Wagen: Poly Haven (CC0). Backstein Bricks051 und Beton Concrete034: ambientCG (CC0).<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -369,6 +369,7 @@ function press(id) {
   const [k, v] = id.split(':'); const t = TOOLS[S.tool]; if (k !== 'save' && k !== 'view' && k !== 'hilfe') ABL.start();
   switch (k) {
     case 'tool': selectTool(+v); break;
+    case 'bed': BED = v; drawPult(); say(v === 'hand' ? 'Freihand: Handräder mit der Hand kurbeln (Controller weglegen).' : 'Joystick: Sticks am Controller im Kreis drehen.', 0); break;
     case 'n': S.nIdx = Math.max(0, Math.min(NST.length - 1, S.nIdx + (+v))); break;
     case 'spin': S.spin = !S.spin; if (!S.spin) { S.feed = false; S.lock = false; } break;
     case 'f': S.fIdx = Math.max(0, Math.min(FST.length - 1, S.fIdx + (+v))); break;
@@ -738,6 +739,11 @@ function wrap(g, text, x, y, w, lh) { const words = text.split(' '); let line = 
 function drawSchnell() { const P = schnell, g = P.x; P.btn = []; g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H);
   B(P, 'feed', 7, 7, 286, 90, S.feed ? 'Vorschub AUS' : 'Vorschub EIN', 'antippen', S.feed, TOOLS[S.tool].kind === 'drill');
   B(P, 'spin', 7, 103, 286, 48, S.spin ? 'Spindel STOP' : 'Spindel EIN', '', S.spin); neuZeigen(P); }
+let BED = null;   // null = noch nicht gewaehlt, 'hand' = Freihand, 'stick' = Joystick
+function handAktiv() { const s = renderer.xr.getSession(); return !!s && [...s.inputSources].some(i => i.hand); }
+const bedienung = () => BED || (handAktiv() ? 'hand' : 'stick');
+let bedZuletzt = '', bedT = -9;
+function bedHinweis(t) { if (T - bedT > 3) { bedT = T; say(t, 0); } }
 function drawPult() { drawSchnell(); const P = pult, g = P.x; P.btn = []; const t = TOOLS[S.tool];
   g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H); g.fillStyle = UI.ink; g.font = F(600, 36, 'IBM Plex Sans Condensed'); g.fillText('Bedienpult', 26, 50);
   g.font = F(400, 20); g.fillStyle = UI.mut; g.fillText('Rohteil Ø50 · S235JR · Spannlänge 30 mm', 26, 78);
@@ -759,8 +765,9 @@ function drawPult() { drawSchnell(); const P = pult, g = P.x; P.btn = []; const 
   B(P, 'ober', 430, y, 444, 70, S.ober ? 'Linker Stick: Oberschlitten' : 'Linker Stick: Bettschlitten', 'umschalten: Taste Y / O', S.ober, t.kind === 'drill');
   y += 104; sec(P, y, 'Ansicht und Prüfung'); y += 16; const lz = ['Lupe 20 mm', 'Lupe 40 mm', 'Lupe 100 mm'][S.lupe];
   B(P, 'half', 26, y, 160, 64, 'Halbschnitt', null, S.half); B(P, 'ghost', 194, y, 160, 64, 'Sollkontur', null, S.ghost); B(P, 'lupe', 362, y, 170, 64, lz); B(P, 'view', 540, y, 170, 64, S.view === 'pruef' ? 'Arbeitsplan' : 'Prüfen', null, S.view === 'pruef'); B(P, 'reset', 718, y, 156, 64, 'Neues Teil');
-  y += 96; g.fillStyle = UI.mut; g.font = F(400, 19);
-  y = wrap(g, 'Drehzahl, Vorschub und Steigung stellst du wie an der echten Maschine an den Getriebeknöpfen ein (anzeigen + Trigger = weiterdrehen, mit Grip zurück). Nur bei stehender Spindel! Kurbeln: Stick im Kreis drehen. Uhrzeigersinn = zum Futter (Z) bzw. zur Mitte (X). Grip gedrückt = fein (1/10). Bettschlitten 20 mm, Planschlitten 4 mm am Ø, Oberschlitten 2 mm, Pinole 4 mm je Umdrehung.', 26, y, 850, 26);
+  y += 96; sec(P, y, 'Bedienung der Handräder'); y += 16; bedZuletzt = bedienung();
+  B(P, 'bed:hand', 26, y, 420, 70, 'Freihand', 'Rad mit lockerer Faust kurbeln', bedZuletzt === 'hand');
+  B(P, 'bed:stick', 454, y, 420, 70, 'Joystick', 'Stick am Controller im Kreis drehen', bedZuletzt === 'stick');
   neuZeigen(P); }
 
 function recFor(st) { const t = TOOLS[st.tool]; const vm = (t.vc[0] + t.vc[1]) / 2; const n = vm * 1000 / (Math.PI * st.d); let s = NST[0]; for (const v of NST) if (v <= n * 1.05) s = v; return { t, n, s }; }
@@ -886,7 +893,7 @@ function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWer
   if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
   else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
   g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
-  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v2.0 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v2.1 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
 let lastG = '';
 function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
   if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
@@ -1000,6 +1007,7 @@ function vrInput() { let best = null; const cr = { L: 0, R: 0 }, fine = { L: 1, 
     if (bt[4] && !pv[4]) press(h === 'R' ? 'spin' : 'lock'); if (bt[5] && !pv[5]) press(h === 'R' ? 'feed' : 'ober'); c.userData.prev = bt;
     const ha = gp.hapticActuators && gp.hapticActuators[0]; const hv = hapt[h === 'L' ? 0 : 1]; if (hv > 0.05) { try { if (ha) ha.pulse(Math.min(1, hv), 30); else if (gp.vibrationActuator) gp.vibrationActuator.playEffect('dual-rumble', { duration: 30, strongMagnitude: Math.min(1, hv), weakMagnitude: Math.min(1, hv) }); } catch (e) {} } }
   hapt = [hapt[0] * 0.5, hapt[1] * 0.5]; setHover(best);
+  if (bedienung() === 'hand') { if (cr.L || cr.R) bedHinweis('Freihand ist gewählt. Für den Joystick am Pult umschalten.'); return { L: 0, R: 0 }; }
   return { L: cr.L * fine.L, R: cr.R * fine.R }; }
 
 // Greifen v2: geführtes Anfassen für Quest-WebXR (three.js r160).
@@ -1214,7 +1222,7 @@ function griff(parent, pos, achse, r, turns, onDreh, opt = {}) {
   m.position.copy(pos); parent.add(m);
   let alt = 0.5;
   return HG.add(m, Object.assign({ typ: 'drehen', achse, r: r * 1.2, umdrehungen: turns, p: 0.5, verstaerkung: 1,
-    onFortschritt: (p, it) => { onDreh((p - alt) * turns); alt = p; if (p < 0.2 || p > 0.8) { it.p = alt = 0.5; } } }, opt)); // endlos drehen
+    onFortschritt: (p, it) => { if (it.rad && bedienung() === 'stick') bedHinweis('Joystick ist gewählt. Zum Greifen am Pult auf Freihand umschalten.'); else onDreh((p - alt) * turns); alt = p; if (p < 0.2 || p > 0.8) { it.p = alt = 0.5; } } }, opt)); // endlos drehen
 }
 const Z1 = new THREE.Vector3(0, 0, 1), X1 = new THREE.Vector3(1, 0, 0);
 function gesperrt(t) { if (T - (S._lw || 0) > 3) { S._lw = T; say(t, 1); } }
@@ -1224,6 +1232,7 @@ griff(carr, wheelB.position, Z1, 0.08, 1000, k => { if (TOOLS[S.tool].kind === '
 griff(cross, wheelP.position, Z1, 0.05, 1000, k => { if (TOOLS[S.tool].kind === 'drill') return; wP += k * TAU; move({ xc: -k * HW.plan }, handDt); }, { faust: true, radius: 0.015, reichweite: 0.07 });
 griff(top, wheelO.position, Z1, 0.04, 1000, k => { if (TOOLS[S.tool].kind === 'drill') return; if (!S.ober) return gesperrt('Erst am Pult den Oberschlitten wählen.'); wO += k * TAU; move({ s: k * HW.ober }, handDt); }, { faust: true, radius: 0.015, reichweite: 0.06 });
 griff(tail, tailWheel.position, X1, 0.065, 1000, k => { if (TOOLS[S.tool].kind !== 'drill') return gesperrt('Die Pinole wird nur beim Bohren gebraucht.'); wT += k * TAU; move({ zp: -k * HW.pinole }, handDt); }, { faust: true, radius: 0.02, reichweite: 0.07 });
+  for (const it of HG.items) it.rad = true;   // bis hier: die vier Handraeder
 // Getriebeknöpfe: alle 40° eine Stellung
 for (const K of KNOBS) { let acc = 0; griff(scene, K.g0.position.clone().add(new THREE.Vector3(0, 0, 0.035)), Z1, 0.028, 1000,
   k => { acc += k * 360; if (Math.abs(acc) >= 40) { turnKnob(K.key, Math.sign(acc)); klick(900); acc = 0; } }, { faust: true, radius: 0.06, reichweite: 0.05, verstaerkung: 1.5, onGriff: () => { acc = 0; } }); }
@@ -1247,7 +1256,7 @@ function handInput(dt) { handDt = dt; scene.updateMatrixWorld();
   // Hellblau nur, wenn man gerade zugreifen kann (Hand in der Nähe oder anvisiert), kräftiger beim Halten
   const ziele = new Set(ctrl.filter(c => c.userData.hand !== undefined).map(c => anvisiert(...cray(c))).filter(Boolean));
   for (const it of HG.items) if (it.faust) { it.obj.getWorldPosition(tipL); const nah = hands.some(a => a.ok && a.palm && tipL.distanceTo(a.palm) < it.r + it.reichweite);
-    it.obj.material.visible = it.gehalten || nah || ziele.has(it); it.obj.material.opacity = it.gehalten ? 0.55 : 0.4; } }
+    it.obj.material.visible = !(it.rad && bedienung() === 'stick') && (it.gehalten || nah || ziele.has(it)); it.obj.material.opacity = it.gehalten ? 0.55 : 0.4; } }
 const merk = [], zr = new THREE.Ray();
 // großzügige Trefferfläche: Strahl muss nur ungefähr auf Rad oder Knopf zeigen
 function anvisiert(o, d) { zr.set(o, d); let best = null, sc = 1; const m = new THREE.Vector3();
@@ -1347,7 +1356,7 @@ function update(dt, cr) {
     dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); } chipMesh.instanceMatrix.needsUpdate = true;
   // Werkstück neu aufbauen (gedrosselt)
   rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
-  uiT -= dt; if (uiT <= 0) { uiT = 0.12; grenzTick();
+  uiT -= dt; if (uiT <= 0) { uiT = 0.12; grenzTick(); if (bedienung() !== bedZuletzt) drawPult();
     // Tafeln nur neu zeichnen (= Textur hochladen), wenn sich etwas geändert hat. Das Hochladen großer Texturen 10×/s kostete auf der Quest Bilder.
     const r2 = v => Math.round(v * 100); const kD = [r2(S.zc), r2(S.xc), r2(S.zp), r2(S.s), S.tool, S.oz, S.ox, nNow(), S.spin, S.feed, S.lock, S.feedDir, S.alpha, S.ober, msg.t, T < msg.until, S.cutting > 0 ? Math.round(S.fHand * 1000) : 0].join();
     const kL = [r2(S.zc), r2(S.xc), r2(S.zp), r2(S.s), S.alpha, S.tool, S.lupe, S.ghost, S.oz, S.ox, partVer].join();
