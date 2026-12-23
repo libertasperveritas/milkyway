@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v2.3 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v2.4 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Halle und Maschine: selbst in Blender gebaut, Licht und Schatten vorberechnet (kein Echtzeitlicht).<br>Werkzeuge, Pflanze, Wagen: Poly Haven (CC0). Backstein Bricks051 und Beton Concrete034: ambientCG (CC0).<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -296,7 +296,7 @@ function overCut(i) { const z = zOf(i); if (z > -0.15 && z < 0.05) return; const
   else if (R[i] <= 0.01 && z < -0.15 && !overSeen.has('p' + k)) { overSeen.add('p' + k); ruined = true; say(`Zu viel abgenommen: Planfläche liegt jetzt hinter Z 0 (bei Z ${fmt(z, 1)}). Werkstück zu kurz, Ausschuss!`, 2, 5); hapt = [1, 1]; }
   if (tRi < 50 && Ri[i] > tRi + 0.15 && !overSeen.has('i' + k)) { overSeen.add('i' + k); ruined = true; say(`Zu viel abgenommen innen bei Z ${fmt(z, 1)}: Ø ${fmt(2 * Ri[i], 2)} statt Ø ${fmt(2 * tRi, 2)}. Ausschuss!`, 2, 5); hapt = [1, 1]; } }
 function block(text) { say(text, 2, 4); hapt = [1, 1]; if (/^CRASH/.test(text)) crashSound(true); else if (/Zustellung|Span zu dick|Schnitttiefe/.test(text)) chat = Math.max(chat, 0.8); if (S.feed) { S.feed = false; } if (S.lock) { S.lock = false; } drawPult(); return false; }
-let chipAcc = 0;
+let chipAcc = 0, KSS = false;
 function stepTo(st, dts) {
   const t = TOOLS[S.tool], p0 = tipOf(S), p1 = tipOf(st), n = nNow(), revs = n * dts / 60;
   if (S.lock) {
@@ -371,6 +371,7 @@ function press(id) {
     case 'tool': selectTool(+v); break;
     case 'bed': BED = v; drawPult(); say(v === 'hand' ? 'Freihand: Handräder mit der Hand kurbeln (Controller weglegen).' : 'Joystick: Sticks am Controller im Kreis drehen.', 0); break;
     case 'n': S.nIdx = Math.max(0, Math.min(NST.length - 1, S.nIdx + (+v))); break;
+    case 'kss': KSS = !KSS; drawSchnell(); say(KSS ? 'Kühlschmierstoff läuft bei drehender Spindel. Die Späne bleiben blank.' : 'Kühlschmierstoff aus.', 0); break;
     case 'spin': S.spin = !S.spin; if (!S.spin) { S.feed = false; S.lock = false; } break;
     case 'f': S.fIdx = Math.max(0, Math.min(FST.length - 1, S.fIdx + (+v))); break;
     case 'fdir': S.feedDir = S.feedDir === 'L' ? 'P' : 'L'; break;
@@ -654,6 +655,15 @@ const chipMat = new THREE.MeshMatcapMaterial({ matcap: MC.span, toneMapped: fals
 const chipMesh = new THREE.InstancedMesh(chipGeo, chipMat, CHIPS); chipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); chipMesh.frustumCulled = false; chipMesh.count = 0; scene.add(chipMesh);
 const chips = Array.from({ length: CHIPS }, () => ({ live: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), c: new THREE.Color() }));
 let chipNext = 0; const dummy = new THREE.Object3D();
+const TROPFEN = 90, kssMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0022, 6, 4), new THREE.MeshBasicMaterial({ color: 0xdfeaf2, transparent: true, opacity: 0.75, depthWrite: false }), TROPFEN); kssMesh.frustumCulled = false; kssMesh.visible = false; scene.add(kssMesh);
+const DUESE = new THREE.Vector3(0.094, 1.262, -0.488); let kssT = 0;
+function kssBild(dt, p) { kssMesh.visible = KSS && S.spin; if (!kssMesh.visible) return; kssT += dt;
+  const zx = p.z * MM, zy = AXY + 0.008, zz = AXZ + Math.max(6, p.x) * MM;
+  for (let i = 0; i < TROPFEN; i++) { const spritz = i >= 64;
+    if (!spritz) { const u = (i / 64 + kssT * 2.6) % 1; dummy.position.set(DUESE.x + (zx - DUESE.x) * u, DUESE.y + (zy - DUESE.y) * u * u, DUESE.z + (zz - DUESE.z) * u); dummy.position.x += Math.sin(i * 7.3 + kssT * 31) * 0.0007; dummy.scale.set(1, 2.6, 1); }
+    else { const u = ((i - 64) / 26 * 3.7 + kssT * 2.2) % 1, w = i * 2.4; dummy.position.set(zx + Math.cos(w) * 0.04 * u, zy + 0.025 * u - 0.16 * u * u, zz + Math.sin(w) * 0.03 * u + 0.012 * u); dummy.scale.setScalar(1 - u * 0.6); }
+    dummy.rotation.set(0, 0, 0); dummy.updateMatrix(); kssMesh.setMatrixAt(i, dummy.matrix); }
+  kssMesh.instanceMatrix.needsUpdate = true; }
 // =====================================================================
 // VR-BAUSTEIN „Physik“ v1 (2026-12-08) – Rapier (Apache-2.0) per CDN, optional
 // Lädt rapier3d-compat (WASM eingebettet) nach. Klappt das nicht (offline), bleibt die App
@@ -684,7 +694,7 @@ if (!Q.has('nophys')) PHYS.load(() => {
   PHYS.box(0.195, 0.711, -0.21, 0.75, 0.021, 0.005); PHYS.box(0.195, 0.711, -0.73, 0.75, 0.021, 0.005);       // Wannenrand vorn/hinten
   PHYS.box(0, -0.2, 0, 6, 0.2, 6);                                                                         // Boden
   carrBody = [[PHYS.kinBox(0.093, 0.992, -0.24, 0.075, 0.015, 0.08), 0.078, 0.992, -0.24], [PHYS.kinBox(0.11, 0.988, -0.555, 0.06, 0.015, 0.055), 0.095, 0.988, -0.555]]; });                                        // Sattel
-function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipMesh.count = Math.max(chipMesh.count, ci + 1); chipNext = (chipNext + 1) % CHIPS; c.live = 6; const echt = PHYS.ok && ci % 10 === 0; if (PHYS.ok) { PHYS.remove(chipBody[ci]); chipBody[ci] = null; } if (echt) c.live = 25; c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
+function spawnChip(p, hot) { const c = chips[chipNext]; const ci = chipNext; chipMesh.count = Math.max(chipMesh.count, ci + 1); chipNext = (chipNext + 1) % CHIPS; c.live = 6; const echt = PHYS.ok && ci % 10 === 0; if (PHYS.ok) { PHYS.remove(chipBody[ci]); chipBody[ci] = null; } if (echt) c.live = 25; { const f = grenzWerte().f || 0.15; c.fy = f <= 0.12 ? 1.6 + Math.random() * 0.9 : f >= 0.28 ? 0.55 + Math.random() * 0.25 : 0.85 + Math.random() * 0.5; c.fx = f >= 0.28 ? 1.4 : f <= 0.12 ? 0.75 : 1; } c.p.copy(p); c.v.set((Math.random() - 0.3) * 0.25, 0.15 + Math.random() * 0.35, 0.3 + Math.random() * 0.4); c.w.set(Math.random() * 20, Math.random() * 20, Math.random() * 20);
   c.v.x *= 1.8 + Math.random() * 1.6; c.v.y *= 2.3 + Math.random(); c.v.z *= 1.3 + Math.random() * 0.6;
   if (echt) { c.v.z *= 0.55; chipBody[ci] = PHYS.dyn(c.p, c.v, c.w, 0.0026, 0.0034, 0.0026); }
   const r = Math.random(); if (hot) c.c.setHSL(r < 0.45 ? 0.62 : r < 0.75 ? 0.11 : 0.74, 0.6, r < 0.75 ? 0.5 : 0.42); else c.c.setHSL(0.58, 0.08, 0.66 + r * 0.14); chipMesh.setColorAt(chips.indexOf(c), c.c); if (chipMesh.instanceColor) chipMesh.instanceColor.needsUpdate = true; }
@@ -700,7 +710,7 @@ function mkPanel(name, wM, hM, wPx, hPx, pos, look) { const ct = canvasTex(wPx, 
   m.position.copy(pos); if (look) m.lookAt(look); scene.add(m); const P = { name, m, ...ct, W: wPx, H: hPx, btn: [], hover: null }; panels.push(P); return P; }
 const eye = new THREE.Vector3(0, 1.55, 0.05);
 const pult = mkPanel('pult', 0.50, 0.58, 900, 1044, new THREE.Vector3(-0.98, 1.24, 0.10), eye);
-const schnell = mkPanel('schnell', 0.20, 0.105, 300, 158, new THREE.Vector3(), null); carr.add(schnell.m); schnell.m.position.set(0.19, 0.945, AXZ + 0.33); schnell.m.rotation.x = -0.6;
+const schnell = mkPanel('schnell', 0.20, 0.141, 300, 212, new THREE.Vector3(), null); carr.add(schnell.m); schnell.m.position.set(0.19, 0.945, AXZ + 0.33); schnell.m.rotation.x = -0.6;
 const plan = mkPanel('plan', 0.56, 0.426, 1000, 760, new THREE.Vector3(-0.14, 2.02, -0.86), new THREE.Vector3(-0.05, 1.55, 0.05));   // immer oberhalb der Maschine
 const tech = mkPanel('tech', 0.66, 0.471, 1400, 1000, new THREE.Vector3(1.55, 1.50, -0.12), new THREE.Vector3(0, 1.55, 0.05));
 { const board = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.52, 0.015), lite({ color: 0x9a7650, roughness: 0.95 })); board.position.copy(tech.m.position); board.quaternion.copy(tech.m.quaternion); board.translateZ(-0.009); scene.add(board);
@@ -738,7 +748,8 @@ function wrap(g, text, x, y, w, lh) { const words = text.split(' '); let line = 
 
 function drawSchnell() { const P = schnell, g = P.x; P.btn = []; g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H);
   B(P, 'feed', 7, 7, 286, 90, S.feed ? 'Vorschub AUS' : 'Vorschub EIN', 'antippen', S.feed, TOOLS[S.tool].kind === 'drill');
-  B(P, 'spin', 7, 103, 286, 48, S.spin ? 'Spindel STOP' : 'Spindel EIN', '', S.spin); neuZeigen(P); }
+  B(P, 'spin', 7, 103, 286, 48, S.spin ? 'Spindel STOP' : 'Spindel EIN', '', S.spin);
+  B(P, 'kss', 7, 157, 286, 48, KSS ? 'Kühlung AUS' : 'Kühlung EIN', '', KSS); neuZeigen(P); }
 let BED = null;   // null = noch nicht gewaehlt, 'hand' = Freihand, 'stick' = Joystick
 function handAktiv() { const s = renderer.xr.getSession(); return !!s && [...s.inputSources].some(i => i.hand); }
 const bedienung = () => BED || (handAktiv() ? 'hand' : 'stick');
@@ -893,7 +904,7 @@ function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWer
   if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
   else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
   g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
-  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v2.3 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v2.4 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
 let lastG = '';
 function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
   if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
@@ -974,7 +985,7 @@ async function checkVR() { const no = t => { vrBtn.disabled = true; vrBtn.textCo
   if (!('xr' in navigator)) return no('Auf der Quest 3 im Meta-Browser öffnen, dann „VR starten“ tippen.');
   try { if (await navigator.xr.isSessionSupported('immersive-vr')) { vrBtn.disabled = false; vrBtn.textContent = 'VR starten'; } else no('Auf der Quest 3 im Meta-Browser öffnen.'); } catch (e) { no('Diese Einbettung erlaubt kein WebXR. Seite direkt im Quest-Browser öffnen.'); } }
 let xrSession = null;
-async function beginXR(s) { xrSession = s; renderer.xr.setFramebufferScaleFactor(1.0); await renderer.xr.setSession(s); controls.enabled = false; vrBtn.textContent = 'VR beenden'; camera.position.set(0, 0, 0);
+async function beginXR(s) { xrSession = s; renderer.xr.setFramebufferScaleFactor(Q.get('scharf') === '0' ? 1.0 : 1.15); await renderer.xr.setSession(s); controls.enabled = false; vrBtn.textContent = 'VR beenden'; camera.position.set(0, 0, 0);
   try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(72)) s.updateTargetFrameRate(72); /* 72 Hz stabil statt 90 Hz mit Aussetzern */ } catch (e) {}
   s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; controls.enabled = true; camera.position.set(0.02, 1.52, 0.5); controls.update(); }); }
 // Quest-App (APK, immersiver Modus): wartet im Ladebildschirm auf eine VR-Sitzung, daher sofort beim Start verlangen.
@@ -1233,8 +1244,13 @@ griff(tail, tailWheel.position, X1, 0.065, 1000, k => { if (TOOLS[S.tool].kind !
 for (const K of KNOBS) { let acc = 0; griff(scene, K.g0.position.clone().add(new THREE.Vector3(0, 0, 0.035)), Z1, 0.028, 1000,
   k => { acc += k * 360; if (Math.abs(acc) >= 40) { turnKnob(K.key, Math.sign(acc)); klick(900); acc = 0; } }, { faust: true, radius: 0.06, reichweite: 0.05, verstaerkung: 1.5, onGriff: () => { acc = 0; } }); }
 
-const handFactory = new XRHandModelFactory();
-for (let i = 0; i < 2; i++) { const h = renderer.xr.getHand(i); h.add(handFactory.createHandModel(h, 'boxes')); rig.add(h); }
+const handFactory = new XRHandModelFactory(), haende = [];
+const HAUT = new THREE.MeshStandardMaterial({ color: 0xc99172, roughness: 0.72, metalness: 0 }), STOFF = new THREE.MeshStandardMaterial({ color: 0x2f4a6b, roughness: 0.95 }), BUND = new THREE.MeshStandardMaterial({ color: 0x233750, roughness: 0.95 });
+function aermel() { const g = new THREE.Group(), teil = (r1, r2, l, z, m) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 20, 1, false).rotateX(Math.PI / 2), m); t.position.z = z; g.add(t); };
+  teil(0.031, 0.031, 0.028, 0.03, BUND); teil(0.033, 0.047, 0.21, 0.148, STOFF); g.scale.set(1.08, 0.82, 1); return g; }
+function handPflege() { for (const h of haende) { const w = h.joints && h.joints['wrist']; if (w && !w.userData.aermel) w.add(w.userData.aermel = aermel());
+  if (!h.userData.haut) h.traverse(o => { if (o.isSkinnedMesh) { o.material = HAUT; h.userData.haut = true; } }); } }
+for (let i = 0; i < 2; i++) { const h = renderer.xr.getHand(i); h.add(handFactory.createHandModel(h, 'mesh')); rig.add(h); haende.push(h); }
 // Tasten auf den Tafeln mit der Zeigefingerspitze antippen (nur von vorn)
 const tipZ = new Map(), tipL = new THREE.Vector3();
 function poke(a) { if (!a.tip || a.pinch) return;
@@ -1243,7 +1259,7 @@ function poke(a) { if (!a.tip || a.pinch) return;
     if (vor === undefined || !(vor > 0.004 && z <= 0.004 && z > -0.04) || Math.abs(tipL.x) > g.width / 2 || Math.abs(tipL.y) > g.height / 2) continue;
     const px = (tipL.x / g.width + 0.5) * P.W, py = (0.5 - tipL.y / g.height) * P.H, b = P.btn.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
     if (b) { klick(1200); press(b.id); } } }
-function handInput(dt) { handDt = dt; scene.updateMatrixWorld();
+function handInput(dt) { handPflege(); handDt = dt; scene.updateMatrixWorld();
   const all = HG.actors(renderer), hands = all.filter(a => !a.buzz); for (const id of [0, 1]) if (!hands.some(a => a.id === id)) hands.push({ id, ok: false }); // Hand weg (z. B. Controller genommen): loslassen
   // anvisierte Griffe merken (0,8 s), weil der Strahl beim Faustmachen wandert
   for (const a of hands) { const c = ctrl[a.id]; if (!a.ok || !c) continue; const z = c.userData.istHand ? anvisiert(...cray(c)) : null;
@@ -1294,12 +1310,36 @@ function initAudio() { if (AC || MUTE) return; try { AC = new AudioContext(); co
   const chL = osc('square', 180, gain(1, chAm.gain));
   SND = { master, motG, hum, rot, motLp, fanG, gearG, gear, gear2, lfo, cutG, cutBp, cutLo, sqG, sq, chG, chL, noise, gain, filt, osc };
 } catch (e) { AC = null; } }
+// ---------- Ton-Einzelgeraeusche (nachgebildet, kein Sample) ----------
+let tonAlt = null, tickZ = 0, tickX = 0, knister = 0, kssG = null; const pings = [];
+function stoss(f, q, vol, dauer, typ = 'bandpass', wann = 0) { if (!AC || !SND) return; const t = AC.currentTime + wann, n = AC.createBufferSource(); if (!stoss.buf) { const L = AC.sampleRate / 4, b = AC.createBuffer(1, L, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1; stoss.buf = b; }
+  n.buffer = stoss.buf; const g = SND.gain(0); n.connect(SND.filt(typ, f, q, g)); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dauer); n.start(t); n.stop(t + dauer + 0.02); n.onended = () => g.disconnect(); }
+function klang(f, vol, dauer, wann = 0) { if (!AC || !SND) return; const t = AC.currentTime + wann, o = AC.createOscillator(), g = SND.gain(0); o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dauer); o.connect(g); o.start(t); o.stop(t + dauer + 0.02); o.onended = () => g.disconnect(); }
+function spanKling() { const w = 0.3 + Math.random() * 0.25, f = 3200 + Math.random() * 3800; klang(f, 0.018, 0.09, w); klang(f * 1.47, 0.01, 0.06, w); }
+function schaltKlack(an) { klang(an ? 85 : 70, 0.35, 0.14); stoss(1800, 1.2, 0.16, 0.05); stoss(420, 2, 0.2, 0.09, 'bandpass', 0.045); }
+function tonFx(dt) {
+  if (!tonAlt) { tonAlt = { spin: S.spin, feed: S.feed, tool: S.tool, z: S.zc, x: S.xc, s: S.s, zp: S.zp, kss: KSS }; return; }
+  const a = tonAlt;
+  if (S.spin !== a.spin) { schaltKlack(S.spin); if (!S.spin) stoss(900, 3, 0.07, 0.7); }
+  if (S.feed !== a.feed) schaltKlack(S.feed);
+  if (S.tool !== a.tool) for (let i = 0; i < 4; i++) stoss(2600, 4, 0.14, 0.035, 'bandpass', i * 0.07);
+  if (KSS !== a.kss) schaltKlack(KSS);
+  if (!S.feed) { tickZ += Math.abs(S.zc - a.z) + Math.abs(S.zp - a.zp); tickX += Math.abs(S.xc - a.x) + Math.abs(S.s - a.s); }
+  if (tickZ > 1) { tickZ %= 1; stoss(2100, 5, 0.09, 0.025); klang(640, 0.02, 0.03); }
+  if (tickX > 0.25) { tickX %= 0.25; stoss(3300, 6, 0.07, 0.02); klang(1150, 0.014, 0.025); }
+  Object.assign(a, { spin: S.spin, feed: S.feed, tool: S.tool, z: S.zc, x: S.xc, s: S.s, zp: S.zp, kss: KSS });
+  // Span reisst und knistert
+  if (S.cutting > 0 && nA > 5) { knister -= dt; if (knister <= 0) { knister = 0.02 + Math.random() * 0.09; stoss(2500 + Math.random() * 4500, 3, (KSS ? 0.02 : 0.045) * Math.random(), 0.02 + Math.random() * 0.03); } }
+  // Kuehlschmierstoff plaetschert
+  if (!kssG) { kssG = SND.gain(0); SND.noise().connect(SND.filt('bandpass', 1900, 0.6, kssG)); }
+  kssG.gain.setTargetAtTime(KSS && nA > 5 ? 0.028 + Math.random() * 0.012 : 0, AC.currentTime, 0.08);
+}
 function crashSound(big = true) { if (!AC || !SND) return; const t = AC.currentTime, S2 = SND;
   const thump = AC.createOscillator(); thump.type = 'sine'; thump.frequency.setValueAtTime(90, t); thump.frequency.exponentialRampToValueAtTime(32, t + 0.35); const tg = S2.gain(0); tg.gain.setValueAtTime(big ? 0.9 : 0.4, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.5); thump.connect(tg); thump.start(t); thump.stop(t + 0.6);
   for (const [f, a, dc] of [[523, 0.22, 1.4], [1371, 0.16, 0.9], [2210, 0.12, 0.7], [3587, 0.08, 0.5], [847, 0.12, 1.1]]) { const o = AC.createOscillator(); o.frequency.value = f * (0.97 + Math.random() * 0.06); const g = S2.gain(0); g.gain.setValueAtTime(a * (big ? 1 : 0.5), t); g.gain.exponentialRampToValueAtTime(0.0005, t + dc); o.connect(g); o.start(t); o.stop(t + dc + 0.05); }
   const n = AC.createBufferSource(); n.buffer = S2.noise().buffer; const ng = S2.gain(0); ng.gain.setValueAtTime(big ? 0.6 : 0.3, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.25); n.connect(S2.filt('highpass', 1200, 0.7, ng)); n.start(t); n.stop(t + 0.3);
   if (big) chat = Math.max(chat, 0.5); }
-function audio(dt = 1 / 60) { if (!AC || !SND) return; const S2 = SND, t = AC.currentTime, k = (p, v, tc) => p.setTargetAtTime(v, t, tc);
+function audio(dt = 1 / 60) { if (!AC || !SND) return; tonFx(dt); const S2 = SND, t = AC.currentTime, k = (p, v, tc) => p.setTargetAtTime(v, t, tc);
   const nT = nNow(); nA += (nT - nA) * (1 - Math.exp(-dt / (nT > nA ? 0.45 : 0.9)));          // Hoch- und Auslaufen der Spindel
   const run = S.spin ? 1 : Math.min(1, nA / 300), nr = nA / 60;
   k(S2.motG.gain, 0.05 * run + (S.spin ? 0.02 : 0), 0.12); k(S2.rot.frequency, 18 + 5 * run, 0.3); k(S2.fanG.gain, 0.5 * run, 0.3); k(S2.motLp.frequency, 250 + 300 * run, 0.3);
@@ -1345,11 +1385,12 @@ function update(dt, cr) {
   const bodyL = tail.position.x + 0.12 - 0.12; const qEnd = drill ? (S.zp + 145 + 25) * MM : bodyL - 0.06; const qL = Math.max(0.02, bodyL - qEnd); quill.scale.x = qL; quill.position.x = bodyL - qL / 2;
   drillGrp.position.x = S.zp * MM; drillGrp.visible = drill; toolGrp.visible = !drill; spitze.visible = !drill;
   // Späne
-  if (chipAcc > 0.028) { chipAcc = Math.min(chipAcc, 0.34); while (chipAcc > 0.028) { chipAcc -= 0.028; tmp.set(p.z * MM, AXY + 0.003, AXZ + p.x * MM); spawnChip(tmp, Math.PI * 2 * p.x * n / 1000 > 120); } }
+  if (chipAcc > 0.028) { chipAcc = Math.min(chipAcc, 0.34); while (chipAcc > 0.028) { chipAcc -= 0.028; tmp.set(p.z * MM, AXY + 0.003, AXZ + p.x * MM); spawnChip(tmp, !KSS && Math.PI * 2 * p.x * n / 1000 > 120); } }
+  kssBild(dt, p);
   if (PHYS.ok) { if (carrBody) { const faehrt = Math.abs(carr.position.x - (carrAlt ?? carr.position.x)) > 1e-5; carrAlt = carr.position.x; for (const [b, dx, y, z] of carrBody) b.setNextKinematicTranslation({ x: carr.position.x + dx, y, z }); if (faehrt) for (const b of chipBody) if (b) b.wakeUp(); } PHYS.step(dt); }
   for (let k = 0; k < CHIPS; k++) { const c = chips[k], bd = chipBody[k];
-    if (bd) { c.live -= dt; if (c.live <= 0) { PHYS.remove(bd); chipBody[k] = null; dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); } else { const tr = bd.translation(), q = bd.rotation(); dummy.position.set(tr.x, tr.y, tr.z); dummy.quaternion.set(q.x, q.y, q.z, q.w); dummy.scale.setScalar(MM * 1.8); } dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); continue; }
-    if (c.live > 0) { c.live -= dt; c.v.y -= 9.81 * dt * 0.6; c.p.addScaledVector(c.v, dt); const boden = c.p.x > -0.555 && c.p.x < 0.945 && c.p.z > -0.73 && c.p.z < -0.21 ? 0.692 : 0.022; if (c.p.y < boden && (boden < 0.1 || c.p.y > boden - 0.12)) { c.p.y = boden; c.v.set(0, 0, 0); } c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; dummy.position.copy(c.p); dummy.rotation.copy(c.r); dummy.scale.setScalar(c.live > 0.3 ? MM * 1.8 : 0); } else { dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); }
+    if (bd) { c.live -= dt; if (c.live <= 0) { PHYS.remove(bd); chipBody[k] = null; dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); } else { const tr = bd.translation(), q = bd.rotation(); dummy.position.set(tr.x, tr.y, tr.z); dummy.quaternion.set(q.x, q.y, q.z, q.w); dummy.scale.set(MM * 1.8 * c.fx, MM * 1.8 * c.fy, MM * 1.8 * c.fx); } dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); continue; }
+    if (c.live > 0) { c.live -= dt; c.v.y -= 9.81 * dt * 0.6; c.p.addScaledVector(c.v, dt); const boden = c.p.x > -0.555 && c.p.x < 0.945 && c.p.z > -0.73 && c.p.z < -0.21 ? 0.692 : 0.022; if (c.p.y < boden && (boden < 0.1 || c.p.y > boden - 0.12)) { c.p.y = boden; c.v.set(0, 0, 0); } c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; dummy.position.copy(c.p); dummy.rotation.copy(c.r); { const g = c.live > 0.3 ? MM * 1.8 : 0; dummy.scale.set(g * (c.fx || 1), g * (c.fy || 1), g * (c.fx || 1)); } } else { dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); }
     dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); } chipMesh.instanceMatrix.needsUpdate = true;
   // Werkstück neu aufbauen (gedrosselt)
   rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
@@ -1396,7 +1437,7 @@ if (document.fonts) document.fonts.ready.then(() => { drawAll(); drawTech(); });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 if (Q.has('warm')) { for (let i = 0; i < +Q.get('warm'); i++) update(1 / 30, null); }
 // Test-Hook: automatisch kurbeln (?auto=…)
-window.__snd = () => AC && SND ? { st: AC.state, mot: SND.motG.gain.value, gear: SND.gearG.gain.value, cut: SND.cutG.gain.value, ch: SND.chG.gain.value, gf: SND.gear.frequency.value } : null; window.__cut = cutEval; window.__tg = toolGrp; window.__THREE = THREE; window.__panels = panels; window.__TOOLS = TOOLS; window.__S = S; window.__msg = () => msg.t; window.__move = move; window.__update = update; window.__press = press; window.__R = R; window.__hapt = () => hapt; window.__renderer = renderer; window.__Ri = Ri; window.__tip = tipOf; window.__steps = stepDone; window.__abl = ABL; window.__knob = (k, d = 1) => turnKnob(k, d); window.__S2 = () => ({ n: nSet(), f: fSet(), p: pSet(), code: gcode() }); window.__phys = PHYS; window.__chips = n => { for (let i = 0; i < n; i++) spawnChip(new THREE.Vector3(-0.08 + Math.random() * 0.02, AXY + 0.003, AXZ + 0.024), i % 2); };
+window.__fx = { haende, handPflege, kssMesh, kss: () => KSS }; window.__snd = () => AC && SND ? { st: AC.state, mot: SND.motG.gain.value, gear: SND.gearG.gain.value, cut: SND.cutG.gain.value, ch: SND.chG.gain.value, gf: SND.gear.frequency.value } : null; window.__cut = cutEval; window.__tg = toolGrp; window.__THREE = THREE; window.__panels = panels; window.__TOOLS = TOOLS; window.__S = S; window.__msg = () => msg.t; window.__move = move; window.__update = update; window.__press = press; window.__R = R; window.__hapt = () => hapt; window.__renderer = renderer; window.__Ri = Ri; window.__tip = tipOf; window.__steps = stepDone; window.__abl = ABL; window.__knob = (k, d = 1) => turnKnob(k, d); window.__S2 = () => ({ n: nSet(), f: fSet(), p: pSet(), code: gcode() }); window.__phys = PHYS; window.__chips = n => { for (let i = 0; i < n; i++) spawnChip(new THREE.Vector3(-0.08 + Math.random() * 0.02, AXY + 0.003, AXZ + 0.024), i % 2); };
 // =====================================================================
 // VR-BAUSTEIN „Leistung“ v1 (2026-12-08) – für three.js-WebXR-Apps auf der Quest
 // Einbinden: Inhalt in die App kopieren (Einzeldatei) und
@@ -1491,7 +1532,7 @@ function setzeHalle() {
 }
 setzeHalle();
 const __saved = [body, chuck, tail, carr, postGrp].reduce((a, g) => a + mergeStatic(g), 0); console.log('Leistung: ' + __saved + ' Draw-Calls je Auge eingespart');
-questTuning(renderer, { foveation: 0.3 }); const __perf = perfHud(renderer, camera, scene);
+questTuning(renderer, { foveation: Q.get('scharf') === '0' ? 0.3 : 0.15 }); const __perf = perfHud(renderer, camera, scene);
 if (REAL) { for (const g of [body, chuck, tail, carr, postGrp, partGrp]) g.traverse(o => { if (o.isMesh && o.material && !o.material.transparent && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = g === body || g === carr || g === tail; } });
   floor.receiveShadow = true; }
 let __shK = '', __shT = 0;
