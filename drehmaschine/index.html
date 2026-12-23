@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v3.5 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v3.6 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Ton: Motorlauf und Schruppschnitt aus Aufnahmen der Werkstatt Kunaver von Boštjan Troha, <a href="https://www.soundsofchanges.eu">Sounds of Changes</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, gekürzt und als Schleife geschnitten.<br>Halle und Maschine: selbst in Blender gebaut, Licht und Schatten vorberechnet (kein Echtzeitlicht).<br>Werkzeuge, Pflanze, Wagen: Poly Haven (CC0). Backstein Bricks051 und Beton Concrete034: ambientCG (CC0).<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -369,10 +369,13 @@ function stepTo(st, dts) {
   }
   S.zc = st.zc; S.xc = st.xc; S.s = st.s; S.zp = st.zp; return true;
 }
+const SCHUTZ_Z = -75;   // rechter Rand des Futterschutzes (mm)
 function move(d, dt) {
   if (SC && SC.blockiert()) return false;
   const t = TOOLS[S.tool];
   const tg = { ...S, zc: S.zc + (d.zc || 0), xc: S.xc + (d.xc || 0), s: S.s + (d.s || 0), zp: S.zp + (d.zp || 0) };
+  if (t.kind !== 'drill' && SC && SC.Z.haube === 0) { const z1 = tipOf(tg).z; if (z1 < SCHUTZ_Z && z1 < tipOf(S).z - 1e-9) {
+    if (T - (S._fs || -9) > 2.5) { S._fs = T; say('Anschlag: Hier beginnt der Futterschutz, weiter fährt der Schlitten nicht.', 0, 3); hapt = [0.6, 0.6]; } return false; } }
   tg.zc = Math.max(-100, Math.min(120, tg.zc)); tg.s = Math.max(-60, Math.min(60, tg.s)); tg.zp = Math.max(-40, Math.min(60, tg.zp));
   tg.xc = t.kind === 'in' || t.kind === 'thrI' ? Math.max(-4, Math.min(40, tg.xc)) : Math.max(0, Math.min(60, tg.xc));
   const p0 = tipOf(S), p1 = tipOf(tg), n = Math.max(1, Math.ceil(Math.hypot(p1.z - p0.z, p1.x - p0.x) / 0.04)), a = { ...S };
@@ -963,7 +966,7 @@ function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWer
   if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
   else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
   g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
-  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v3.5 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v3.6 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
 let lastG = '';
 function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
   if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
@@ -1446,7 +1449,8 @@ function update(dt, cr) {
   const p = tipOf(S); toolMeshes.forEach((m, k) => m.visible = k === S.tool);
   const inner = t.kind === 'in' || t.kind === 'thrI', drill = t.kind === 'drill';
   if (!drill) { toolGrp.position.set(p.z * MM, AXY, AXZ + p.x * MM); }
-  const post = drill ? [10, 120] : t.post; const pz = drill ? S.zc : p.z, px = drill ? 60 : p.x;
+  const aussen = !drill && t.post[0] < 100; postGrp.scale.x = aussen ? 0.7 : 1;
+  const post = drill ? [10, 120] : aussen ? [t.post[0] + 22, t.post[1]] : t.post; const pz = drill ? S.zc : p.z, px = drill ? 60 : p.x;
   const wx = (pz + post[0]) * MM, wz = AXZ + (px + post[1]) * MM; postGrp.position.set(wx, AXY + 0.012, wz); postGrp.rotation.y = 0;
   carr.position.x = wx + CARR_DX; cross.position.set(-0.035, 0, wz + 0.04); top.position.set(-0.028, 1.022, -0.02); top.rotation.y = -S.alpha * DEG;
   wheelB.rotation.z = -wB; wheelP.rotation.z = -wP; wheelO.rotation.z = -wO; tailWheel.rotation.x = -wT;
