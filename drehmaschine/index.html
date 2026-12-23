@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v3.3 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v3.4 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Ton: Motorlauf und Schruppschnitt aus Aufnahmen der Werkstatt Kunaver von Boštjan Troha, <a href="https://www.soundsofchanges.eu">Sounds of Changes</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, gekürzt und als Schleife geschnitten.<br>Halle und Maschine: selbst in Blender gebaut, Licht und Schatten vorberechnet (kein Echtzeitlicht).<br>Werkzeuge, Pflanze, Wagen: Poly Haven (CC0). Backstein Bricks051 und Beton Concrete034: ambientCG (CC0).<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -81,12 +81,12 @@ const RAW_R = 25, RAW_FACE = 2, CHUCK_Z = -88;
 // Werkstück-Wahl: 'lehr' = Lehrgangswelle (9 Schritte), 'welle' = Stufenwelle mit Gewindezapfen M20×1,5 (5 Schritte)
 const WK = {
   bolzen: { name: 'Absatzbolzen', titel: 'Absatzbolzen (Drehteil)', blatt: 'Absatzbolzen Ø36 / Ø44', note: 'Nur Plan- und Längsdrehen: auf Maß in X und Z',
-    r: z => z > 0 ? 0 : z > -25 ? 18 : z > -50 ? 22 : 25, grenzen: [0, -25, -50], dia: [[-12, 18, 'Ø36'], [-37, 22, 'Ø44'], [-72, 25, 'Ø50']], kette: [0, -25, -50], gew: 0 },
+    r: z => z > 0 ? 0 : z > -25 ? 18 : z > -50 ? 22 : 25, laenge: 60, grenzen: [0, -25, -50], dia: [[-12, 18, 'Ø36'], [-37, 22, 'Ø44'], [-55, 25, 'Ø50']], kette: [0, -25, -50, -60], gew: 0 },
   welle: { name: 'Stufenwelle', titel: 'Stufenwelle M20×1,5 (Drehteil)', blatt: 'Stufenwelle mit Zapfen M20×1,5', note: 'Freistich nach DIN 76 (vereinfacht 4 mm breit)',
-    r: z => targetRW(z), grenzen: [0, -20, -24, -44, -62, -78], dia: [[-70, 23, 'Ø46'], [-84, 25, 'Ø50'], [-53, 19, 'Ø38'], [-34, 15, 'Ø30'], [-22, 8.85, 'Ø17,7', 16], [-10, 10, 'M20×1,5', 19]], kette: [0, -20, -24, -44, -62, -78], gew: 20 },
+    r: z => targetRW(z), laenge: 70, grenzen: [0, -20, -24, -44, -62, -70], dia: [[-66, 23, 'Ø46'], [-53, 19, 'Ø38'], [-34, 15, 'Ø30'], [-22, 8.85, 'Ø17,7', 16], [-10, 10, 'M20×1,5', 19]], kette: [0, -20, -24, -44, -62, -70], gew: 20 },
   kegel: { name: 'Kegelwelle', titel: 'Kegelwelle M20×1,5 (Drehteil)', blatt: 'Kegelwelle mit Zapfen M20×1,5', note: 'Kegel 1:5 · Freistich nach DIN 76 (vereinfacht)',
-    r: z => z > 0 ? 0 : z > -20 ? 10 : z > -24 ? 8.85 : z > -34 ? 14 : z > -64 ? 16 + (-34 - z) * 0.1 : z > -78 ? 23 : 25, grenzen: [0, -20, -24, -34, -64, -78],
-    dia: [[-71, 23, 'Ø46'], [-84, 25, 'Ø50'], [-61.5, 18.75, 'Ø38'], [-36, 16.2, 'Ø32'], [-29, 14, 'Ø28'], [-22, 8.85, 'Ø17,7', 16], [-10, 10, 'M20×1,5', 19]], kette: [0, -20, -24, -34, -64, -78], gew: 20 },
+    r: z => z > 0 ? 0 : z > -20 ? 10 : z > -24 ? 8.85 : z > -34 ? 14 : z > -64 ? 16 + (-34 - z) * 0.1 : z > -73 ? 23 : 25, grenzen: [0, -20, -24, -34, -64, -70],
+    laenge: 70, dia: [[-67, 23, 'Ø46'], [-61.5, 18.75, 'Ø38'], [-36, 16.2, 'Ø32'], [-29, 14, 'Ø28'], [-22, 8.85, 'Ø17,7', 16], [-10, 10, 'M20×1,5', 19]], kette: [0, -20, -24, -34, -64, -70], gew: 20 },
 };
 const WAHL = ['bolzen', 'welle', 'kegel'];
 let WP = (() => { let w = Q.get('wp'); if (!w) try { w = localStorage.getItem('drehmaschine-wp'); } catch (e) {} return WAHL.includes(w) || (w === 'lehr' && Q.get('wp') === 'lehr') ? w : 'bolzen'; })();
@@ -94,7 +94,7 @@ const WPN = { lehr: 'Lehrgangswelle', bolzen: WK.bolzen.name, welle: WK.welle.na
 function targetR(z) { return WP === 'lehr' ? targetRL(z) : WK[WP].r(z); }
 function targetRi(z) { return WP === 'lehr' ? targetRiL(z) : 0; }
 // Stufenwelle: Zapfen M20×1,5 Z 0…−20 · Freistich 4×Ø17,7 · Ø30 · Ø38 · Ø46 (Absätze Z −24/−44/−62/−78)
-function targetRW(z) { if (z > 0) return 0; if (z > -20) return 10; if (z > -24) return 8.85; if (z > -44) return 15; if (z > -62) return 19; if (z > -78) return 23; return 25; }
+function targetRW(z) { if (z > 0) return 0; if (z > -20) return 10; if (z > -24) return 8.85; if (z > -44) return 15; if (z > -62) return 19; if (z > -73) return 23; return 25; }
 function targetRL(z) { if (z > 0) return 0; if (z > -21) return 15; if (z > -25) return 13.85; if (z > -30) return 21; if (z > -34) return 19; if (z > -40) return 21; if (z > -70) return 21 + (-40 - z) * 0.1; if (z > -80) return 24; return 25; }
 function targetRiL(z) { if (z > 0) return 0; if (z > -6) return 10; if (z > -22) return 8; if (z > -30) return 7; if (z > -34.2) return Math.max(0, 7 - (-30 - z) * 1.664); return 0; }
 
@@ -104,7 +104,7 @@ const zOf = i => Z0 + i * DZ, iOf = z => Math.round((z - Z0) / DZ), clampI = i =
 const R = new Float32Array(NZ), Ri = new Float32Array(NZ), tipO = new Float32Array(NZ), tipI = new Float32Array(NZ);
 const pO = new Float32Array(NZ), pI = new Float32Array(NZ), cutO = new Uint8Array(NZ), cutI = new Uint8Array(NZ), rgO = new Float32Array(NZ), rgI = new Float32Array(NZ);
 let partDirty = true, ruined = false;
-function resetPart() { for (let i = 0; i < NZ; i++) { const z = zOf(i); R[i] = z <= RAW_FACE ? RAW_R : 0; Ri[i] = 0; tipO[i] = 1e9; tipI[i] = -1e9; pO[i] = pI[i] = 0; cutO[i] = cutI[i] = 0; rgO[i] = rgI[i] = 0; } ruined = false; overSeen.clear(); partDirty = true; }
+function resetPart() { for (let i = 0; i < NZ; i++) { const z = zOf(i); R[i] = z <= RAW_FACE ? RAW_R : 0; Ri[i] = 0; tipO[i] = 1e9; tipI[i] = -1e9; pO[i] = pI[i] = 0; cutO[i] = cutI[i] = 0; rgO[i] = rgI[i] = 0; } ruined = false; overSeen.clear(); partDirty = true; if (typeof abstichWeg === 'function') abstichWeg(); }
 const solid = i => R[i] > Ri[i] + 1e-4;
 const Rz = z => R[clampI(iOf(z))], Riz = z => Ri[clampI(iOf(z))];
 
@@ -155,6 +155,7 @@ function mkTool(o) {
   else if (o.ref === 'symout') ins = shift(ins, 0, -B.r0); else if (o.ref === 'symin') ins = shift(ins, 0, -B.r1);
   o.ins = ins; o.insE = envelope(ins); o.holdE = (o.hold || []).map(h => envelope([h])); return o;
 }
+const STEPS_AB = {}; var ABSTAB = null;
 const TOOLS = [
   mkTool({ id: 'T1', name: 'Schruppmeißel', sub: 'Eckdrehmeißel κ 95°, CNMG rε 0,8 (HM P25)', kind: 'out', ref: 'out', rn: 0.8, Amax: 1.6, apMax: 4, vc: [150, 200],
     ins: [rhombus(85, 5, 12.7, 0.8)], hold: [rect(3, 26, 6, 100)], post: [14, 110], col: 0xc8a84a }),
@@ -170,7 +171,10 @@ const TOOLS = [
     ins: [[[0, 0], [1.5, -2.6], [1.5, -5], [-1.5, -5], [-1.5, -2.6]]], hold: [rect(-1.5, 150, -11, -5), rect(125, 155, -12, 45)], post: [140, 50], col: 0xa8aeb8 }),
   mkTool({ id: 'B14', name: 'Spiralbohrer Ø14', sub: 'HSS, 118°, im Reitstock', kind: 'drill', ref: 'none', rn: 7, Amax: 2.4, apMax: 12, vc: [20, 30],
     ins: [[[0, 0], [4.207, 7], [125, 7], [125, -7], [4.207, -7]]], hold: [], post: [0, 0], col: 0x9a9fa6 }),
+  mkTool({ id: 'T7', name: 'Abstechmeißel', sub: 'Stechbreite 3 mm, bis Mitte (HM)', kind: 'out', ref: 'out', rn: 0.2, Amax: 0.45, apMax: 3.2, vc: [70, 100],
+    ins: [rect(0, 3, 0, 14)], hold: [rect(0.15, 2.85, 14, 27), rect(0, 22, 27, 100)], post: [12, 110], col: 0x8fa3b8 }),
 ];
+for (const [w, L] of [['bolzen', 60], ['welle', 70], ['kegel', 70]]) STEPS_AB[w] = { t: `Abstechen: Länge ${L} mm (T7)`, tool: TOOLS.length - 1, d: 30, f: '0,05 – 0,1 (von Hand, bis zur Mitte)', ap: '3 (Breite)', chk: () => !!ABSTAB };
 
 // ---------- Arbeitsplan (MASS + RICHTWERT) ----------
 const near = (v, s, t) => Math.abs(v - s) <= t;
@@ -190,8 +194,8 @@ const STEPS_L = [
 ];
 const STEPS_W = [
   { t: 'Plandrehen auf Z 0,0', tool: 0, d: 50, f: '0,2 (Planvorschub)', ap: '≤ 2', chk: () => near(faceZ(), 0, 0.1) },
-  { t: 'Außen schruppen (0,5 mm Aufmaß)', tool: 0, d: 50, f: '0,25 – 0,4', ap: '1 – 3', chk: () => Rz(-10) <= 10.6 && Rz(-30) <= 15.6 && Rz(-50) <= 19.6 && Rz(-70) <= 23.6 },
-  { t: 'Schlichten Ø20 · Ø30 · Ø38 · Ø46', tool: 1, d: 30, f: '0,08 – 0,15', ap: '0,2 – 0,5', chk: () => near(2 * Rz(-10), 19.91, 0.12) && near(2 * Rz(-34), 30, 0.2) && near(2 * Rz(-53), 38, 0.3) && near(2 * Rz(-70), 46, 0.3) },
+  { t: 'Außen schruppen (0,5 mm Aufmaß)', tool: 0, d: 50, f: '0,25 – 0,4', ap: '1 – 3', chk: () => Rz(-10) <= 10.6 && Rz(-30) <= 15.6 && Rz(-50) <= 19.6 && Rz(-66) <= 23.6 },
+  { t: 'Schlichten Ø20 · Ø30 · Ø38 · Ø46', tool: 1, d: 30, f: '0,08 – 0,15', ap: '0,2 – 0,5', chk: () => near(2 * Rz(-10), 19.91, 0.12) && near(2 * Rz(-34), 30, 0.2) && near(2 * Rz(-53), 38, 0.3) && near(2 * Rz(-66), 46, 0.3) },
   { t: 'Einstechen: Freistich 4×Ø17,7', tool: 2, d: 20, f: '0,05 – 0,08 (von Hand)', ap: '3 (Breite, 2× setzen)', chk: () => near(2 * Rz(-22), 17.7, 0.2) && near(edgeZ(-18, -23, 9.5), -20, 0.25) && near(edgeZ(-26, -21, 9.5), -24, 0.25) },
   { t: 'Außengewinde M20×1,5, 20 lang', tool: 3, d: 20, f: 'P = 1,5 (Leitspindel)', ap: '0,3 → 0,05 je Schnitt', chk: () => { const s = thrStat(tipO, -19, -0.5, false); return s.ok && 2 * s.mx <= 18.3 && 2 * s.mn >= 18.0 && Math.abs(pO[iOf(-10)] - 1.5) < 1e-6; } },
 ];
@@ -202,13 +206,13 @@ const STEPS_B = [
 ];
 const STEPS_K = [
   STEPS_W[0],
-  { t: 'Außen schruppen (0,5 mm Aufmaß)', tool: 0, d: 50, f: '0,25 – 0,4', ap: '1 – 3', chk: () => Rz(-10) <= 10.6 && Rz(-29) <= 14.6 && Rz(-50) <= 19.6 && Rz(-71) <= 23.6 },
-  { t: 'Schlichten Ø20 · Ø28 · Ø46', tool: 1, d: 28, f: '0,08 – 0,15', ap: '0,2 – 0,5', chk: () => near(2 * Rz(-10), 19.91, 0.12) && near(2 * Rz(-29), 28, 0.2) && near(2 * Rz(-71), 46, 0.3) },
+  { t: 'Außen schruppen (0,5 mm Aufmaß)', tool: 0, d: 50, f: '0,25 – 0,4', ap: '1 – 3', chk: () => Rz(-10) <= 10.6 && Rz(-29) <= 14.6 && Rz(-50) <= 19.6 && Rz(-67) <= 23.6 },
+  { t: 'Schlichten Ø20 · Ø28 · Ø46', tool: 1, d: 28, f: '0,08 – 0,15', ap: '0,2 – 0,5', chk: () => near(2 * Rz(-10), 19.91, 0.12) && near(2 * Rz(-29), 28, 0.2) && near(2 * Rz(-67), 46, 0.3) },
   { t: 'Kegel 1:5 (Oberschlitten 5,71°), Ø32 → Ø38', tool: 1, d: 35, f: 'von Hand, gleichmäßig', ap: '≤ 0,5', chk: () => near(2 * Rz(-40), 33.2, 0.3) && near(2 * Rz(-58), 36.8, 0.3) },
   { t: 'Einstechen: Freistich 4×Ø17,7', tool: 2, d: 20, f: '0,05 – 0,08 (von Hand)', ap: '3 (Breite, 2× setzen)', chk: STEPS_W[3].chk },
   STEPS_W[4],
 ];
-const STEPSW = w => ({ lehr: STEPS_L, bolzen: STEPS_B, welle: STEPS_W, kegel: STEPS_K })[w];
+const STEPSW = w => w === 'lehr' ? STEPS_L : [...({ bolzen: STEPS_B, welle: STEPS_W, kegel: STEPS_K })[w], STEPS_AB[w]];
 const STEPS = STEPSW(WP).slice();
 const stepDone = STEPS.map(() => false);
 const ABL_TITEL = () => WP === 'lehr' ? 'Lehrgangswelle (Drehteil)' : WK[WP].titel;
@@ -316,7 +320,7 @@ function chuckHit(t, z, x) {
 }
 const overSeen = new Set();
 const THR_O = () => WP === 'bolzen' ? { r: 0, n: 'kein Gewinde' } : WP !== 'lehr' ? { r: 9.08, n: 'M20×1,5' } : { r: 14.08, n: 'M30×1,5' };
-function overCut(i) { const z = zOf(i); if (z > -0.15 && z < 0.05) return; const k = (WP !== 'lehr' ? WK[WP].grenzen : [0, -6, -21, -22, -25, -30, -34, -40, -70, -80]).findIndex(b => z > b);   // je Formelement nur eine Meldung
+function overCut(i) { const z = zOf(i); if (z > -0.15 && z < 0.05) return; if (TOOLS[S.tool].id === 'T7' && WP !== 'lehr' && z < -WK[WP].laenge + 0.05) return; const k = (WP !== 'lehr' ? WK[WP].grenzen : [0, -6, -21, -22, -25, -30, -34, -40, -70, -80]).findIndex(b => z > b);   // je Formelement nur eine Meldung
   const tR = Math.min(targetR(z - 0.2), targetR(z + 0.2)), tRi = Math.max(targetRi(z - 0.2), targetRi(z + 0.2));
   if (R[i] < tR - 0.15 && R[i] > 0.01 && !overSeen.has('o' + k)) { overSeen.add('o' + k); ruined = true; say(`Zu viel abgenommen bei Z ${fmt(z, 1)}: Ø ${fmt(2 * R[i], 2)} statt Ø ${fmt(2 * tR, 2)}. Maß unterschritten, Ausschuss!`, 2, 5); hapt = [1, 1]; }
   else if (R[i] <= 0.01 && z < -0.15 && !overSeen.has('p' + k)) { overSeen.add('p' + k); ruined = true; say(`Zu viel abgenommen: Planfläche liegt jetzt hinter Z 0 (bei Z ${fmt(z, 1)}). Werkstück zu kurz, Ausschuss!`, 2, 5); hapt = [1, 1]; }
@@ -639,6 +643,26 @@ const rO = new Float32Array(NR * VR), rI = new Float32Array(NR * VR);
 const C_RAW = [0.2, 0.21, 0.23], C_CUT = [0.86, 0.87, 0.9], C_ROUGH = [0.55, 0.56, 0.6];
 function thrR(z, j, tip, P, sign) { let u = (z + P * j / NT) % P; if (u < 0) u += P; const s = Math.abs(u - P / 2); return tip + sign * 1.732 * (P / 2 - s); }
 let partVer = 0, lastKD = '', lastKL = '';
+let fallteil = null;
+function abstichWeg() { ABSTAB = null; if (fallteil) { scene.remove(fallteil.g); fallteil.mesh.geometry.dispose(); fallteil = null; } }
+function abstechen(dt) {
+  if (fallteil && fallteil.y > fallteil.boden) { fallteil.v += 9.81 * dt * 0.7; fallteil.y = Math.max(fallteil.boden, fallteil.y - fallteil.v * dt); fallteil.g.position.y = fallteil.y; const u = Math.min(1, (AXY - fallteil.y) / (AXY - fallteil.boden)); fallteil.g.position.z = AXZ + (-0.265 - AXZ) * u; fallteil.g.position.x = fallteil.x0 - 0.06 * u;   // rutscht sichtbar in die vordere Wanne
+    if (fallteil.y === fallteil.boden) { stoss(900, 3, 0.25, 0.12); klang(1750, 0.06, 0.35); klang(2630, 0.035, 0.25, 0.02); } }
+  if (ABSTAB || S.cutting <= 0 || TOOLS[S.tool].id !== 'T7') return;
+  let i0 = -1, i1 = -1; for (let i = iOf(-80); i <= iOf(-4); i++) if (R[i] < 0.6) { if (i0 < 0) i0 = i; i1 = i; } else if (i0 >= 0) break;
+  if (i0 < 0 || !solid(i0 - 3) || faceZ() < zOf(i1) + 2) return;
+  const schnitt = zOf(i1), laenge = faceZ() - schnitt, rows = pruefRows().map(r => r[0] === 'Gesamtlänge' ? [r[0], r[1], laenge, r[3]] : r);
+  buildPart();
+  const geo = pGeo.clone(), p = geo.attributes.position; let mitte = (faceZ() + schnitt) / 2, rmax = 10;
+  for (let v = 0; v < p.count; v++) { if (p.getX(v) < schnitt) { p.setXYZ(v, schnitt, 0, 0); } else if (p.getX(v) <= faceZ() + 0.2) rmax = Math.max(rmax, Math.hypot(p.getY(v), p.getZ(v))); }
+  geo.translate(-mitte, 0, 0);
+  const g = new THREE.Group(); g.position.set(mitte * MM, AXY, AXZ); g.scale.setScalar(MM); const mesh = new THREE.Mesh(geo, partMat); mesh.frustumCulled = false; g.add(mesh); scene.add(g);
+  fallteil = { g, mesh, y: AXY, x0: g.position.x, v: 0, boden: 0.69 + rmax * MM };
+  ABSTAB = { rows, laenge };
+  for (let i = i0; i < NZ; i++) { R[i] = 0; Ri[i] = 0; tipO[i] = 1e9; tipI[i] = -1e9; }
+  partDirty = true; S.feed = false; drawPlan();
+  say(`Abgestochen: Das Teil liegt in der Wanne, Länge ${fmt(laenge, 1)} mm (Soll ${WK[WP] ? WK[WP].laenge : '–'}). ${WK[WP] && Math.abs(laenge - WK[WP].laenge) > 0.3 ? 'Länge stimmt nicht.' : 'Fertig!'}`, 0, 6);
+}
 function buildPart() { partVer++;
   let lastRi = 0;
   for (let k = 0; k < NR; k++) { const z = RZ0 + k * RDZ, i = clampI(iOf(z)); const sol = solid(i);
@@ -820,13 +844,16 @@ function drawPlan() { const P = plan, g = P.x; P.btn = []; g.fillStyle = UI.bg; 
   }
   neuZeigen(P); }
 function pruefRows() {
+  if (ABSTAB) return ABSTAB.rows;
+  const r = pruefRowsBasis(); if (WP !== 'lehr') r.push(['Gesamtlänge', WK[WP].laenge, NaN, 0.3]); return r; }
+function pruefRowsBasis() {
   if (WP === 'bolzen') return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø 36', 36, 2 * Rz(-12), 0.2], ['Ø 44', 44, 2 * Rz(-37), 0.2], ['Absatz Ø44 Z', -25, edgeZ(-30, -20, 20), 0.2], ['Absatz Ø50 Z', -50, edgeZ(-55, -45, 23.5), 0.2]];
-  if (WP === 'kegel') return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 20, 2 * Rz(-10), 0.2], ['Ø Freistich', 17.7, 2 * Rz(-22), 0.2], ['Ø 28', 28, 2 * Rz(-29), 0.2], ['Kegel Ø bei Z −40', 33.2, 2 * Rz(-40), 0.3], ['Kegel Ø bei Z −58', 36.8, 2 * Rz(-58), 0.3], ['Ø 46', 46, 2 * Rz(-71), 0.3],
-    ['Absatz Freistich Z', -20, edgeZ(-18, -23, 9.5), 0.2], ['Absatz Ø28 Z', -24, edgeZ(-26, -21, 9.5), 0.2], ['Kegelanfang Z', -34, edgeZ(-40, -30, 15), 0.3], ['Absatz Ø46 Z', -64, edgeZ(-70, -60, 21), 0.3],
+  if (WP === 'kegel') return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 20, 2 * Rz(-10), 0.2], ['Ø Freistich', 17.7, 2 * Rz(-22), 0.2], ['Ø 28', 28, 2 * Rz(-29), 0.2], ['Kegel Ø bei Z −40', 33.2, 2 * Rz(-40), 0.3], ['Kegel Ø bei Z −58', 36.8, 2 * Rz(-58), 0.3], ['Ø 46', 46, 2 * Rz(-67), 0.3],
+    ['Absatz Ø28 Z', -24, edgeZ(-26, -21, 9.5), 0.2], ['Kegelanfang Z', -34, edgeZ(-40, -30, 15), 0.3], ['Absatz Ø46 Z', -64, edgeZ(-68, -58, 21), 0.3],
     ['M20×1,5 Kern-Ø d3', 18.16, (s => s.ok ? 2 * s.mx : NaN)(thrStat(tipO, -19, -0.5, false)), 0.12]];
   if (WP === 'welle') { const ab = (a, b, t) => edgeZ(a, b, t);
-    return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 20, 2 * Rz(-10), 0.2], ['Ø Freistich', 17.7, 2 * Rz(-22), 0.2], ['Ø 30', 30, 2 * Rz(-34), 0.2], ['Ø 38', 38, 2 * Rz(-53), 0.3], ['Ø 46', 46, 2 * Rz(-70), 0.3],
-      ['Absatz Freistich Z', -20, ab(-18, -23, 9.5), 0.2], ['Absatz Ø30 Z', -24, ab(-26, -21, 9.5), 0.2], ['Absatz Ø38 Z', -44, ab(-50, -40, 17), 0.2], ['Absatz Ø46 Z', -62, ab(-68, -58, 21), 0.2], ['Absatz Ø50 Z', -78, ab(-82, -74, 24), 0.3],
+    return [['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 20, 2 * Rz(-10), 0.2], ['Ø Freistich', 17.7, 2 * Rz(-22), 0.2], ['Ø 30', 30, 2 * Rz(-34), 0.2], ['Ø 38', 38, 2 * Rz(-53), 0.3], ['Ø 46', 46, 2 * Rz(-66), 0.3],
+      ['Absatz Freistich Z', -20, ab(-18, -23, 9.5), 0.2], ['Absatz Ø30 Z', -24, ab(-26, -21, 9.5), 0.2], ['Absatz Ø38 Z', -44, ab(-50, -40, 17), 0.2], ['Absatz Ø46 Z', -62, ab(-68, -58, 21), 0.2], 
       ['M20×1,5 Kern-Ø d3', 18.16, (s => s.ok ? 2 * s.mx : NaN)(thrStat(tipO, -19, -0.5, false)), 0.12]]; }
   return [
     ['Planfläche Z', 0, faceZ(), 0.1], ['Ø Gewindezapfen', 30, 2 * Rz(-10), 0.2], ['Ø Freistich', 27.7, 2 * Rz(-23), 0.2], ['Ø Bund', 42, 2 * Rz(-27), 0.3], ['Ø Nut', 38, 2 * Rz(-32), 0.2],
@@ -854,18 +881,18 @@ function drawPruef(g, y0) { const P = plan; let y = y0 - 10; tag(g, 30, y, 'MESS
 function drawTech() { const P = tech, g = P.x; P.btn = [];
   g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, P.W, P.H); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(24, 24, P.W - 48, P.H - 48);
   const s = 10.5, x0 = 1080, ay = 430, X = z => x0 + z * s, Y = r => ay - r * s, ink = '#111';
-  const W = WP !== 'lehr', D = W ? WK[WP] : null, ro = z => targetR(z - 1e-3), riD = z => { const v = targetRi(z - 1e-3); return !W && z > -22 && z < -6 ? 7 : v; };
+  const W = WP !== 'lehr', D = W ? WK[WP] : null, ro = z => targetR(z - 1e-3), ZL = W ? -D.laenge : -88, riD = z => { const v = targetRi(z - 1e-3); return !W && z > -22 && z < -6 ? 7 : v; };
   const line = (x1, y1, x2, y2, w = 1.3, dash = null) => { g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.setLineDash([]); };
   const arrow = (x, y, dx, dy) => { const l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l; g.beginPath(); g.moveTo(x, y); g.lineTo(x - ux * 14 - uy * 4, y - uy * 14 + ux * 4); g.lineTo(x - ux * 14 + uy * 4, y - uy * 14 - ux * 4); g.closePath(); g.fill(); };
   const txt = (t, x, y, sz = 22, rot = 0, al = 'center') => { g.save(); g.translate(x, y); g.rotate(rot); g.font = F(500, sz, 'IBM Plex Sans Condensed'); g.textAlign = al; g.fillStyle = ink; g.fillText(t, 0, 0); g.restore(); };
   g.strokeStyle = ink; g.fillStyle = ink;
   // Schraffur oberer Halbschnitt
-  g.save(); g.beginPath(); g.moveTo(X(-88), Y(25)); for (let z = -88; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(ro(z))); for (let z = 0; z >= -88; z -= 0.05) g.lineTo(X(z), Y(Math.max(0, riD(z)))); g.closePath(); g.clip();
+  g.save(); g.beginPath(); g.moveTo(X(ZL), Y(25)); for (let z = ZL; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(ro(z))); for (let z = 0; z >= ZL; z -= 0.05) g.lineTo(X(z), Y(Math.max(0, riD(z)))); g.closePath(); g.clip();
   g.lineWidth = 1; for (let k = -600; k < P.W; k += 13) line(k, ay, k + 300, ay - 300, 1); g.restore();
   // Konturen oben (Schnitt) und unten (Ansicht)
-  g.lineWidth = 3.2; g.beginPath(); g.moveTo(X(-88), Y(25)); for (let z = -88; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(ro(z))); g.lineTo(X(0), Y(riD(-0.01))); g.stroke();
+  g.lineWidth = 3.2; g.beginPath(); g.moveTo(X(ZL), Y(25)); for (let z = ZL; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(ro(z))); g.lineTo(X(0), Y(riD(-0.01))); g.stroke();
   if (!W) { g.beginPath(); let st = true; for (let z = 0; z >= -34.3; z -= 0.05) { const r = riD(z); if (st) { g.moveTo(X(z), Y(r)); st = false; } else g.lineTo(X(z), Y(r)); } g.stroke(); }
-  g.beginPath(); g.moveTo(X(-88), Y(-25)); for (let z = -88; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(-ro(z))); g.lineTo(X(0), ay); g.stroke();
+  g.beginPath(); g.moveTo(X(ZL), Y(-25)); for (let z = ZL; z <= 0.001; z += 0.05) g.lineTo(X(z), Y(-ro(z))); g.lineTo(X(0), ay); g.stroke();
   for (const z of W ? D.kette.slice(1) : [-21, -25, -30, -34, -40, -70, -80]) { const r = Math.max(ro(z - 0.05), ro(z + 0.05)); line(X(z), ay, X(z), Y(-r), 3.2); }
   if (!W) line(X(-6), Y(7), X(-6), Y(10), 3.2);
   // Gewinde (Darstellung nach Norm: Kernlinie / Außenlinie dünn)
@@ -874,8 +901,8 @@ function drawTech() { const P = tech, g = P.x; P.btn = [];
   else { line(X(0), Y(14.08), X(-21), Y(14.08), 1.3); line(X(0), Y(-14.08), X(-21), Y(-14.08), 1.3); line(X(-21), Y(14.08), X(-21), Y(15), 3.2);
   line(X(-6), Y(8), X(-22), Y(8), 1.3); line(X(-22), Y(7), X(-22), Y(8), 3.2); }
   // Bruchlinie, Mittellinie
-  g.lineWidth = 1.3; g.beginPath(); for (let k = 0; k <= 20; k++) { const y = Y(25) + k * 50 * s / 20, x = X(-88) + Math.sin(k * 1.3) * 6; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
-  line(X(-91), ay, X(3), ay, 1.2, [28, 6, 4, 6]);
+  if (W) { line(X(ZL), Y(ro(ZL + 0.05)), X(ZL), Y(-ro(ZL + 0.05)), 3.2); } else { g.lineWidth = 1.3; g.beginPath(); for (let k = 0; k <= 20; k++) { const y = Y(25) + k * 50 * s / 20, x = X(ZL) + Math.sin(k * 1.3) * 6; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  line(X(ZL - 3), ay, X(3), ay, 1.2, [28, 6, 4, 6]);
   // Durchmesser (Ansicht unten, volle Maßlinie)
   const dia = (z, r, t, sz = 21) => { line(X(z), Y(r), X(z), Y(-r), 1.1); arrow(X(z), Y(r), 0, -1); arrow(X(z), Y(-r), 0, 1); txt(t, X(z) - 5, ay + r * s * 0.55, sz, -Math.PI / 2); };
   if (W) { for (const q of D.dia) dia(...q); }
@@ -936,7 +963,7 @@ function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWer
   if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
   else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
   g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
-  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v3.3 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v3.4 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
 let lastG = '';
 function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
   if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
@@ -1436,6 +1463,8 @@ function update(dt, cr) {
     if (c.live > 0) { c.live -= dt; c.v.y -= 9.81 * dt * 0.6; c.p.addScaledVector(c.v, dt); const boden = c.p.x > -0.555 && c.p.x < 0.945 && c.p.z > -0.73 && c.p.z < -0.21 ? 0.692 : 0.022; if (c.p.y < boden && (boden < 0.1 || c.p.y > boden - 0.12)) { c.p.y = boden; c.v.set(0, 0, 0); } c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; dummy.position.copy(c.p); dummy.rotation.copy(c.r); { const g = c.live > 0.3 ? MM * 1.8 : 0; dummy.scale.set(g * (c.fx || 1), g * (c.fy || 1), g * (c.fx || 1)); } } else { dummy.scale.setScalar(0); dummy.position.set(0, -5, 0); }
     dummy.updateMatrix(); chipMesh.setMatrixAt(k, dummy.matrix); } chipMesh.instanceMatrix.needsUpdate = true;
   // Werkstück neu aufbauen (gedrosselt)
+  if (WP !== 'lehr') abstechen(dt);
+  ghost.visible = S.ghost && !ABSTAB;
   rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
   if (MESS) { MESS.schieberTick(dt); }
   if (SC) SC.tick(dt);
@@ -1476,7 +1505,7 @@ function demo(kind) {
 // ---------- Niveaustufen im Arbeitsplan (v3.3): Einsteiger geführt · Fortgeschritten Tipp auf Abruf · Profi nur Zeichnung ----------
 var tippBis = 0;
 function jetztText() {   // der nächste Handgriff, aus dem Zustand der Maschine abgeleitet
-  const k = curStep(); if (k >= STEPS.length) return 'Alle Schritte erledigt. Spindel aus, nachmessen, dann „Prüfen“ → „Arbeit abgeben“.';
+  const k = curStep(); if (k >= STEPS.length) return 'Teil abgestochen und fertig. Spindel aus, dann „Prüfen“ → „Arbeit abgeben“.';
   const st = STEPS[k], r = recFor(st), gewinde = st.tool === 3 || st.tool === 5;
   if (SC && SC.fehlt().length && !S.spin) return 'Mach zuerst die Maschine sicher (Sicherheitscheck), dann Spindel EIN.';
   if (S.tool !== st.tool) return `Wähle am Pult das Werkzeug ${TOOLS[st.tool].id} ${TOOLS[st.tool].name}.`;
@@ -1486,6 +1515,7 @@ function jetztText() {   // der nächste Handgriff, aus dem Zustand der Maschine
   if (gewinde) return 'Schlossmutter ZU, im Freistich wieder AUF. Je Schnitt nur wenig zustellen.';
   if (/Plandrehen/.test(st.t)) return 'Stell mit dem Bettschlitten auf Z 0 und kurble den Planschlitten langsam zur Mitte.';
   if (/Kegel/.test(st.t)) return 'Schwenke den Oberschlitten auf 5,71° und kurble am oberen Handrad gleichmäßig.';
+  if (/Abstechen/.test(st.t)) return `Miss dein Teil vorher nach. Dann mit T7 auf Z −${WK[WP].laenge + 3} fahren und bei laufender Spindel bis zur Mitte einstechen.`;
   if (/Einstech/.test(st.t)) return 'Fahr mit dem Bettschlitten an die Stelle und stich mit dem Planschlitten langsam ein.';
   return 'Stell mit dem Planschlitten zu und kurble den Bettschlitten zum Futter. Danach messen.';
 }
@@ -1596,7 +1626,7 @@ SC = (() => {
   function pruefe() {
     const rows = pruefRows(), ok = ([, s, v, tol]) => isFinite(v) && Math.abs(v - s) <= tol + 1e-6;
     const innen = n => /Bohrung|Senkung|M16/.test(n);
-    const aus = ruined || rows.some(r => { const [n, s, v, tol] = r; if (!isFinite(v) || ok(r)) return false; if (/^Ø|Kegel|M\d/.test(n)) return innen(n) ? v > s + tol : v < s - tol; return /Planfläche/.test(n) && v < s - tol; });
+    const aus = ruined || rows.some(r => { const [n, s, v, tol] = r; if (!isFinite(v) || ok(r)) return false; if (/^Ø|Kegel|M\d/.test(n)) return innen(n) ? v > s + tol : v < s - tol; return /Planfläche|Gesamtlänge/.test(n) && v < s - tol; });
     return { rows, io: rows.filter(ok).length, urteil: aus ? 'Ausschuss' : rows.every(ok) ? 'Gut' : 'Nacharbeit' };
   }
   function werte(selbst) {
@@ -1619,7 +1649,7 @@ SC = (() => {
   const sterne = n => '★'.repeat(n) + '☆'.repeat(7 - n);
   function zeichneFeedback(P, g) {
     if (Z.modus === 'selbst') {
-      kopf(g, P, 'Wie gut ist dein Werkstück?'); text(g, [['Miss mit dem Messschieber nach (Spindel steht). Vergleiche mit der Zeichnung und urteile selbst.'], ['Gut: alle Maße passen. Nacharbeit: es kann noch abgedreht werden. Ausschuss: es ist zu viel weg.', UI.mut]], 190);
+      kopf(g, P, 'Wie gut ist dein Werkstück?'); text(g, [[ABSTAB ? 'Das Teil ist abgestochen. Urteile nach dem, was du vorher gemessen hast.' : 'Miss mit dem Messschieber nach (Spindel steht). Vergleiche mit der Zeichnung und urteile selbst.'], ['Gut: alle Maße passen. Nacharbeit: es kann noch abgedreht werden. Ausschuss: es ist zu viel weg.', UI.mut]], 190);
       URTEIL.forEach((u, i) => B(P, 'tut:urteil:' + u, 130 + i * 318, 520, 304, 110, u));
       B(P, 'tut:messen', 370, 700, 460, 90, 'Erst noch messen', 'zurück an die Maschine');
     } else if (Z.modus === 'ergebnis') {
