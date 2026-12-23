@@ -30,7 +30,7 @@ body.stereo .top, body.stereo .hint, body.stereo .src { display:none; }
 </style></head><body>
 <div id="stage"></div>
 <div class="top">
-  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v2.6 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
+  <div class="brand"><h1>Drehmaschinen-Werkstatt</h1><p>v3.3 · Echtheits-Fassung · Leitspindeldrehmaschine mit Digitalanzeige</p></div>
   <div class="right"><button class="vrbtn" id="vrbtn" disabled>VR wird geprüft …</button><button class="vrbtn" id="protbtn" style="margin-left:8px;display:none" title="Gespeicherte Prüfprotokolle als eine HTML-Datei herunterladen">Protokolle</button><div class="vrnote" id="vrnote"></div></div>
 </div>
 <details class="src"><summary>Grafik-Quellen</summary><div>Ton: Motorlauf und Schruppschnitt aus Aufnahmen der Werkstatt Kunaver von Boštjan Troha, <a href="https://www.soundsofchanges.eu">Sounds of Changes</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, gekürzt und als Schleife geschnitten.<br>Halle und Maschine: selbst in Blender gebaut, Licht und Schatten vorberechnet (kein Echtzeitlicht).<br>Werkzeuge, Pflanze, Wagen: Poly Haven (CC0). Backstein Bricks051 und Beton Concrete034: ambientCG (CC0).<br>Logo „BBS Bersenbrück“: BBS Bersenbrück (von Uwe bereitgestellt).<br>Maschine, Tafeln, Werkstück: eigene Simulation (MODELL).</div></details>
@@ -245,19 +245,21 @@ function createAblauf({ titel, app = document.title, schritte }) {
       messungen, ereignisse: A.log.filter(e => e.art === 'fehler' || e.art === 'hinweis').slice(-60) }; };
   const mmss = s => s == null ? '–' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`; A.mmss = mmss;
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const zahl = (v, d = 2) => isFinite(v) ? v.toFixed(d).replace('.', ',') : '–';
+  const zahl = (v, d = 2) => v != null && isFinite(v) ? v.toFixed(d).replace('.', ',') : '–';
   A.html = p => `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Prüfprotokoll ${esc(p.titel)}</title>
 <style>body{font:15px/1.4 system-ui,sans-serif;max-width:820px;margin:24px auto;color:#111}h1{font-size:22px;margin:0}table{border-collapse:collapse;width:100%;margin:10px 0 18px}td,th{border:1px solid #bbb;padding:4px 8px;text-align:left}th{background:#eee}.ok{color:#17803d}.bad{color:#b3261e}.k{color:#666;font-size:13px}</style></head><body>
 <h1>Prüfprotokoll: ${esc(p.titel)}</h1><p class="k">${esc(p.app)} · ${new Date(p.datum).toLocaleString('de-DE')} · Simulation: Messwerte stammen aus dem Modell, nicht von einem echten Werkstück.</p>
 <p>Name: ______________________ Klasse: ________</p>
 <p><b>Zeit</b> ${mmss(p.dauer_s)} · <b>Schritte</b> ${p.erledigt}/${p.schritte_gesamt} · <b>Merkmale i. O.</b> ${p.merkmale_io}/${p.merkmale_gesamt} · <b>Fehler</b> ${p.fehler} · <b>Hinweise</b> ${p.hinweise}</p>
+${p.sicherheit ? `<p><b>Stufe</b> ${esc(p.sicherheit.stufe)} · <b>Sicherheitscheck</b> ${esc(p.sicherheit.check)}</p>${p.sicherheit.ereignisse.length ? `<ul>${p.sicherheit.ereignisse.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}` : ''}
+${p.feedback ? `<p><b style='font-size:20px'>${'★'.repeat(p.feedback.sterne)}${'☆'.repeat(7 - p.feedback.sterne)}</b> ${p.feedback.sterne}/7 (Sicherheit ${p.feedback.sicher}/2, Maßhaltigkeit ${p.feedback.mass}/3, Arbeitsweise ${p.feedback.arbeit}/2)${p.feedback.abbruch ? ' · abgebrochen' : ''}<br>Selbsteinschätzung: ${p.feedback.selbst || '–'} · Ergebnis: ${p.feedback.urteil}<br>Tipp: ${esc(p.feedback.tipp)}</p>` : ''}
 <table><tr><th>Nr.</th><th>Schritt</th><th>Zeit</th><th>Fehler</th><th>Hinweise</th></tr>${p.schritte.map(s => `<tr><td>${s.nr}</td><td class="${s.erledigt ? 'ok' : 'bad'}">${s.erledigt ? '✓' : '✗'} ${esc(s.text)}</td><td>${mmss(s.dauer_s)}</td><td>${s.fehler}</td><td>${s.hinweise}</td></tr>`).join('')}</table>
-${p.messungen.length ? `<table><tr><th>Merkmal</th><th>Soll</th><th>Ist</th><th>±</th><th></th></tr>${p.messungen.map(m => { const ok = isFinite(m.ist) && Math.abs(m.ist - m.soll) <= m.tol + 1e-6; return `<tr><td>${esc(m.name)}</td><td>${zahl(m.soll)}</td><td>${zahl(m.ist)}</td><td>${zahl(m.tol)}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? 'i. O.' : 'n. i. O.'}</td></tr>`; }).join('')}</table>` : ''}
+${p.messungen.length ? `<table><tr><th>Merkmal</th><th>Soll</th><th>Ist</th><th>±</th><th></th></tr>${p.messungen.map(m => { const ok = m.ist != null && isFinite(m.ist) && Math.abs(m.ist - m.soll) <= m.tol + 1e-6; return `<tr><td>${esc(m.name)}</td><td>${zahl(m.soll)}</td><td>${zahl(m.ist)}</td><td>${zahl(m.tol)}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? 'i. O.' : 'n. i. O.'}</td></tr>`; }).join('')}</table>` : ''}
 ${p.ereignisse.length ? `<h2 style="font-size:17px">Fehler und Hinweise</h2><table><tr><th>Zeit</th><th>Schritt</th><th>Art</th><th>Meldung</th></tr>${p.ereignisse.map(e => `<tr><td>${mmss(e.t)}</td><td>${e.schritt + 1}</td><td>${e.art}</td><td>${esc(e.text)}</td></tr>`).join('')}</table>` : ''}
 <p class="k">Unterschrift Lehrkraft: ______________________</p></body></html>`;
   const KEY = 'ablauf-protokolle:' + app;
   A.liste = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
-  A.speichern = p => { const l = A.liste(); l.push(p); while (l.length > 30) l.shift(); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} return l.length; };
+  A.speichern = p => { const l = A.liste(); l.push(p); while (l.length > 200) l.shift(); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} return l.length; };
   // Datei anbieten: im Claude-Artefakt über die Fähigkeit „downloads“, sonst normaler Download-Link
   A.saveFile = async (filename, text) => { try { if (window.claude && window.claude.use) { const d = await window.claude.use('downloads'); if (d) { await d.save({ filename, data: text }); return true; } } } catch (e) { if (e && e.name !== 'TypeError') return false; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/html' })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return true; };
@@ -279,7 +281,7 @@ const nNow = () => S.spin ? nSet() : 0;
 const droZ = () => tipOf(S).z - S.oz, droX = () => 2 * tipOf(S).x - S.ox;
 function tipOf(st) { const t = TOOLS[st.tool]; if (t.kind === 'drill') return { z: st.zp, x: 0 }; const c = Math.cos(st.alpha * DEG), s = Math.sin(st.alpha * DEG); return { z: st.zc - st.s * c, x: st.xc + st.s * s }; }
 let msg = { t: '', until: 0, lvl: 0 }, T = 0;
-function say(t, lvl = 1, dur = 3.5) { msg = { t, until: T + dur, lvl }; if (lvl === 2) ABL.fehler(t); else if (lvl === 1) ABL.hinweis(t); drawDRO(); }
+function say(t, lvl = 1, dur = 3.5) { msg = { t: SC ? SC.meldung(t, lvl) : t, until: T + dur, lvl }; if (lvl === 2) ABL.fehler(t); else if (lvl === 1) ABL.hinweis(t); drawDRO(); }
 let hapt = [0, 0];
 
 // =====================================================================
@@ -364,6 +366,7 @@ function stepTo(st, dts) {
   S.zc = st.zc; S.xc = st.xc; S.s = st.s; S.zp = st.zp; return true;
 }
 function move(d, dt) {
+  if (SC && SC.blockiert()) return false;
   const t = TOOLS[S.tool];
   const tg = { ...S, zc: S.zc + (d.zc || 0), xc: S.xc + (d.xc || 0), s: S.s + (d.s || 0), zp: S.zp + (d.zp || 0) };
   tg.zc = Math.max(-100, Math.min(120, tg.zc)); tg.s = Math.max(-60, Math.min(60, tg.s)); tg.zp = Math.max(-40, Math.min(60, tg.zp));
@@ -382,7 +385,7 @@ function selectTool(k) {
   else { S.zc = 15; S.xc = (t.kind === 'in' || t.kind === 'thrI') ? 4 : 32; }
   say(`Werkzeugwechsel: ${t.id} ${t.name} (Wechselposition angefahren)`, 0, 2.5); drawAll();
 }
-function turnKnob(key, d) { const L = KNOB[key]; if (!L) return;
+function turnKnob(key, d) { const L = KNOB[key]; if (!L || (SC && SC.blockiert())) return;
   if (S.spin) { say('Halt! Getriebe nur bei stehender Spindel schalten – sonst brechen Zähne aus.', 2, 4); return; }
   const k = (L.indexOf(S[key]) + d + L.length) % L.length; S[key] = L[k]; setKnobs(); hapt = [0.3, 0.3];
   if (key === 'mot' || key === 'g4' || key === 'gW') say(`Spindeldrehzahl ${nSet()} /min  (${S.mot} · ${S.gW}${S.g4})`, 0, 3);
@@ -390,6 +393,7 @@ function turnKnob(key, d) { const L = KNOB[key]; if (!L) return;
   else { const f = fSet(), p = pSet(); say(`Stellung ${gcode()}:  Vorschub ${f ? fmt(f, 3) + ' mm/U' : '–'}  ·  Gewinde P ${p ? fmt(p, 2) + ' mm' : '–'}`, 0, 4); }
   drawPult(); }
 function press(id) {
+  if (SC && SC.press(id)) return;
   const [k, v] = id.split(':'); const t = TOOLS[S.tool]; if (k !== 'save' && k !== 'view' && k !== 'hilfe') ABL.start();
   switch (k) {
     case 'tool': selectTool(+v); break;
@@ -415,7 +419,7 @@ function press(id) {
     case 'ghost': S.ghost = !S.ghost; ghost.visible = S.ghost; break;
     case 'lupe': S.lupe = (S.lupe + 1) % 3; break;
     case 'view': S.view = S.view === 'plan' ? 'pruef' : 'plan'; break;
-    case 'save': { const pr = ABL.protokoll(pruefRows().map(([name, soll, ist, tol]) => ({ name, soll, ist, tol, einheit: 'mm' }))); const nr = ABL.speichern(pr); if (!renderer.xr.isPresenting) ABL.download(pr); updProtBtn();
+    case 'save': { const pr = ABL.protokoll(pruefRows().map(([name, soll, ist, tol]) => ({ name, soll, ist, tol, einheit: 'mm' }))); if (SC) pr.sicherheit = SC.protokoll(); const nr = ABL.speichern(pr); if (!renderer.xr.isPresenting) ABL.download(pr); updProtBtn();
       say(renderer.xr.isPresenting ? `Protokoll Nr. ${nr} gespeichert. Am PC oben rechts „Protokolle“ herunterladen.` : `Protokoll Nr. ${nr} gespeichert und heruntergeladen.`, 0, 5); break; }
     case 'z0': S.oz = tipOf(S).z; say('Z auf 0 gesetzt.', 0, 2); break;
     case 'x0': S.ox = 2 * tipOf(S).x; say('X auf 0 gesetzt (Durchmesser).', 0, 2); break;
@@ -557,9 +561,6 @@ plate(0.13, 0.13, 256, 256, (x, w) => { x.clearRect(0, 0, w, w); x.fillStyle = '
   new THREE.Vector3(-0.42, 1.48, -0.739), 0, { transparent: true, metal: 0 });
 // Arbeitsleuchte (weißer Gelenkarm)
 // Maschinenlampe entfernt (v0.5c): ihre drei Arme standen als störende Kanten in der Maschine
-// Futterschutzhaube (klar, hochgeklappt)
-{ const gg = new THREE.CylinderGeometry(0.12, 0.12, 0.17, 40, 1, true, -0.2, Math.PI * 1.1); gg.rotateZ(Math.PI / 2); const gm = new THREE.Mesh(gg, lite({ color: 0xdfe9f2, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
-  gm.position.set(-0.16, AXY, AXZ); gm.rotation.x = -0.35; gm.renderOrder = 2; scene.add(gm); }
 const body = new THREE.Group(); scene.children.slice(__b0).filter(o => o.isMesh).forEach(o => body.add(o)); scene.add(body);
 { scene.updateMatrixWorld(true); const gr = new Map(); for (const m of [...body.children]) { const k = m.material.uuid + !!m.geometry.index + Object.keys(m.geometry.attributes).sort().join(); (gr.get(k) || gr.set(k, []).get(k)).push(m); }
   for (const L of gr.values()) { if (L.length < 2) continue; const g = mergeGeometries(L.map(m => m.geometry.clone().applyMatrix4(m.matrixWorld))); if (!g) continue; body.add(new THREE.Mesh(g, L[0].material)); L.forEach(m => body.remove(m)); } }
@@ -782,7 +783,7 @@ function bedHinweis(t) { if (T - bedT > 3) { bedT = T; say(t, 0); } }
 function drawPult() { drawSchnell(); const P = pult, g = P.x; P.btn = []; const t = TOOLS[S.tool];
   g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H); g.fillStyle = UI.ink; g.font = F(600, 36, 'IBM Plex Sans Condensed'); g.fillText('Bedienpult', 26, 50);
   g.font = F(400, 20); g.fillStyle = UI.mut; g.fillText('Rohteil Ø50 · S235JR · Spannlänge 30 mm', 26, 78);
-  B(P, 'hilfe', 430, 12, 120, 70, 'Hilfe', HILFE ? 'Schild an' : 'Schild aus', HILFE); B(P, 'wp', 560, 12, 314, 70, 'Werkstück: ' + WPN[WP], 'antippen = wechseln');
+  B(P, 'tut:hilfe', 430, 12, 120, 70, 'Hilfe', 'Steuerung'); B(P, 'wp', 560, 12, 314, 70, 'Werkstück: ' + WPN[WP], 'antippen = wechseln');
   sec(P, 112, 'Werkzeug · Schnellwechselhalter');
   TOOLS.forEach((tt, k) => { const row = k < 4 ? 0 : 1, col = k < 4 ? k : k - 4, w = 205, x = 26 + col * (w + 8), y = 126 + row * 86; B(P, 'tool:' + k, x, y, w, 76, tt.id === 'B14' ? 'Bohrer Ø14' : tt.id + ' ' + tt.name.split(' ')[0], tt.id === 'B14' ? 'Reitstock' : tt.name.split(' ').slice(1).join(' ') || tt.sub.split(',')[0], S.tool === k); });
   g.fillStyle = UI.mut; g.font = F(400, 19); wrap(g, t.sub, 26 + 3 * 213 + 4, 236, 200, 24);
@@ -807,6 +808,7 @@ function drawPult() { drawSchnell(); const P = pult, g = P.x; P.btn = []; const 
 
 function recFor(st) { const t = TOOLS[st.tool]; const vm = (t.vc[0] + t.vc[1]) / 2; const n = vm * 1000 / (Math.PI * st.d); let s = NST[0]; for (const v of NST) if (v <= n * 1.05) s = v; return { t, n, s }; }
 function drawPlan() { const P = plan, g = P.x; P.btn = []; g.fillStyle = UI.bg; g.fillRect(0, 0, P.W, P.H);
+  if (SC && SC.Z.stufe === 'p') { planProfi(g); neuZeigen(P); return; }
   g.fillStyle = UI.ink; g.font = F(600, 34, 'IBM Plex Sans Condensed'); g.fillText(S.view === 'pruef' ? 'Prüfprotokoll' : 'Arbeitsplan', 26, 46);
   // Liste
   let y = 100; const cs = curStep();
@@ -814,7 +816,7 @@ function drawPlan() { const P = plan, g = P.x; P.btn = []; g.fillStyle = UI.bg; 
     STEPS.forEach((st, k) => { const done = stepDone[k], cur = k === cs; if (cur) { rr(g, 18, y - 30, P.W - 36, 40, 8); g.fillStyle = '#1c2a3c'; g.fill(); }
       g.font = F(600, 24); g.fillStyle = done ? UI.ok : cur ? UI.acc : UI.mut; g.fillText(done ? '✓' : cur ? '▶' : String(k + 1), 30, y); g.fillStyle = done ? UI.mut : UI.ink; g.font = F(cur ? 600 : 400, 23); g.fillText(st.t, 66, y);
       g.font = F(400, 19, 'IBM Plex Mono'); g.fillStyle = UI.mut; g.textAlign = 'right'; g.fillText(TOOLS[st.tool].id, P.W - 30, y); g.textAlign = 'left'; y += 38; });
-    drawAdvice(g, 470);
+    planUnten(g, 470);
   }
   neuZeigen(P); }
 function pruefRows() {
@@ -832,20 +834,21 @@ function pruefRows() {
     ['M30×1,5 Kern-Ø d3', 28.16, (s => s.ok ? 2 * s.mx : NaN)(thrStat(tipO, -20, -0.5, false)), 0.12], ['M16×2 Nenn-Ø D', 16.0, (s => s.ok ? 2 * s.mn : NaN)(thrStat(tipI, -21.5, -6.5, true)), 0.15]];
 }
 function drawPruef(g, y0) { const P = plan; let y = y0 - 10; tag(g, 30, y, 'MESSUNG IN DER SIMULATION', UI.warn); y += 34;
-  const rows = pruefRows();
+  const rows = pruefRows(), zeig = !SC || SC.abgegeben();
   g.font = F(400, 18, 'IBM Plex Mono'); g.fillStyle = UI.mut; g.fillText('Merkmal                 Soll      Ist     ±', 30, y); y += 26;
   for (const [n, s, v, tol] of rows) { const ok = isFinite(v) && Math.abs(v - s) <= tol + 1e-6; g.fillStyle = UI.ink; g.font = F(400, 19, 'IBM Plex Mono');
-    g.fillText(n.padEnd(22, ' '), 30, y); g.fillText(fmt(s, 2).padStart(7), 300, y); g.fillStyle = isFinite(v) ? (ok ? UI.ok : UI.bad) : UI.mut; g.fillText(isFinite(v) ? fmt(v, 2).padStart(7) : '   –   ', 400, y);
-    g.fillStyle = UI.mut; g.fillText(fmt(tol, 2), 510, y); g.fillStyle = ok ? UI.ok : UI.bad; g.fillText(ok ? '✓' : '✗', 590, y); y += 25; }
+    g.fillText(n.padEnd(22, ' '), 30, y); g.fillText(fmt(s, 2).padStart(7), 300, y); g.fillStyle = zeig && isFinite(v) ? (ok ? UI.ok : UI.bad) : UI.mut; g.fillText(zeig && isFinite(v) ? fmt(v, 2).padStart(7) : '   ?   ', 400, y);
+    g.fillStyle = UI.mut; g.fillText(fmt(tol, 2), 510, y); if (zeig) { g.fillStyle = ok ? UI.ok : UI.bad; g.fillText(ok ? '✓' : '✗', 590, y); } y += 25; }
+  if (!zeig) { g.fillStyle = UI.acc; g.font = F(500, 19); g.fillText('Miss selbst mit dem Messschieber. Ist-Maße siehst du nach der Abgabe.', 30, y); }
   if (ruined) { g.fillStyle = UI.bad; g.fillText('Ausschuss: siehe Fehlermeldungen im Protokoll.', 30, y); }
   // Ablauf (Baustein „Ablauf“): Zeit, Fehler, Hinweise je Schritt
   const sm = ABL.summe(), io = rows.filter(([n, s2, v, tol]) => isFinite(v) && Math.abs(v - s2) <= tol + 1e-6).length; y = 470;
-  g.font = F(600, 22, 'IBM Plex Sans Condensed'); g.fillStyle = UI.ink; g.fillText(`Zeit ${ABL.mmss(ABL.dauer())}  ·  Schritte ${sm.erledigt}/${STEPS.length}  ·  Merkmale i. O. ${io}/${rows.length}  ·  Fehler ${sm.fehler}  ·  Hinweise ${sm.hinweise}`, 30, y); y += 34;
+  g.font = F(600, 22, 'IBM Plex Sans Condensed'); g.fillStyle = UI.ink; g.fillText(`Zeit ${ABL.mmss(ABL.dauer())}  ·  Schritte ${sm.erledigt}/${STEPS.length}  ${zeig ? `·  Merkmale i. O. ${io}/${rows.length}  ` : ''}·  Fehler ${sm.fehler}  ·  Hinweise ${sm.hinweise}`, 30, y); y += 34;
   const col = (t, x, al = 'left') => { g.textAlign = al; g.fillText(t, x, y); g.textAlign = 'left'; };
   g.font = F(400, 17); g.fillStyle = UI.mut; col('Nr', 30); col('Schritt', 70); col('Zeit', 800, 'right'); col('Fehler', 890, 'right'); col('Hinweise', 975, 'right'); y += 24;
   STEPS.forEach((st, k) => { const a = ABL.st[k], d = a.t1 != null && a.t0 != null ? a.t1 - a.t0 : null; g.font = F(400, 18); g.fillStyle = a.done ? UI.ok : UI.mut; col(a.done ? '✓' : String(k + 1), 30);
     g.fillStyle = a.done ? UI.ink : UI.mut; col(st.t, 70); col(ABL.mmss(d), 800, 'right'); g.fillStyle = a.fehler ? UI.bad : UI.mut; col(String(a.fehler), 890, 'right'); g.fillStyle = UI.mut; col(String(a.hinweise), 975, 'right'); y += 23; });
-  B(P, 'save', P.W - 250, 10, 230, 54, 'Protokoll speichern'); }
+  B(P, 'tut:abgeben', P.W - 250, 10, 230, 54, 'Arbeit abgeben'); }
 
 // ---------- Technische Zeichnung (angepinnt, rechts) ----------
 function drawTech() { const P = tech, g = P.x; P.btn = [];
@@ -933,7 +936,7 @@ function drawGrenz() { const P = grenz, g = P.x, t = TOOLS[S.tool], w = grenzWer
   if (t.kind === 'thrO' || t.kind === 'thrI') { g.fillStyle = UI.ink; g.font = F(500, 26); g.fillText('Gewinde: Zustellung max. 0,3 mm je Schnitt', 24, 120); }
   else { bar(92, 'Schnitttiefe ap', w.ap, t.apMax, 'mm', 1); bar(168, 'Vorschub f', w.f, fMax(t), 'mm', 2); bar(244, 'Spanquerschnitt A', w.A, t.Amax, 'mm²', 2); }
   g.fillStyle = UI.mut; g.font = F(400, 19); g.fillText('Richt-/Demowerte für S235JR, nicht für die echte Maschine', 24, 312);
-  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v2.6 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
+  g.fillStyle = UI.acc; g.font = F(600, 22); g.fillText('v3.3 · Eingabe: ' + eingabe(), 24, 345); neuZeigen(P); }
 let lastG = '';
 function grenzTick() { const w = grenzWerte(), t = TOOLS[S.tool], fm = fMax(t), key = [S.tool, w.ap.toFixed(1), w.A.toFixed(2), w.f.toFixed(2), eingabe()].join(); if (key !== lastG) { lastG = key; drawGrenz(); }
   if (fm && w.f > fm * 1.15 && T - (S._fw || 0) > 5) { S._fw = T; say(`Vorschub zu groß: ${fmt(w.f, 2)} mm je Umdrehung (max. ${fmt(fm, 2)} bei ${t.name}). Langsamer kurbeln.`, 1, 4); hapt = [0.8, 0.8]; } }
@@ -988,8 +991,8 @@ function drawAdvice(g, y0) { const P = plan; g.save(); g.translate(0, y0); g.str
 // =====================================================================
 const rc = new THREE.Raycaster(); const ndc = new THREE.Vector2();
 const KNOBP = { name: 'knob', btn: [] };
-function hitPanel(o, d) { rc.set(o, d); let best = null; for (const P of panels) { if (!P.m.visible) continue; const h = rc.intersectObject(P.m)[0]; if (h && (!best || h.distance < best.h.distance)) best = { P, h }; }
-  { let kd = 0.06; const m = new THREE.Vector3(); for (const K of KNOBS) { K.g0.getWorldPosition(m); m.z += 0.035; const d = rc.ray.distanceToPoint(m), l = m.distanceTo(rc.ray.origin); if (d < kd && (!best || best.K || l < best.h.distance + 0.1)) { kd = d; best = { P: KNOBP, h: { distance: l }, b: { id: 'knob:' + K.key }, K }; } } }
+function hitPanel(o, d) { rc.set(o, d); let best = null; for (const P of panels) { if (!P.m.visible || (SC && SC.blockiert() && P.name !== 'tut')) continue; const h = rc.intersectObject(P.m)[0]; if (h && (!best || h.distance < best.h.distance)) best = { P, h }; }
+  if (!(SC && SC.blockiert())) { let kd = 0.06; const m = new THREE.Vector3(); for (const K of KNOBS) { K.g0.getWorldPosition(m); m.z += 0.035; const d = rc.ray.distanceToPoint(m), l = m.distanceTo(rc.ray.origin); if (d < kd && (!best || best.K || l < best.h.distance + 0.1)) { kd = d; best = { P: KNOBP, h: { distance: l }, b: { id: 'knob:' + K.key }, K }; } } }
   if (best && best.K) return best;
   if (!best) return null; const px = best.h.uv.x * best.P.W, py = (1 - best.h.uv.y) * best.P.H; best.b = best.P.btn.find(b => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) || null; return best; }
 let hovered = null;
@@ -999,7 +1002,7 @@ function mray(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHe
 let downAt = null;
 renderer.domElement.addEventListener('pointermove', e => { if (renderer.xr.isPresenting) return; setHover(hitPanel(...mray(e))); });
 renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; initAudio(); });
-renderer.domElement.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; const r = hitPanel(...mray(e)); if (r && r.b) press(r.K ? r.b.id + ':' + (e.shiftKey ? -1 : 1) : r.b.id); });
+renderer.domElement.addEventListener('pointerup', e => { if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; const r = hitPanel(...mray(e)); if (r && r.b) press(r.K ? r.b.id + ':' + (e.shiftKey ? -1 : 1) : r.b.id); else if (SC) SC.strahl(...mray(e), false); });
 const keys = {};
 addEventListener('keydown', e => { keys[e.code] = true; initAudio(); if (e.code === 'Space') { press('spin'); e.preventDefault(); } if (e.code === 'KeyF') press('feed'); if (e.code === 'KeyL') press('lock'); if (e.code === 'KeyO') press('ober'); if (e.code === 'KeyZ' || e.code === 'KeyY') press('z0'); if (e.code === 'KeyX') press('x0'); if (e.code.startsWith('Arrow')) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1016,7 +1019,7 @@ async function checkVR() { const no = t => { vrBtn.disabled = true; vrBtn.textCo
 let xrSession = null;
 async function beginXR(s) { xrSession = s; renderer.xr.setFramebufferScaleFactor(Q.get('scharf') === '0' ? 1.0 : 1.15); await renderer.xr.setSession(s); controls.enabled = false; vrBtn.textContent = 'VR beenden'; camera.position.set(0, 0, 0);
   try { if (s.supportedFrameRates && [...s.supportedFrameRates].includes(72)) s.updateTargetFrameRate(72); /* 72 Hz stabil statt 90 Hz mit Aussetzern */ } catch (e) {}
-  s.addEventListener('end', () => { xrSession = null; vrBtn.textContent = 'VR starten'; controls.enabled = true; camera.position.set(0.02, 1.52, 0.5); controls.update(); }); }
+  s.addEventListener('end', () => { if (SC) SC.abbruch(); xrSession = null; vrBtn.textContent = 'VR starten'; controls.enabled = true; camera.position.set(0.02, 1.52, 0.5); controls.update(); }); }
 // Quest-App (APK, immersiver Modus): wartet im Ladebildschirm auf eine VR-Sitzung, daher sofort beim Start verlangen.
 // Im normalen Browser lehnt dieser Aufruf ohne Berührung ab, das ist unschädlich. offerSession zeigt danach auf der Quest einen VR-Knopf an.
 let earlyTried = false;
@@ -1031,7 +1034,7 @@ for (let k = 0; k < 2; k++) { const c = renderer.xr.getController(k); rig.add(c)
   const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.6 })); line.scale.z = 1.5; c.add(line); c.userData.line = line;
   c.addEventListener('connected', e => { c.userData.hand = e.data.handedness; c.userData.istHand = !!e.data.hand; c.userData.gp = e.data.gamepad; c.userData.prev = []; });
   c.addEventListener('disconnected', () => { c.userData.gp = null; });
-  c.addEventListener('selectstart', () => { initAudio(); if (c.userData.istHand && handNah(c)) return; if (MESS && MESS.K.halter === ctrl.indexOf(c)) return; const r = hitPanel(...cray(c)); const gp = c.userData.gp; if (r && r.b) press(r.K ? r.b.id + ':' + (gp && gp.buttons[1] && gp.buttons[1].pressed ? -1 : 1) : r.b.id); });
+  c.addEventListener('selectstart', () => { initAudio(); if (c.userData.istHand && handNah(c)) return; if (MESS && MESS.K.halter === ctrl.indexOf(c)) return; const r = hitPanel(...cray(c)); const gp = c.userData.gp; if (r && r.b) press(r.K ? r.b.id + ':' + (gp && gp.buttons[1] && gp.buttons[1].pressed ? -1 : 1) : r.b.id); else if (SC && !SC.haelt(ctrl.indexOf(c))) SC.strahl(...cray(c), c.userData.istHand); });
   ctrl.push(c); }
 function cray(c) { m4.identity().extractRotation(c.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(c.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(m4)]; }
 function stickCrank(c) { const gp = c.userData.gp; const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0; if (Math.hypot(ax, ay) < 0.55) { c.userData.pa = null; return 0; }
@@ -1294,6 +1297,7 @@ function handInput(dt) { handPflege(); handDt = dt; scene.updateMatrixWorld();
   for (const a of hands) { const c = ctrl[a.id]; if (!a.ok || !c) continue; const z = c.userData.istHand ? anvisiert(...cray(c)) : null;
     if (z) merk[a.id] = { it: z, t: T }; a.ziel = merk[a.id] && T - merk[a.id].t < 0.8 ? merk[a.id].it : null; }
   if (MESS) { for (const a of hands) MESS.handStand[a.id] = a; const h = MESS.K.halter; if (h != null && MESS.K.hand) hands.forEach((a, n) => { if (a.id === h) hands[n] = { id: h, ok: false }; }); }
+  if (SC) hands.forEach((a, n) => { if (SC.haelt(a.id) || (a.ok && a.palm && SC.greifbar(a.palm))) hands[n] = { id: a.id, ok: false }; });
   HG.step(hands, dt); hands.forEach(a => a.ok && !a.faust && poke(a));
   // Hellblau nur, wenn man gerade zugreifen kann (Hand in der Nähe oder anvisiert), kräftiger beim Halten
   const ziele = new Set(ctrl.filter(c => c.userData.hand !== undefined).map(c => anvisiert(...cray(c))).filter(Boolean));
@@ -1393,7 +1397,7 @@ function audio(dt = 1 / 60) { if (!AC || !SND) return; tonFx(dt); const S2 = SND
 // =====================================================================
 // SCHLEIFE
 // =====================================================================
-var MESS; const clock = new THREE.Clock(); let rebuildT = 0, uiT = 0, wB = 0, wP = 0, wO = 0, wT = 0;
+var MESS; var SC; const clock = new THREE.Clock(); let rebuildT = 0, uiT = 0, wB = 0, wP = 0, wO = 0, wT = 0;
 const tmp = new THREE.Vector3();
 function update(dt, cr) {
   T += dt; const t = TOOLS[S.tool]; S.cutting = Math.max(0, S.cutting - dt);
@@ -1434,6 +1438,7 @@ function update(dt, cr) {
   // Werkstück neu aufbauen (gedrosselt)
   rebuildT -= dt; if (partDirty && rebuildT <= 0) { buildPart(); rebuildT = 0.08; }
   if (MESS) { MESS.schieberTick(dt); }
+  if (SC) SC.tick(dt);
   uiT -= dt; if (uiT <= 0) { uiT = 0.12; grenzTick(); if (bedienung() !== bedZuletzt) drawPult();
     // Tafeln nur neu zeichnen (= Textur hochladen), wenn sich etwas geändert hat. Das Hochladen großer Texturen 10×/s kostete auf der Quest Bilder.
     const r2 = v => Math.round(v * 100); const kD = [r2(S.zc), r2(S.xc), r2(S.zp), r2(S.s), S.tool, S.oz, S.ox, nNow(), S.spin, S.feed, S.lock, S.feedDir, S.alpha, S.ober, msg.t, T < msg.until, S.cutting > 0 ? Math.round(S.fHand * 1000) : 0].join();
@@ -1468,6 +1473,418 @@ function demo(kind) {
     if (upto >= 0) { cutO[i] = cutO[i] || (z > -1 ? 1 : 0); } }
   partDirty = true; STEPS.forEach((st, k) => stepDone[k] = st.chk()); ABL.sync(stepDone);
 }
+// ---------- Niveaustufen im Arbeitsplan (v3.3): Einsteiger geführt · Fortgeschritten Tipp auf Abruf · Profi nur Zeichnung ----------
+var tippBis = 0;
+function jetztText() {   // der nächste Handgriff, aus dem Zustand der Maschine abgeleitet
+  const k = curStep(); if (k >= STEPS.length) return 'Alle Schritte erledigt. Spindel aus, nachmessen, dann „Prüfen“ → „Arbeit abgeben“.';
+  const st = STEPS[k], r = recFor(st), gewinde = st.tool === 3 || st.tool === 5;
+  if (SC && SC.fehlt().length && !S.spin) return 'Mach zuerst die Maschine sicher (Sicherheitscheck), dann Spindel EIN.';
+  if (S.tool !== st.tool) return `Wähle am Pult das Werkzeug ${TOOLS[st.tool].id} ${TOOLS[st.tool].name}.`;
+  if (gewinde ? nSet() > 200 : nSet() !== r.s) return `Stelle bei stehender Spindel am Getriebe ${gewinde ? '80 bis 160' : r.s} /min ein${gewinde ? '' : ' (' + speedCode(r.s) + ')'}.`;
+  if (!S.spin) return 'Schalte die Spindel ein. Zum Messen wieder ausschalten.';
+  if (TOOLS[st.tool].kind === 'drill') return 'Kurble die Pinole am Reitstock langsam ins Werkstück.';
+  if (gewinde) return 'Schlossmutter ZU, im Freistich wieder AUF. Je Schnitt nur wenig zustellen.';
+  if (/Plandrehen/.test(st.t)) return 'Stell mit dem Bettschlitten auf Z 0 und kurble den Planschlitten langsam zur Mitte.';
+  if (/Kegel/.test(st.t)) return 'Schwenke den Oberschlitten auf 5,71° und kurble am oberen Handrad gleichmäßig.';
+  if (/Einstech/.test(st.t)) return 'Fahr mit dem Bettschlitten an die Stelle und stich mit dem Planschlitten langsam ein.';
+  return 'Stell mit dem Planschlitten zu und kurble den Bettschlitten zum Futter. Danach messen.';
+}
+function planUnten(g, y0) {
+  const stufe = SC ? SC.Z.stufe : 'e';
+  if (stufe === 'f' && T >= tippBis) { if (curStep() < STEPS.length) B(plan, 'tut:tipp', 300, y0 + 90, 400, 80, 'Tipp zum Schritt', 'Werte und nächster Handgriff'); return; }
+  drawAdvice(g, y0);
+  if (curStep() >= STEPS.length) return;
+  g.font = F(700, 23); g.fillStyle = UI.ok; g.fillText('JETZT:', 26, y0 + 238); g.fillStyle = UI.ink; g.font = F(500, 23); wrap(g, jetztText(), 118, y0 + 238, plan.W - 140, 30);
+}
+function planProfi(g) {
+  g.fillStyle = UI.ink; g.font = F(600, 40, 'IBM Plex Sans Condensed'); g.fillText('Profi', 26, 60);
+  g.font = F(500, 32); wrap(g, 'Hier gibt es keinen Arbeitsplan. Fertige das Teil nach der technischen Zeichnung.', 26, 160, plan.W - 60, 46);
+  B(plan, 'tut:abgeben', 250, 420, 500, 110, 'Arbeit abgeben', 'wenn dein Teil fertig ist');
+}
+// ---------- Startfenster "Tutorial", Niveaustufen und Sicherheitscheck (v3.3, MODELL) ----------
+SC = (() => {
+  const AUS = Q.has('demo') || Q.get('tut') === '0';           // Testschalter: ohne Fenster, alles erledigt
+  const STUFE = { e: 'Einsteiger', f: 'Fortgeschritten', p: 'Profi' };
+  const Z = { stufe: 'e', seite: 0, modus: null, check: 'offen', ereignisse: [],
+    brille: AUS, handschuhe: false, fest: AUS, key: AUS ? 'halter' : 'futter', haube: AUS ? 0 : 1.6, dreh: 0 };
+  const zeit = () => new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const merke = text => Z.ereignisse.push(`${zeit()} ${text}`);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // ---- Gegenstände (Licht steckt im MatCap, keine Lampen nötig) ----
+  const mat = (color, o = {}) => new THREE.MeshMatcapMaterial({ matcap: MC.lack, color, toneMapped: false, ...o });
+  const stahl = new THREE.MeshMatcapMaterial({ matcap: MC.chrome, toneMapped: false });
+  const rot = mat(0xd9372c), schwarz = mat(0x30343a), gelb = mat(0xf2c200), leder = mat(0xd08a2e), stulpe = mat(0x3566b8);
+  const teil = (p, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); p.add(o); return o; };
+  const kasten = (p, m, w, h, d, x, y, z, ...r) => teil(p, new THREE.BoxGeometry(w, h, d), m, x, y, z, ...r);
+  const stab = (p, m, r, l, x, y, z, ...rr_) => teil(p, new THREE.CylinderGeometry(r, r, l, 16), m, x, y, z, ...rr_);
+  function schild(w, h, pxW, pxH, zeilen, o = {}) {
+    const c = document.createElement('canvas'); c.width = pxW; c.height = pxH; const g = c.getContext('2d');
+    g.fillStyle = o.bg || '#14181f'; g.fillRect(0, 0, pxW, pxH); if (o.rand) { g.strokeStyle = o.rand; g.lineWidth = 14; g.strokeRect(7, 7, pxW - 14, pxH - 14); }
+    g.fillStyle = o.fg || '#e8edf4'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    zeilen.forEach((t, i) => { let s = o.s || 40; do { g.font = F(600, s--, 'IBM Plex Sans Condensed'); } while (g.measureText(t).width > pxW - 30); g.fillText(t, pxW / 2, pxH * (i + 0.5) / zeilen.length); });
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false }));
+  }
+  // Ablagetisch rechts, unter der technischen Zeichnung, zum Platz des Schülers gedreht
+  const ablage = new THREE.Group(); ablage.position.set(1.24, 1.03, -0.01); ablage.rotation.y = Math.atan2(-1.24, 0.06); scene.add(ablage); ablage.updateMatrixWorld(true);
+  kasten(ablage, mat(0x9a7650), 0.50, 0.025, 0.24, 0, 0, 0);
+  for (const x of [-0.22, 0.22]) kasten(ablage, schwarz, 0.03, 1.02, 0.03, x, -0.52, -0.07);
+  const psa = schild(0.50, 0.07, 1000, 140, ['Haare zusammenbinden · enge Ärmel · kein Schmuck'], { bg: '#1f5fa8', fg: '#ffffff', s: 46 }); psa.position.set(0, -0.05, 0.125); ablage.add(psa);
+  const name = (t, x) => { const s = schild(0.14, 0.03, 420, 90, [t], { s: 44 }); s.position.set(x, 0.016, 0.09); s.rotation.x = -1.2; ablage.add(s); };
+  name('Schutzbrille', -0.16); name('Handschuhe', 0); name('Schlüsselhalter', 0.16);
+  const auf_tisch = (x, y, z) => ablage.localToWorld(V(x, y, z));
+
+  const brille = new THREE.Group();
+  { const glas = mat(0x9fd4f2, { transparent: true, opacity: 0.45, depthWrite: false });
+    for (const s of [-1, 1]) { teil(brille, new THREE.CircleGeometry(0.028, 24), glas, s * 0.034, 0, 0.001); teil(brille, new THREE.TorusGeometry(0.029, 0.0045, 8, 28), schwarz, s * 0.034, 0, 0);
+      kasten(brille, schwarz, 0.005, 0.006, 0.10, s * 0.066, 0.004, -0.05); }
+    kasten(brille, schwarz, 0.014, 0.005, 0.005, 0, 0.008, 0); }
+  const handschuhe = new THREE.Group();
+  for (const s of [-1, 1]) { const h = new THREE.Group(); h.position.set(s * 0.033, 0, 0); h.rotation.y = -s * 0.12; handschuhe.add(h);
+    kasten(h, leder, 0.052, 0.022, 0.062, 0, 0, 0); kasten(h, stulpe, 0.056, 0.026, 0.03, 0, 0, 0.044);
+    for (let i = 0; i < 4; i++) stab(h, leder, 0.0062, 0.045 - Math.abs(i - 1.5) * 0.005, -0.0195 + i * 0.013, 0, -0.05, Math.PI / 2);
+    stab(h, leder, 0.007, 0.035, -s * 0.033, 0, -0.005, Math.PI / 2, 0, s * 0.7); }
+  const key = new THREE.Group();   // Ursprung = Vierkant im Futter, Schaft zeigt nach +Y
+  kasten(key, stahl, 0.014, 0.03, 0.014, 0, 0.012, 0); stab(key, stahl, 0.011, 0.085, 0, 0.065, 0); stab(key, stahl, 0.008, 0.15, 0, 0.112, 0, 0, 0, Math.PI / 2);
+  for (const s of [-1, 1]) stab(key, rot, 0.0125, 0.04, s * 0.062, 0.112, 0, 0, 0, Math.PI / 2);
+  const haube = new THREE.Group(); haube.position.set(-0.16, AXY, AXZ); scene.add(haube);
+  { const gg = new THREE.CylinderGeometry(0.135, 0.135, 0.17, 40, 1, true, 0, Math.PI * 0.75); gg.rotateZ(Math.PI / 2);
+    const h = teil(haube, gg, mat(0xdfe9f2, { transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false })); h.renderOrder = 2;
+    for (const x of [-0.085, 0.085]) teil(haube, new THREE.TorusGeometry(0.135, 0.004, 6, 40, Math.PI * 0.75), schwarz, x, 0, 0, 0, -Math.PI / 2, 0); }
+  const griffH = new THREE.Group(); griffH.position.set(0, 0, 0.135); haube.add(griffH); stab(griffH, gelb, 0.011, 0.19, 0, 0, 0.008, 0, 0, Math.PI / 2);
+  scene.add(brille, handschuhe, key);
+  const HEIM = { brille: [auf_tisch(-0.16, 0.045, 0.01), ablage.quaternion.clone()], handschuhe: [auf_tisch(0, 0.025, -0.02), ablage.quaternion.clone()], halter: [auf_tisch(0.16, 0.03, -0.02), ablage.quaternion.clone()],
+    futter: [V(-0.14, AXY + 0.057, AXZ + 0.057), new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 4)] };
+  stab(ablage, schwarz, 0.022, 0.035, 0.16, 0.028, -0.02);   // Halter für den Schlüssel
+  const heim = (o, k) => { o.position.copy(HEIM[k][0]); o.quaternion.copy(HEIM[k][1]); };
+  heim(brille, 'brille'); heim(handschuhe, 'handschuhe'); heim(key, Z.key);
+  // Zeiger: pulsierender Ring am nächsten Schritt (nur Einsteiger)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.006, 8, 40), new THREE.MeshBasicMaterial({ color: 0x3d8bff, transparent: true, opacity: 0.85, depthTest: false })); ring.renderOrder = 5; ring.visible = false; scene.add(ring);
+
+  // ---- Brillenrand und Abdunkeln (hängen an der Kamera) ----
+  const rahmen = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = c.getContext('2d'); g.fillStyle = 'rgba(20,24,30,.85)'; g.fillRect(0, 0, 512, 384); g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.ellipse(148, 192, 140, 150, 0, 0, TAU); g.ellipse(364, 192, 140, 150, 0, 0, TAU); g.fill();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false })); m.position.z = -0.3; m.renderOrder = 890; m.visible = false; camera.add(m); return m; })();
+  let rahmenT = 0;
+  const dunkel = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 16), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); dunkel.renderOrder = 900; dunkel.visible = false; camera.add(dunkel);
+
+  // ---------- Feedback: Hinweise je Stufe, Selbsteinschätzung, 7 Sterne, Protokolle (MODELL) ----------
+  // Sterne-Verteilung (Vorschlag, hier ändern): Sicherheit 2 · Maßhaltigkeit 3 · Arbeitsweise 2
+  const URTEIL = ['Gut', 'Nacharbeit', 'Ausschuss'];
+  const ABHILFE = [[/^CRASH.*(Futter|Futterbacken)/, 'Schlitten vom Futter wegkurbeln.'], [/^CRASH! Halter/, 'Zurückkurbeln und den Weg vorher prüfen.'], [/^CRASH.*volle Material/, 'Von außen mit kleiner Zustellung anfahren.'],
+    [/^Zu viel Zustellung|^Schnitttiefe zu groß/, 'In mehreren Schnitten arbeiten.'], [/^Zustellung zu groß/, 'Höchstens 0,3 mm je Schnitt.'], [/zu hoch für/, 'Kleinere Drehzahl am Getriebe wählen.'], [/sehr niedrig/, 'Höhere Drehzahl wählen.'],
+    [/^Zu viel abgenommen/, 'Beim nächsten Teil vorher messen.'], [/^Falsche Steigung/, 'Knöpfe nach der Gewindetabelle stellen.'], [/gewinde zu tief|^Gewinde zu tief/i, 'Je Schnitt weniger zustellen und nachmessen.'], [/^Halt!/, 'Erst Spindel stoppen.']];
+  const CRASH = /^CRASH|^Gewindemeißel fährt/, SCHNITT = /Zustellung|Span zu dick|Schnitttiefe|Vorschub zu groß|vc ≈|Steigung|Ausschuss|Getriebe nur bei stehender/;
+  const zaehl = { crash: 0, unfall: 0, schnitt: 0, handschuhe: false };
+  let abgegeben = false, merkStand = 0, letzte = [], autoT = 0, autoWar = false, ergebnis = null;
+  const ton = gut => { if (gut) { klick(880); setTimeout(() => klick(1320), 110); } else { klick(196); setTimeout(() => klick(165), 120); } };
+  // jede Meldung der Maschine läuft hier durch: zählen, Ton, Text je Stufe (ins Protokoll geht immer der volle Text)
+  function meldung(t, lvl) {
+    if (/^Schritt \d+ erledigt/.test(t)) { ton(true); return t; }
+    if (!lvl) return t;
+    const crash = CRASH.test(t), schnitt = SCHNITT.test(t);
+    if (crash) zaehl.crash++; else if (schnitt) zaehl.schnitt++;
+    if (lvl === 2 && !crash) ton(false);
+    if (!crash && !schnitt) return t;                          // Bedienhinweise bekommt jede Stufe
+    if (Z.stufe === 'p') return '';                            // Profi: nur Klang, Grund steht in der Auswertung
+    const saetze = t.split(/(?<=[.!]) (?=[A-ZÄÖÜ])/), kurz = saetze[0].length < 8 && saetze[1] ? saetze[0] + ' ' + saetze[1] : saetze[0];
+    if (Z.stufe === 'f') return kurz;                          // nur die Ursache
+    const h = ABHILFE.find(([r]) => r.test(t)); return h && !t.includes(h[1]) ? `${t} ${h[1]}` : t;
+  }
+  // Urteil über das Werkstück aus den Prüfwerten
+  function pruefe() {
+    const rows = pruefRows(), ok = ([, s, v, tol]) => isFinite(v) && Math.abs(v - s) <= tol + 1e-6;
+    const innen = n => /Bohrung|Senkung|M16/.test(n);
+    const aus = ruined || rows.some(r => { const [n, s, v, tol] = r; if (!isFinite(v) || ok(r)) return false; if (/^Ø|Kegel|M\d/.test(n)) return innen(n) ? v > s + tol : v < s - tol; return /Planfläche/.test(n) && v < s - tol; });
+    return { rows, io: rows.filter(ok).length, urteil: aus ? 'Ausschuss' : rows.every(ok) ? 'Gut' : 'Nacharbeit' };
+  }
+  function werte(selbst) {
+    const P_ = pruefe(), sm = ABL.summe(), gearbeitet = sm.erledigt > 0, q = P_.io / P_.rows.length;
+    const sicher = [Z.check === 'bestanden' && !zaehl.handschuhe, gearbeitet && !zaehl.crash && !zaehl.unfall];
+    const mass = !gearbeitet ? 0 : q >= 0.999 ? 3 : q >= 2 / 3 ? 2 : q >= 1 / 3 ? 1 : 0;
+    const arbeit = [gearbeitet && !zaehl.schnitt, gearbeitet && selbst === P_.urteil];
+    const s = { sicher: sicher.filter(Boolean).length, mass, arbeit: arbeit.filter(Boolean).length };
+    const lob = s.sicher === 2 ? 'Du hast sicher gearbeitet.' : mass === 3 ? 'Alle Maße passen.' : arbeit[0] ? 'Drehzahl und Zustellung haben gepasst.' : arbeit[1] ? 'Du hast dein Teil richtig eingeschätzt.' : gearbeitet ? 'Du bist drangeblieben und hast Schritte geschafft.' : 'Du hast die Maschine kennengelernt.';
+    const tipp = zaehl.unfall || zaehl.crash ? 'Sicherheit zuerst: Weg und Schutz prüfen, bevor du kurbelst oder einschaltest.' : !sicher[0] ? 'Mach vor dem Einschalten den Sicherheitscheck, ohne Handschuhe.' : !gearbeitet ? 'Beginne mit Schritt 1 im Arbeitsplan.' : mass < 3 ? 'Miss vor dem letzten Schnitt mit dem Messschieber nach.' : zaehl.schnitt ? 'Stell weniger zu und prüfe die Drehzahl.' : !arbeit[1] ? 'Vergleiche jedes Maß mit der Zeichnung, bevor du urteilst.' : 'Stark! Probier die nächste Stufe oder das andere Werkstück.';
+    return { sterne: s.sicher + s.mass + s.arbeit, ...s, selbst, urteil: P_.urteil, io: P_.io, merkmale: P_.rows.length, lob, tipp, rows: P_.rows };
+  }
+  function sichern(selbst, abbruch) {
+    const f = werte(selbst), pr = ABL.protokoll(f.rows.map(([name, soll, ist, tol]) => ({ name, soll, ist, tol, einheit: 'mm' })));
+    letzte = f.rows; merkStand = Z.ereignisse.length; delete f.rows; if (abbruch) f.abbruch = true; pr.sicherheit = protokoll(); pr.feedback = f; ABL.speichern(pr); updProtBtn(); abgegeben = true; return { ...f, dauer: pr.dauer_s };
+  }
+  const gearbeitet = () => ABL.summe().erledigt > 0 || Z.ereignisse.length > merkStand;
+  function abbruch() { if (!abgegeben && gearbeitet()) sichern(null, true); }
+  addEventListener('pagehide', abbruch);
+  const sterne = n => '★'.repeat(n) + '☆'.repeat(7 - n);
+  function zeichneFeedback(P, g) {
+    if (Z.modus === 'selbst') {
+      kopf(g, P, 'Wie gut ist dein Werkstück?'); text(g, [['Miss mit dem Messschieber nach (Spindel steht). Vergleiche mit der Zeichnung und urteile selbst.'], ['Gut: alle Maße passen. Nacharbeit: es kann noch abgedreht werden. Ausschuss: es ist zu viel weg.', UI.mut]], 190);
+      URTEIL.forEach((u, i) => B(P, 'tut:urteil:' + u, 130 + i * 318, 520, 304, 110, u));
+      B(P, 'tut:messen', 370, 700, 460, 90, 'Erst noch messen', 'zurück an die Maschine');
+    } else if (Z.modus === 'ergebnis') {
+      const f = ergebnis; kopf(g, P, 'Auswertung');
+      g.textAlign = 'center'; g.fillStyle = '#d99a00'; g.font = F(700, 96); g.fillText(sterne(f.sterne), 600, 225); g.fillStyle = UI.ink; g.font = F(600, 36); g.fillText(`${f.sterne} von 7 Sternen · Zeit ${ABL.mmss(f.dauer)} (zählt nicht)`, 600, 285); g.textAlign = 'left';
+      [['Sicherheit', f.sicher, 2], ['Maßhaltigkeit', f.mass, 3], ['Arbeitsweise', f.arbeit, 2]].forEach(([n, v, max], i) => { const y = 355 + i * 52; g.fillStyle = UI.ink; g.font = F(500, 34); g.fillText(n, 130, y); g.fillStyle = '#d99a00'; g.fillText('★'.repeat(v) + '☆'.repeat(max - v), 420, y); });
+      g.font = F(400, 28); g.fillStyle = UI.mut; g.fillText(`${f.io} von ${f.merkmale} Maßen passen`, 640, 407);
+      wrap(g, f.selbst === f.urteil ? `Dein Urteil „${f.selbst}“ stimmt.` : `Dein Urteil: ${f.selbst}. Richtig: ${f.urteil}.`, 640, 459, 480, 32);
+      g.font = F(500, 32); g.fillStyle = UI.ok; let y = wrap(g, f.lob, 130, 540, 940, 40); g.fillStyle = UI.acc; wrap(g, 'Tipp: ' + f.tipp, 130, y + 12, 940, 40);
+      B(P, 'tut:masse', 880, 320, 240, 66, 'Maße ansehen');
+      B(P, 'tut:zurueck', 130, 710, 460, 90, 'Schließen'); B(P, 'tut:durchgang', 610, 710, 460, 90, 'Neuer Durchgang', 'alles von vorn', true);
+    } else if (Z.modus === 'masse') {
+      kopf(g, P, 'Deine Maße (mm)'); g.font = F(600, 26); g.fillStyle = UI.mut; ['Merkmal', 'Soll', 'Ist', '±'].forEach((t, i) => g.fillText(t, [130, 620, 790, 960][i], 150));
+      letzte.forEach(([n, s, v, tol], i) => { const y = 192 + i * 40, ok = isFinite(v) && Math.abs(v - s) <= tol + 1e-6; g.font = F(500, 28); g.fillStyle = UI.ink; g.fillText(n, 130, y); g.fillText(fmt(s, 2), 620, y); g.fillText(fmt(tol, 2), 960, y);
+        g.fillStyle = ok ? UI.ok : UI.bad; g.fillText((isFinite(v) ? fmt(v, 2) : '–') + (ok ? '  ✓' : '  ✗'), 790, y); });
+      B(P, 'tut:massezu', 370, 710, 460, 90, 'Zurück', null, true);
+    }
+  }
+  function neuerDurchgang() {
+    Object.assign(zaehl, { crash: 0, unfall: 0, schnitt: 0, handschuhe: false }); Z.ereignisse.length = 0; merkStand = 0; Z.check = 'offen'; Z.brille = false; brille.visible = true; heim(brille, 'brille'); Z.handschuhe = false; handschuhe.visible = true; heim(handschuhe, 'handschuhe');
+    abgegeben = false; autoWar = false; autoT = 0; Z.modus = null; window.__press('reset'); auf();
+  }
+  function abgeben() { S.spin = false; S.feed = false; S.lock = false; Z.modus = 'selbst'; if (S.view === 'pruef') { S.view = 'plan'; drawPlan(); } zeichneBox(); }
+  function feedbackTaste(v, w) {
+    if (v === 'abgeben') abgeben();
+    else if (v === 'messen' || v === 'zurueck') zu();
+    else if (v === 'urteil') { ergebnis = sichern(w, false); autoWar = true; ton(true); Z.modus = 'ergebnis'; }
+    else if (v === 'masse') Z.modus = 'masse';
+    else if (v === 'massezu') Z.modus = 'ergebnis';
+    else if (v === 'listezu') { Z.modus = listeVon; hinweisSenden = false; }
+    else if (v === 'durchgang') neuerDurchgang();
+    else return false;
+    return true;
+  }
+  // nach dem letzten Schritt von selbst zur Auswertung
+  function feedbackTick(dt) { if (abgegeben || autoWar || Z.modus || !ABL.fertig()) return; autoT += dt; if (autoT > 4) { autoWar = true; abgeben(); } }
+
+  // ---- Fenster (Stil wie das Schild "VR- WERKSTATT") ----
+  const UI = { bg: '#eef0f1', ink: '#1d2630', mut: '#55636f', acc: '#637d96', ok: '#2e7450', warn: '#8a5a00', bad: '#8a5a00', line: '#c3c8cd' };
+  const KOPF = s => `800 ${s}px "Sofia Sans Extra Condensed", "IBM Plex Sans Condensed", sans-serif`;
+  const logo = new Image(); logo.onload = () => zeichneBox(); logo.src = window.__A.logo;
+  document.fonts?.load(KOPF(60)).then(() => { zeichneBox(); listeAlt = ''; }).catch(() => {});
+  function tafel(g, P, a, b) { g.fillStyle = '#c3c8cd'; g.fillRect(0, 0, P.W, P.H); g.fillStyle = UI.bg; g.fillRect(a, a, P.W - 2 * a, P.H - 2 * a); g.lineWidth = 5; g.strokeStyle = UI.acc; g.strokeRect(b, b, P.W - 2 * b, P.H - 2 * b); }
+  // Taste im hellen Stil (überdeckt innerhalb dieses Bausteins die dunkle Standardtaste)
+  function B(P, id, x, y, w, h, l1, l2, on, dis) { const g = P.x; P.btn.push({ id, x, y, w, h });
+    rr(g, x, y, w, h, 8); g.fillStyle = on ? UI.acc : dis ? '#dfe2e5' : '#ffffff'; g.fill(); g.lineWidth = P.hover === id ? 7 : 3; g.strokeStyle = dis ? '#aab2ba' : P.hover === id ? '#1d2630' : UI.acc; g.stroke();
+    g.fillStyle = on ? '#ffffff' : dis ? '#8b949d' : UI.acc; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let z = 36; do { g.font = KOPF(z--); } while (g.measureText(l1).width > w - 14 && z > 16);
+    g.fillText(l1, x + w / 2, y + h / 2 - (l2 ? 13 : -2)); if (l2) { g.font = F(500, 19); g.fillStyle = on ? '#ffffff' : UI.mut; g.fillText(l2, x + w / 2, y + h / 2 + 19); }
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
+  const BOX = mkPanel('tut', 1.10, 0.77, 1200, 840, V(0, 1.45, -0.65), V(0, 1.55, 0.05));
+  const LISTE = mkPanel('check', 0.40, 0.34, 640, 544, V(0.38, 1.45, -0.48), V(0, 1.55, 0.05));
+  BOX.m.renderOrder = 1000; BOX.m.material.transparent = true; BOX.m.material.depthTest = false;
+  drawHilfe = function () { hilfe.btn = []; hilfe.m.visible = false; };   // altes Schild auf der Maschine entfällt (Uwe, 23.12.)
+
+  const kopf = (g, P, t, farbe) => { tafel(g, P, 12, 28);
+    if (logo.complete && logo.naturalWidth) { const w = 270, h = w * logo.naturalHeight / logo.naturalWidth; g.drawImage(logo, P.W - w - 60, 48, w, h); }
+    g.fillStyle = farbe || UI.acc; let z = 64; do { g.font = KOPF(z--); } while (g.measureText(t).width > 760); g.fillText(t, 70, 102); g.fillRect(70, 124, P.W - 140, 4); };
+  const text = (g, zeilen, y, x = 130, s = 36) => { for (const z of zeilen) { g.fillStyle = z[1] || UI.ink; g.font = F(500, s); y = wrap(g, z[0], x, y, 940, s + 10) + 24; } return y; };
+  // kleine Bilder für Seite 2 und 3
+  const ICON = {
+    hand(g, x, y) { g.fillStyle = '#e2b48f'; rr(g, x - 26, y - 8, 52, 54, 16); g.fill(); for (let i = 0; i < 4; i++) { rr(g, x - 26 + i * 13.5, y - 50 + Math.abs(i - 1.5) * 6, 11, 56, 5); g.fill(); } rr(g, x - 46, y + 2, 26, 14, 7); g.fill(); },
+    info(g, x, y) { g.fillStyle = UI.acc; g.beginPath(); g.arc(x, y, 46, 0, TAU); g.fill(); g.fillStyle = '#04121f'; g.fillRect(x - 6, y - 8, 12, 34); g.beginPath(); g.arc(x, y - 22, 8, 0, TAU); g.fill(); },
+    faust(g, x, y) { g.lineWidth = 8; g.strokeStyle = UI.acc; g.beginPath(); g.arc(x, y, 46, 0, TAU); g.stroke(); g.fillStyle = '#e2b48f'; rr(g, x + 20, y - 26, 52, 52, 18); g.fill(); },
+    kreis(g, x, y) { g.lineWidth = 8; g.strokeStyle = UI.acc; g.beginPath(); g.arc(x, y, 40, -0.3, 4.9); g.stroke(); g.fillStyle = UI.acc; g.beginPath(); g.moveTo(x + 8, y - 58); g.lineTo(x + 36, y - 38); g.lineTo(x + 4, y - 24); g.fill(); },
+    taste(g, x, y) { rr(g, x - 55, y - 32, 110, 64, 12); g.fillStyle = UI.acc; g.fill(); g.fillStyle = '#e2b48f'; rr(g, x - 12, y - 6, 26, 62, 13); g.fill(); },
+    notaus(g, x, y) { g.fillStyle = '#f2c200'; g.beginPath(); g.arc(x, y, 46, 0, TAU); g.fill(); g.fillStyle = UI.ink; rr(g, x - 20, y - 20, 40, 40, 6); g.fill(); },
+    schieber(g, x, y) { g.fillStyle = UI.acc; g.fillRect(x - 56, y - 26, 112, 18); g.fillRect(x - 56, y - 26, 14, 66); g.fillRect(x - 14, y - 26, 14, 66); g.fillStyle = '#23272e'; g.fillRect(x - 14, y - 32, 44, 32); } };
+  const SEITEN = ['Tutorial · Willkommen', 'Tutorial · Greifen und Kurbeln', 'Tutorial · Einschalten und Messen'];
+  function zeichneBox() {
+    const P = BOX, g = P.x; P.btn = []; P.m.visible = !!Z.modus && Z.modus !== 'flug'; if (!P.m.visible) return;
+    if (Z.modus === 'tut') {
+      kopf(g, P, SEITEN[Z.seite]); g.font = F(500, 28); g.fillStyle = UI.mut; g.textAlign = 'right'; g.fillText(`Seite ${Z.seite + 1} von 3`, 1070, 614); g.textAlign = 'left';
+      if (Z.seite === 0) {
+        [['hand', 'Du kannst alles mit den Händen oder mit den Controllern bedienen.'], ['info', 'Die Steuerung kannst du während des Drehens jederzeit am Pult über „Hilfe“ nachlesen.']]
+          .forEach(([ic, t], i) => { const y = 230 + i * 190; ICON[ic](g, 190, y); g.fillStyle = UI.ink; g.font = F(500, 42); wrap(g, t, 290, y - 8, 780, 54); }); }
+      if (Z.seite === 1) [['faust', 'Greifen: mit lockerer Faust um das Rad oder den Gegenstand. Controller: Greiftaste halten.'], ['kreis', 'Kurbeln: die Hand im Kreis drehen. Alternativ Stick am Controller (Umschalter am Pult).'], ['taste', 'Tasten: mit dem Zeigefinger antippen, oder mit dem Strahl zielen und klicken.']]
+        .forEach(([ic, t], i) => { const y = 210 + i * 140; ICON[ic](g, 190, y); g.fillStyle = UI.ink; g.font = F(500, 34); wrap(g, t, 290, y - 8, 800, 44); });
+      if (Z.seite === 2) [['taste', 'Am Pult: Spindel EIN und Vorschub EIN. Controller: Tasten A und B.'], ['notaus', 'Gefahr? Sofort „Spindel läuft – STOP“ drücken.'], ['schieber', 'Messen nur bei stehender Spindel: Messschieber greifen und ans Werkstück führen.']]
+        .forEach(([ic, t], i) => { const y = 210 + i * 140; ICON[ic](g, 190, y); g.fillStyle = UI.ink; g.font = F(500, 34); wrap(g, t, 290, y - 8, 800, 44); });
+      if (Z.seite > 0) B(P, 'tut:zur', 34, 300, 82, 220, '◀');
+      if (Z.seite < 2) { B(P, 'tut:vor', 1074, 260, 104, 300, ''); rr(g, 1074, 260, 104, 300, 14); g.fillStyle = '#3f5770'; g.fill(); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(1100, 360); g.lineTo(1160, 410); g.lineTo(1100, 460); g.fill(); g.font = KOPF(24); g.textAlign = 'center'; g.fillText('WEITER', 1126, 520); g.textAlign = 'left'; }   // weiß auf Graublau: hier geht es weiter
+      g.fillStyle = UI.mut; g.font = F(600, 26); g.fillText('DEINE STUFE', 130, 614);
+      [['e', 'Einsteiger', 'Schritt für Schritt'], ['f', 'Fortgeschritten', 'Tipp auf Abruf'], ['p', 'Profi', 'nur die Zeichnung']].forEach(([k, n, u], i) => B(P, 'tut:stufe:' + k, 130 + i * 318, 630, 304, 80, n, u, Z.stufe === k));
+      B(P, 'tut:skip', 130, 724, 460, 80, 'Überspringen', 'direkt an die Drehmaschine'); B(P, 'tut:check', 610, 724, 460, 80, 'Sicherheitscheck', 'empfohlen', true);
+    } else if (Z.modus === 'unfall') {
+      kopf(g, P, 'Unfall! Was ist passiert?', UI.bad);
+      let y = text(g, [[WARUM[Z.ursache][1]], ['In der echten Werkstatt kann das schwere Verletzungen verursachen.', UI.warn]], 180);
+      const rest = fehlt().filter(k => k !== Z.ursache); if (rest.length) text(g, [['Außerdem gefehlt: ' + rest.map(k => WARUM[k][2]).join(', ') + '.', UI.mut]], y + 10, 130, 30);
+      B(P, 'tut:neu', 370, 700, 460, 90, 'Neu beginnen', 'neues Rohteil', true);
+    }
+    else if (Z.modus === 'hilfe') {
+      kopf(g, P, 'So bedienst du die Maschine');
+      const block = (titel, rows, x, y, w1) => { g.fillStyle = UI.acc; g.font = KOPF(40); g.fillText(titel, x, y); g.fillRect(x, y + 12, 470, 3); y += 58;
+        for (const [a, b] of rows) { g.font = F(700, 26, 'IBM Plex Sans Condensed'); g.fillStyle = UI.acc; g.fillText(a, x, y); g.font = F(500, 26, 'IBM Plex Sans Condensed'); g.fillStyle = UI.ink; y = wrap(g, b, x + w1, y, 470 - w1, 29) + 8; } return y; };
+      block('CONTROLLER', [['Linker Stick', 'im Kreis: Bettschlitten (Z), bzw. Oberschlitten / Pinole'], ['Rechter Stick', 'im Kreis: Planschlitten (X)'], ['Greiftaste', 'halten: fein kurbeln (1/10)'], ['A', 'Spindel EIN / AUS'], ['B', 'Vorschub EIN / AUS'], ['X', 'Schlossmutter (Gewinde)'], ['Y', 'Bett- ↔ Oberschlitten']], 70, 185, 180);
+      let y = block('HÄNDE', [['Am Rad', 'lockere Faust, im Kreis kurbeln, auch beide Hände'], ['An der Taste', 'antippen, oder zielen und kneifen']], 660, 185, 180);
+      y = block('TAFELN', [['Abzug', 'Controller: Knopf weiterdrehen'], ['Greif + Abzug', 'Knopf zurückdrehen']], 660, y + 4, 180);
+      block('MESSEN', [['Schieber', 'bei stehender Spindel greifen und ans Werkstück führen']], 660, y + 4, 180);
+      g.fillStyle = UI.mut; g.font = F(500, 24); g.fillText('Uhrzeigersinn = zum Futter (Z) bzw. zur Mitte (X)', 70, 706);
+      B(P, 'tut:auf', 130, 726, 460, 76, 'Tutorial von vorn'); B(P, 'tut:zurueck', 610, 726, 460, 76, 'Zurück an die Maschine', null, true);
+    }
+    else zeichneFeedback(P, g);
+    neuZeigen(P);
+  }
+  // [Befund, Erklärung nach dem Unfall, Kurzname]
+  const WARUM = {
+    schluessel: ['Der Futterschlüssel steckt noch im Futter.', 'Du hast die Spindel mit steckendem Futterschlüssel eingeschaltet. Er wurde mit voller Wucht weggeschleudert. Merke: Schlüssel nie im Futter stecken lassen.', 'Futterschlüssel abziehen'],
+    handschuhe: ['Du trägst Handschuhe. An der Drehmaschine sind sie verboten.', 'Der Handschuh wurde vom drehenden Futter erfasst und hat die Hand mitgezogen. Merke: An drehenden Maschinen nie Handschuhe tragen.', 'Handschuhe ausziehen'],
+    spannen: ['Das Werkstück ist nicht festgespannt.', 'Das Werkstück war nicht festgespannt und ist aus dem Futter geflogen. Merke: Futterschlüssel drehen, bis es klickt.', 'Werkstück spannen'],
+    brille: ['Du trägst keine Schutzbrille.', 'Ein heißer Span ist in Richtung Auge geflogen und du hattest keine Schutzbrille auf. Merke: Erst die Brille, dann die Maschine.', 'Schutzbrille aufsetzen'],
+    haube: ['Die Schutzhaube ist offen.', 'Späne und Kühlschmierstoff sind ungebremst herausgeschleudert worden. Merke: Schutzhaube vor dem Einschalten schließen.', 'Schutzhaube schließen'] };
+  const fehlt = () => [Z.key === 'futter' && 'schluessel', Z.handschuhe && 'handschuhe', !Z.fest && 'spannen', !Z.brille && 'brille', Z.haube > 0 && 'haube'].filter(Boolean);
+  const PUNKTE = () => [['Schutzbrille aufsetzen', 'Tisch rechts · zum Gesicht führen', Z.brille], ['Werkstück spannen', 'Futterschlüssel drehen bis Klick', Z.fest], ['Futterschlüssel abziehen', 'in den Halter legen', Z.key === 'halter'], ['Schutzhaube schließen', 'am gelben Griff herunter', Z.haube === 0]];
+  let listeAlt = '';
+  function zeichneListe() {
+    const P = LISTE, g = P.x, zeigen = !Z.modus && (Z.check !== 'offen' && Z.check !== 'übersprungen' && Z.stufe === 'e' && !Z.fertigGestartet || Z.handschuhe);
+    const k = [zeigen, Z.modus, Z.stufe, Z.check, Z.handschuhe, ...PUNKTE().map(p => p[2])].join(); if (k === listeAlt) return; listeAlt = k;
+    P.btn = []; P.m.visible = !!zeigen; if (!zeigen) return;
+    tafel(g, P, 8, 16);
+    if (Z.stufe === 'e') { g.fillStyle = UI.acc; g.font = KOPF(42); g.fillText('Sicherheitscheck', 26, 50);
+      PUNKTE().forEach(([t, u, ok], i) => { const y = 100 + i * 78; g.fillStyle = ok ? UI.ok : UI.mut; g.font = F(700, 40); g.fillText(ok ? '✓' : '○', 26, y + 8); g.fillStyle = ok ? UI.ok : UI.ink; g.font = F(600, 30); g.fillText(t, 84, y); g.fillStyle = UI.mut; g.font = F(400, 22); g.fillText(u, 84, y + 30); });
+      g.font = F(500, 22); g.fillStyle = UI.warn; wrap(g, PUNKTE().every(p => p[2]) && !Z.handschuhe ? 'Alles bereit – jetzt Spindel EIN.' : 'Haare zusammen, enge Ärmel, kein Schmuck, keine Handschuhe!', 26, 422, 590, 28); }
+    if (Z.handschuhe) B(P, 'tut:aus', 26, 470, 588, 62, 'Handschuhe ausziehen');
+    neuZeigen(P);
+  }
+
+  // ---- Fokus auf das Fenster ----
+  function stelle() {
+    if (!renderer.xr.isPresenting) { BOX.m.position.set(0, 1.45, -0.65); BOX.m.lookAt(0, 1.55, 0.05); return; }
+    const e = camera.getWorldPosition(V(0, 0, 0)), d = camera.getWorldDirection(V(0, 0, 0)).setY(0).normalize(); BOX.m.position.copy(e).addScaledVector(d, 0.75); BOX.m.position.y -= 0.1; BOX.m.lookAt(e);
+  }
+  let brilleZeit = 0, warFenster = false;
+  function fokus(dt) {
+    const offen = !!Z.modus && Z.modus !== 'flug';
+    brilleZeit = renderer.xr.isPresenting ? brilleZeit + dt : 0;          // nach dem Start der Brille einmal ausrichten
+    if (offen && (!warFenster || (brilleZeit > 0.4 && brilleZeit - dt <= 0.4))) stelle(); warFenster = offen;
+    if (offen) { dunkel.visible = true; dunkel.material.opacity = Z.modus === 'unfall' ? 0.93 : 0.65; } else if (!flug) dunkel.visible = false;
+    for (let i = 0; i < 2; i++) renderer.xr.getHand(i).traverse(o => { if (o.isMesh) { o.renderOrder = 1002; o.material.transparent = true; o.material.depthTest = !offen; } });
+  }
+
+  // ---- Abläufe ----
+  const auf = () => { S.spin = false; S.feed = false; S.lock = false; Z.modus = 'tut'; Z.seite = 0; zeichneBox(); };
+  const zu = () => { Z.modus = null; dunkel.visible = false; zeichneBox(); drawAll(); };
+  let flug = null;
+  function unfall(k) {
+    Z.ursache = k; zaehl.unfall++; Z.check = Z.check === 'übersprungen' ? 'übersprungen' : 'nicht bestanden'; merke(`Unfall (${STUFE[Z.stufe]}): ${WARUM[k][0]}`); ABL.start(); ABL.fehler('Unfall: ' + WARUM[k][0]);
+    S.spin = false; S.feed = false; S.lock = false; hapt = [1, 1]; Z.modus = 'flug'; zeichneBox();
+    initAudio(); crashSound(true); flug = { t: 0, key: k === 'schluessel', v: V(-0.7, 1.3, 1.4) };
+  }
+  function flugSchritt(dt) {
+    if (!flug) return; flug.t += dt;
+    if (flug.key && flug.t < 0.6) { key.position.addScaledVector(flug.v, dt); flug.v.y -= 4 * dt; key.rotateX(dt * 18); key.rotateZ(dt * 9); }
+    { dunkel.visible = true; dunkel.material.opacity = Math.max(0, Math.min(0.93, (flug.t - 0.45) * 3)); }
+    if (flug.t > 0.8) { flug = null; Z.modus = 'unfall'; stelle(); zeichneBox(); }
+  }
+  function neuesTeil() { Z.key = 'futter'; Z.fest = false; Z.haube = 1.6; Z.dreh = 0; Z.fertigGestartet = false; heim(key, 'futter'); abgegeben = false; autoWar = false; autoT = 0; if (AUS) { Z.key = 'halter'; Z.fest = true; Z.haube = 0; heim(key, 'halter'); } }
+
+  // ---- Tasten (auch die bestehenden laufen hier durch) ----
+  function press(id) {
+    const [k, v, w] = id.split(':');
+    if (k === 'tut') {
+      if (feedbackTaste(v, w)) {}
+      else if (v === 'tipp') { tippBis = T + 30; drawPlan(); }
+      else if (v === 'auf') auf();
+      else if (v === 'hilfe') { S.spin = false; S.feed = false; S.lock = false; Z.modus = 'hilfe'; }
+      else if (v === 'zurueck' && Z.modus === 'hilfe') zu();
+      else if (v === 'vor') Z.seite = Math.min(2, Z.seite + 1); else if (v === 'zur') Z.seite = Math.max(0, Z.seite - 1);
+      else if (v === 'stufe') Z.stufe = w;
+      else if (v === 'skip') { if (Z.check === 'offen') { Z.check = 'übersprungen'; merke('Sicherheitscheck übersprungen'); ABL.start(); ABL.hinweis('Sicherheitscheck übersprungen'); } zu(); say(`Stufe ${STUFE[Z.stufe]} · los geht es an der Maschine.`, 0, 4); return true; }
+      else if (v === 'check') { if (Z.check === 'offen' || Z.check === 'übersprungen') Z.check = 'begonnen'; Z.fertigGestartet = false; zu(); say(Z.stufe === 'e' ? 'Sicherheitscheck: Arbeite die Punkte ab, dann Spindel EIN.' : 'Mach die Maschine startklar, dann Spindel EIN.', 0, 5); return true; }
+      else if (v === 'neu') { flug = null; Z.modus = null; dunkel.visible = false; zeichneBox(); window.__press('reset'); return true; }
+      else if (v === 'aus') { Z.handschuhe = false; handschuhe.visible = true; heim(handschuhe, 'handschuhe'); }
+      zeichneBox(); zeichneListe(); return true;
+    }
+    if (Z.modus) return true;                       // Fenster offen: Maschine ist gesperrt
+    if (Z.stufe === 'p' && (k === 'view' || k === 'ghost')) { say('Profi: Du arbeitest nur nach der Zeichnung.', 0, 3); return true; }
+    if (k === 'spin' && !S.spin) { const f = fehlt();
+      if (!f.length) { if (Z.check === 'begonnen') { Z.check = 'bestanden'; merke('Sicherheitscheck bestanden'); } Z.fertigGestartet = true; return false; }
+      unfall(f[0]); return true; }   // auf jeder Stufe (Uwe, 23.12.)
+    if (k === 'reset' || k === 'wp') neuesTeil();
+    return false;
+  }
+
+  // ---- Greifen mit Hand oder Controller ----
+  const halt = [null, null], war = [false, false];
+  const zentrum = o => o === 'griff' ? griffH.getWorldPosition(V(0, 0, 0)) : o === 'key' ? key.localToWorld(V(0, 0.09, 0)) : o === 'brille' ? brille.getWorldPosition(V(0, 0, 0)) : handschuhe.getWorldPosition(V(0, 0, 0));
+  const da = () => [!Z.brille && 'brille', !Z.handschuhe && 'handschuhe', !S.spin && 'key', !S.spin && 'griff'].filter(Boolean);
+  function greifbar(pos) { let best = null, bd = 0.11; for (const o of da()) { const d = zentrum(o).distanceTo(pos); if (d < bd) { bd = d; best = o; } } return best; }
+  const belegt = () => [0, 1].filter(i => halt[i]);
+  function hinweisSchluessel() { if (Z.haube > 0 || Z.key !== 'futter') return false; say('Zuerst den Futterschlüssel abziehen, sonst geht die Haube nicht zu.', 1); return true; }
+  function fest() { if (!Z.fest) { Z.fest = true; klick(900); klick(1300); hapt = [0.8, 0.8]; say('Klick – das Werkstück ist fest. Jetzt den Schlüssel abziehen.', 0); } }
+  function abgelegt() { Z.key = 'halter'; heim(key, 'halter'); klick(600); }
+  function aufsetzen() { Z.brille = true; brille.visible = false; rahmenT = 4; rahmen.visible = true; klick(800); say('Schutzbrille sitzt.', 0); }
+  function anziehen() { Z.handschuhe = true; zaehl.handschuhe = true; handschuhe.visible = false; merke('Handschuhe angezogen (verboten)'); ABL.start(); ABL.hinweis('Handschuhe an der Drehmaschine angezogen');
+    say(Z.stufe === 'e' ? 'Achtung: Handschuhe sind an der Drehmaschine verboten!' : 'Handschuhe angezogen.', 0, 5); }
+  function haubeSetzen(a) { const alt = Z.haube; if (a < 0.15) a = 0; if (a === 0 && alt > 0 && Z.key === 'futter') { a = 0.6; hinweisSchluessel(); } Z.haube = a; if (a === 0 && alt > 0) klick(500); }
+  function tick(dt) {
+    haube.rotation.x += (-Z.haube - haube.rotation.x) * Math.min(1, dt * 14);
+    flugSchritt(dt); feedbackTick(dt); fokus(dt);
+    if (rahmenT > 0) { rahmenT -= dt; rahmen.material.opacity = Math.min(1, rahmenT); rahmen.visible = rahmenT > 0; }
+    for (const a of ctrl) a.userData.line && (a.userData.line.renderOrder = 1001, a.userData.line.material.depthTest = !Z.modus);
+    if (Z.modus && Z.modus !== 'flug') BOX.m.visible = true;
+    if (renderer.xr.isPresenting && !Z.modus) for (let id = 0; id < 2; id++) {
+      const c = ctrl[id]; let pos = null, q = null, zug = false, buzz = null;
+      if (c && c.userData.istHand) { const h = MESS && MESS.handStand[id]; if (h && h.ok) { pos = h.palm || h.pos; q = h.quat; zug = !!h.faust || (!!h.pinch && !!halt[id]); } else if (halt[id]) continue; }
+      else if (c && c.userData.gp) { pos = c.getWorldPosition(V(0, 0, 0)); q = c.getWorldQuaternion(new THREE.Quaternion()); zug = !!c.userData.gp.buttons[1]?.pressed; }
+      const neu = zug && !war[id]; war[id] = zug;
+      if (neu && !halt[id] && pos && !(MESS && MESS.K.halter === id)) { const o = greifbar(pos); if (o && !halt.some(h => h && h.o === o)) { halt[id] = { o, q: q.clone(), pos: pos.clone(), rest: q.clone() }; klick(420); hapt[c.userData.hand === 'left' ? 0 : 1] = 0.4; } }
+      const h = halt[id]; if (!h) continue;
+      if (!zug || !pos) { loslassen(h.o); halt[id] = null; continue; }
+      ziehen(h, pos, q);
+    }
+    else halt.fill(null);
+    // Ring am nächsten offenen Schritt (nur Einsteiger, nach Start des Checks)
+    const offen = Z.stufe === 'e' && Z.check === 'begonnen' && !Z.modus && !belegt().length ? (!Z.brille ? 'brille' : !Z.fest ? 'key' : Z.key !== 'halter' ? 'key' : Z.haube > 0 ? 'griff' : null) : null;
+    ring.visible = !!offen; if (offen) { ring.position.copy(zentrum(offen)); ring.lookAt(camera.getWorldPosition(V(0, 0, 0))); ring.scale.setScalar(1 + 0.12 * Math.sin(T * 5)); }
+    zeichneListe(); stufeTick();
+  }
+  // Stufe auf Arbeitsplan und Sollkontur anwenden; Plan neu zeichnen, wenn sich der nächste Handgriff ändert
+  let stufeAlt = '', planAlt = '';
+  function stufeTick() {
+    if (Z.stufe !== stufeAlt) { if (Z.stufe === 'p' || stufeAlt === 'p') { S.ghost = Z.stufe !== 'p'; ghost.visible = S.ghost; S.view = 'plan'; } stufeAlt = Z.stufe; tippBis = 0; }
+    const k = [Z.stufe, curStep(), T < tippBis, Z.stufe === 'p' ? '' : jetztText(), S.view].join(); if (k !== planAlt) { planAlt = k; drawPlan(); }
+  }
+  const kopfPos = () => camera.getWorldPosition(V(0, 0, 0));
+  function ziehen(h, pos, q) {
+    const e = kopfPos();
+    if (h.o === 'brille') { brille.position.copy(pos); brille.quaternion.copy(q); if (pos.distanceTo(e) < 0.24) { aufsetzen(); halt[halt.indexOf(h)] = null; } }
+    else if (h.o === 'handschuhe') { handschuhe.position.copy(pos); handschuhe.quaternion.copy(q); if (pos.distanceTo(V(e.x, e.y - 0.3, e.z)) < 0.27) { anziehen(); halt[halt.indexOf(h)] = null; } }
+    else if (h.o === 'griff') { const a = Math.atan2(pos.y - AXY, pos.z - AXZ); haubeSetzen(Math.max(0, Math.min(1.6, a))); }
+    else if (Z.key === 'futter') {
+      const sitz = HEIM.futter[0], achse = V(0, 1, 0).applyQuaternion(HEIM.futter[1]);
+      // Festziehen: Handgelenk drehen oder um die Schlüsselachse kreisen
+      const d = q.clone().multiply(h.q.clone().invert()); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+      const twist = 2 * Math.atan2(d.x * achse.x + d.y * achse.y + d.z * achse.z, d.w);
+      const r0 = h.pos.clone().sub(sitz).projectOnPlane(achse), r1 = pos.clone().sub(sitz).projectOnPlane(achse);
+      const orbit = r0.length() > 0.03 && r1.length() > 0.03 ? Math.atan2(r0.clone().cross(r1).dot(achse), r0.dot(r1)) : 0;
+      const w = Math.abs(orbit) > Math.abs(twist) ? orbit : twist; if (Math.abs(w) < 1) { Z.dreh += Math.abs(w); key.rotateY(w); }
+      h.q.copy(q); h.pos.copy(pos);
+      if (Z.dreh > 1.6) fest();
+      h.start = h.start || pos.clone(); if (pos.clone().sub(h.start).dot(achse) > 0.07 || pos.distanceTo(h.start) > 0.16) { Z.key = 'hand'; klick(350); }
+    } else { key.quaternion.copy(q).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 4)); key.position.copy(pos).sub(V(0, 0.1, 0).applyQuaternion(key.quaternion)); }
+  }
+  function loslassen(o) {
+    if (o === 'brille' && !Z.brille) heim(brille, 'brille');
+    if (o === 'handschuhe' && !Z.handschuhe) heim(handschuhe, 'handschuhe');
+    if (o === 'key') { if (Z.key === 'futter') heim(key, 'futter'); else if (Z.key === 'hand') { if (key.position.distanceTo(HEIM.futter[0]) < 0.08) { Z.key = 'futter'; heim(key, 'futter'); klick(500); } else abgelegt(); } }
+  }
+  // Ersatz ohne Greifen: Klick (Bildschirm) oder Strahl + Trigger
+  const kugel = new THREE.Sphere();
+  function strahl(o, d, hand) {
+    if (Z.modus) return false; const rc_ = new THREE.Ray(o, d); let best = null, bd = 1e9;
+    for (const x of da()) { kugel.set(zentrum(x), x === 'griff' ? 0.07 : 0.06); if (rc_.intersectsSphere(kugel)) { const l = kugel.center.distanceTo(o); if (l < bd && !(hand && l < 0.3)) { bd = l; best = x; } } }
+    if (!best) return false; initAudio();
+    if (best === 'brille') aufsetzen(); else if (best === 'handschuhe') anziehen();
+    else if (best === 'griff') { haubeSetzen(Z.haube > 0 ? 0 : 1.6); }
+    else if (Z.key === 'halter') { Z.key = 'futter'; heim(key, 'futter'); klick(500); } else if (!Z.fest) { key.rotateY(1.6); fest(); } else abgelegt();
+    zeichneListe(); return true;
+  }
+  const protokoll = () => ({ stufe: STUFE[Z.stufe], check: Z.check === 'begonnen' ? 'begonnen, nicht abgeschlossen' : Z.check, ereignisse: Z.ereignisse.slice(-30) });
+  if (!AUS) auf(); else zeichneBox(); zeichneListe();
+  return { Z, abgegeben: () => abgegeben, press, tick, meldung, abbruch, zaehl, werte, strahl, neuesTeil, protokoll, fehlt, greifbar, ziehen, loslassen, blockiert: () => !!Z.modus, haelt: id => !!halt[id], teile: { key, brille, handschuhe, haube, griffH } };
+})();
+window.__sc = SC;
 resetPart(); if (Q.has('demo')) demo(Q.get('demo'));
 if (Q.has('tool')) { S.tool = +Q.get('tool'); const t = TOOLS[S.tool]; if (t.kind === 'in' || t.kind === 'thrI') S.xc = 4; }
 if (Q.has('z')) S.zc = +Q.get('z'); if (Q.has('x')) S.xc = +Q.get('x') / 2; if (Q.has('zp')) S.zp = +Q.get('zp'); if (Q.has('spin')) S.spin = true; if (Q.has('alpha')) S.alpha = +Q.get('alpha'); if (Q.has('half')) S.half = true; if (Q.has('lupe')) S.lupe = +Q.get('lupe'); if (Q.has('view')) S.view = Q.get('view');
