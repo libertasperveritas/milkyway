@@ -2106,10 +2106,10 @@ MESS = (() => {
     if (ziel) {
       const neu = !K.rast || K.rast.art !== ziel.art || Math.abs(K.rast.m.z0 - ziel.m.z0) > 0.3 || Math.abs(K.rast.m.d - ziel.m.d) > 0.05;
       if (neu && K.zu) { const s = [ziel.art, ziel.m.z0.toFixed(0), ziel.m.d.toFixed(1)].join(); if (K.kand !== s) { K.kand = s; K.kandT = 0; } K.kandT += dt; }
-      if (!neu || !K.zu || K.kandT > 0.45) { if (neu) { K.zu = false; K.wert = null; K.autoT = 0; K.kand = null; klick(700); } K.rast = ziel; }
+      if (!neu || !K.zu || K.kandT > 0.25) { if (neu) { K.zu = false; K.wert = null; K.autoT = 0; K.kand = null; klick(700); } K.rast = ziel; }
     } else if (K.rast && !da) K.rast = null;
     if (S.spin) { K.rast = null; }
-    if (K.rast) { K.autoT += dt; if (a.hand && K.autoT > 0.5 && !K.zu) schliessen(); if (a.schliessen) { if (K.zu) { K.zu = false; K.wert = null; } else schliessen(); } }
+    if (K.rast) { K.autoT += dt; if (a.hand && K.autoT > 0.1 && !K.zu) schliessen(); if (a.schliessen) { if (K.zu) { K.zu = false; K.wert = null; } else schliessen(); } }
     else if (a.schliessen && K.zu) { K.zu = false; K.wert = null; }
     // Sollweite der Schenkel und Lage
     const R_ = K.rast; let oeff = K.zu ? K.wert * MM : 0.012; const k = 1 - Math.exp(-dt * 22);
