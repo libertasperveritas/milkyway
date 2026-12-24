@@ -784,8 +784,9 @@ function buildNetz(d) {
           // Anfang als Lichtpunkt: nur ein kleiner Kreis um den Knoten ist offen und weitet sich mit dem Wachstum
           float r0 = 0.012 * pow(uRho, 1.12), open = 1.0 - smoothstep(0.0, r0, ang * clamp(1.5 - 2.6 * lum, 0.35, 1.5)); // helle Fäden eilen voraus
           m *= open; glow *= open; tip *= open;
-          float dim = mix(0.45, 1.0, smoothstep(0.0, 4.8, log(uRho))); // Kern glimmt erst und wird allmählich hell
+          float dim = mix(0.6, 1.0, smoothstep(0.0, 3.2, log(uRho))); // Kern glimmt erst und wird allmählich hell
           col *= dim; glow *= dim * dim;
+          col *= 1.0 + 0.3 * exp(-pow(ang / 0.09, 2.0)) * smoothstep(1.4, 2.8, log(uRho)); // Zentrum heller, sobald die Arme stehen
           gl_FragColor = vec4((col * m + glow + wide * tip * 0.25 + knot) * uAlpha, m * uAlpha);
           #include <colorspace_fragment>
         }`,
@@ -801,7 +802,8 @@ function updateNetz(ls) {
   netzA = sstep(0.04, 0.44, p) * far; // Punktwolken treten früh zurück: zuerst bleibt nur der helle Knoten
   netzMesh.visible = op > 0.005; world.visible = helio.visible = !(far > 0.985 && p > 0.92);
   if (!netzMesh.visible) return;
-  const u = netzMat.uniforms; u.uRho.value = Math.exp(Math.log(1.2) + (Math.log(2600) - Math.log(1.2)) * p); // gleichmäßiges Wachsen auf dem Bildschirm
+  const u = netzMat.uniforms; const q = Math.min(1, p + 0.2 * sstep(0.045, 0.115, p)); // früher Wachstumsschub: die ersten Arme stehen schon nach wenigen Sekunden
+  u.uRho.value = Math.exp(Math.log(1.2) + (Math.log(2600) - Math.log(1.2)) * q); // gleichmäßiges Wachsen auf dem Bildschirm
   u.uKnot.value = 0.6 * sstep(0, 0.26, p) * (1 - sstep(0.24, 0.62, p)); // Schein kommt und geht langsam
   netzMat.uniforms.uAlpha.value = op;
   netzMat.uniforms.uD.value = 24 * Math.pow(170 / 24, p);
