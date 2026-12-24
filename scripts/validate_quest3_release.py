@@ -49,10 +49,11 @@ for name, info in meta.items():
         for col in info["columns"]
     ):
         raise SystemExit(f"FAIL: {path}: metadata columns/count do not match byte length")
-    total_points += int(info["count"])
+    if not info.get("raw"):  # Bilddaten sind keine Punkte
+        total_points += int(info["count"])
     total_bytes += len(decoded)
 
-if total_points != 5_626_855:
+if total_points != 4_053_991:
     raise SystemExit(f"FAIL: unexpected total point count: {total_points}")
 
 # Verify the app uses the external metadata/data loading path and its module map.
