@@ -451,7 +451,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '24.12.2026 · Nr. 36 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '24.12.2026 · Nr. 37 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -943,30 +943,47 @@ function mkVol(nb, c, R, fieldGLSL, steps, N, fine) {
   nb.vol = m; nb.volMat = mat; nb.volRT = rt; return nb;
 }
 const PILLARS_FIELD = `
-vec2 pil(vec3 o, vec2 a, vec2 b, float w0, float w1, float zc, float nz) {
-  vec2 ab = b - a; float t = clamp(dot(o.xy - a, ab) / dot(ab, ab), 0.0, 1.0); vec2 c = a + ab * t + vec2(0.12 * sin(t * 9.0 + a.x), 0.0);
-  float w = mix(w0, w1, t) * (1.0 + 0.3 * sin(t * 17.0 + a.y)) * (1.0 + 0.7 * (nz - 0.5));
-  vec3 d3 = vec3(o.x - c.x, o.y - c.y, (o.z - zc) / 0.9); float d = length(d3) / w;
-  return vec2(d, atan(d3.z, d3.x)); }
+// Säulen als weich verschmolzene, verjüngte Rundkörper; Rauschen verbiegt die Achsen und zernagt die Ränder
+float cap(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 ab = b - a; float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0); return length(p - a - ab * t) - mix(ra, rb, t); }
+float sm(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+float body(vec3 p) {
+  float d = cap(p, vec3(-1.45, -4.2, -0.3), vec3(-1.0, -1.8, -0.3), 1.15, 0.52); // linke, höchste Säule
+  d = sm(d, cap(p, vec3(-1.0, -1.8, -0.3), vec3(-1.02, -0.5, -0.25), 0.52, 0.36), 0.25);
+  d = sm(d, cap(p, vec3(-1.02, -0.5, -0.25), vec3(-0.6, 0.8, -0.3), 0.36, 0.27), 0.25);
+  d = sm(d, cap(p, vec3(-0.6, 0.8, -0.3), vec3(-0.68, 1.65, -0.3), 0.27, 0.4), 0.25);
+  d = sm(d, cap(p, vec3(-0.68, 1.65, -0.3), vec3(-0.18, 2.25, -0.2), 0.22, 0.05), 0.18);
+  d = sm(d, cap(p, vec3(-0.75, 1.7, -0.3), vec3(-0.95, 2.35, -0.35), 0.17, 0.04), 0.15);
+  d = sm(d, cap(p, vec3(-0.98, 0.0, -0.3), vec3(-1.45, 0.45, -0.3), 0.18, 0.04), 0.15);
+  float e = cap(p, vec3(0.7, -4.2, -0.6), vec3(0.65, -1.8, -0.6), 0.95, 0.42); // mittlere Säule
+  e = sm(e, cap(p, vec3(0.65, -1.8, -0.6), vec3(1.12, -0.75, -0.6), 0.42, 0.24), 0.2);
+  e = sm(e, cap(p, vec3(1.12, -0.75, -0.6), vec3(0.95, 0.2, -0.55), 0.24, 0.36), 0.2);
+  e = sm(e, cap(p, vec3(0.95, 0.25, -0.55), vec3(0.62, 0.72, -0.5), 0.18, 0.04), 0.14);
+  float f = cap(p, vec3(2.4, -4.2, -0.9), vec3(2.2, -2.0, -0.9), 0.75, 0.27); // rechte, kleinste Säule
+  f = sm(f, cap(p, vec3(2.2, -2.0, -0.9), vec3(1.98, -1.25, -0.9), 0.27, 0.17), 0.18);
+  f = sm(f, cap(p, vec3(1.98, -1.25, -0.9), vec3(2.14, -0.62, -0.88), 0.17, 0.22), 0.16);
+  return sm(sm(d, e, 0.45), f, 0.4);
+}
 vec4 field(vec3 o) {
-  float n = fbm(o * 2.5), n2 = fbm(o * 5.0 + 4.0);
-  float wall = exp(-pow(o.z + 2.6 - 0.5 * (n - 0.5), 2.0) / 0.6) * exp(-(o.x * o.x / 11.5 + pow(o.y - 0.2, 2.0) / 6.5)) * (0.15 + 2.4 * n * n);
+  float n = fbm(o * 2.5);
+  float wall = exp(-pow(o.z + 2.6 - 0.5 * (n - 0.5), 2.0) / 0.6) * exp(-(o.x * o.x / 9.0 + pow(o.y - 0.2, 2.0) / 6.0)) * (0.15 + 2.4 * n * n);
+  wall *= 1.0 - smoothstep(2.6, 4.4, length(o.xy) + 1.6 * (fbm(o * 0.9 + 2.0) - 0.5)); // ausgefranst, kein Kasten
   vec3 col = mix(vec3(0.95, 0.5, 0.28), vec3(0.3, 0.85, 0.65), smoothstep(0.35, 0.75, fbm(o * 0.8 + 9.0)));
-  vec3 em = col * wall * 0.8; float ext = wall * 0.4;
-  float dustAcc = 0.0; vec3 rim = vec3(0.0);
-  for (int k = 0; k < 3; k++) {
-    vec2 a = k == 0 ? vec2(-1.1, -2.7) : k == 1 ? vec2(0.7, -2.7) : vec2(2.3, -2.7);
-    vec2 b = k == 0 ? vec2(-0.55, 2.0) : k == 1 ? vec2(1.05, 0.5) : vec2(2.1, -0.7);
-    float w0 = k == 0 ? 0.95 : k == 1 ? 0.8 : 0.6, w1 = k == 0 ? 0.28 : k == 1 ? 0.3 : 0.22, zc = k == 0 ? -0.3 : k == 1 ? -0.6 : -0.9;
-    vec2 r = pil(o, a, b, w0, w1, zc, n2); float d = r.x;
-    float inside = 1.0 - smoothstep(0.5, 1.08, d);
-    float lit = smoothstep(0.1, 0.9, cos(r.y - 0.7));
-    float band = exp(-pow((d - 0.95) / 0.16, 2.0));
-    dustAcc += inside * 5.0; rim += vec3(1.0, 0.62, 0.28) * band * lit * 2.2 + vec3(0.32, 0.17, 0.09) * inside * 0.35;
-  }
-  em += rim; ext += dustAcc;
-  float tip = exp(-dot(o - vec3(-0.55, 2.0, -0.3), o - vec3(-0.55, 2.0, -0.3)) / 0.2) + exp(-dot(o - vec3(1.05, 0.5, -0.6), o - vec3(1.05, 0.5, -0.6)) / 0.12);
-  em += vec3(1.0, 0.45, 0.3) * tip * 0.9;
+  vec3 em = col * wall * 1.45; float ext = wall * 0.4;
+  vec3 w = o + 0.42 * (vec3(fbm(o * 1.3), fbm(o * 1.3 + 5.2), fbm(o * 1.3 + 9.1)) - 0.48); // gebogene, unregelmäßige Formen
+  float rough = 0.34 * (fbm(o * 3.0 + 1.0) - 0.48) + 0.2 * (fbm(o * 7.5 + 4.0) - 0.48);
+  float d = body(w) + rough;
+  const vec3 LD = vec3(0.42, 0.9, -0.12); // Licht der jungen Sterne von oben
+  float lit = clamp((body(w + LD * 0.22) - body(w)) / 0.22, 0.0, 1.0);
+  float base = smoothstep(-3.8, -2.0, o.y + 0.8 * (n - 0.5)); // unten weich auslaufen
+  float inside = (1.0 - smoothstep(-0.05, 0.035, d)) * base;
+  float skin = exp(-pow((d + 0.03) / 0.07, 2.0)) * base;
+  em *= 1.0 - inside; // dunkle Säulen verdecken das Leuchten dahinter
+  float halo = exp(-max(d, 0.0) / 0.2) * smoothstep(-0.05, 0.08, d) * lit * lit * base;
+  float mott = fbm(w * vec3(5.0, 2.6, 5.0) + 7.0);
+  em += vec3(0.44, 0.21, 0.09) * inside * (0.14 + 2.4 * mott * mott * mott) + vec3(1.0, 0.7, 0.34) * skin * (0.1 + 6.5 * lit * lit) + vec3(0.45, 0.8, 0.85) * halo * 0.45;
+  ext += inside * (9.0 + 6.0 * mott) + halo * 0.15;
+  float tip = exp(-dot(o - vec3(-0.6, 1.9, -0.3), o - vec3(-0.6, 1.9, -0.3)) / 0.16) + exp(-dot(o - vec3(0.95, 0.4, -0.55), o - vec3(0.95, 0.4, -0.55)) / 0.1);
+  em += vec3(1.0, 0.45, 0.3) * tip * 0.55;
   return vec4(em, ext);
 }`;
 const CRAB_FIELD = `
@@ -1081,7 +1098,7 @@ function buildNebulae() {
     tail(-7000, 6000, 2.9, -1.1, 95000, 4300, [0.8, 0.85, 1.0]); tail(7000, -6000, -0.25, 1.1, 85000, 3900, [0.8, 0.85, 1.0]);
     for (let k = 0; k < 520; k++) add(gS(2600) + 400, gS(2200), gS(700), rng() < 0.5 ? [0.55, 0.7, 1.0] : [1.0, 0.45, 0.65], 500 + rng() * 900, 0.09); // junge Sternhaufen
   });
-  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44, 160, 0.3); // Säulen: nur wenig, sonst verlieren sie ihre Form
+  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 56, 176, 0.3); // Säulen: nur wenig, sonst verlieren sie ihre Form
   mkVol(NEBS.find(n => n.id === 'carina'), NEBPOS.carina(), 40, CARINA_FIELD, 44, 160);
   for (const nb of NEBS) if (['crab', 'tarantula', 'antennae'].includes(nb.id)) nb.hidden = true;
   const LB = (id, text, up, col) => { const c = NEBPOS[id](); const sz = NEBS.find(n => n.id === id).size; addLabel(text, c.clone().add(new THREE.Vector3(0, up, 0)), [1 / (sz * 40), 1 / (sz * 0.12)], { color: col, size: 40, ang: 0.03, center: 0.5 }); };
