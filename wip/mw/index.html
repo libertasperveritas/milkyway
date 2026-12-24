@@ -478,7 +478,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '24.12.2026 · Nr. 42 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '24.12.2026 · Nr. 43 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -757,10 +757,12 @@ function buildNetz(d) {
   const url = (x) => URL.createObjectURL(new Blob([x.raw], { type: 'image/jpeg' }));
   const flat = (x) => new Promise((ok, no) => new THREE.TextureLoader().load(url(x), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
   const cube = new Promise((ok, no) => new THREE.CubeTextureLoader().load([0, 1, 2, 3, 4, 5].map((k) => url(d['huelle' + k])), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
-  Promise.all([flat(d.netza), flat(d.netzb), cube]).then(([a, b, c]) => {
-    netzMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: a }, uB: { value: b }, uC: { value: c }, uAlpha: { value: 0 }, uTh: { value: -0.2 }, uD: { value: 170 }, uOri: { value: new THREE.Matrix3() } },
+  const gray = (t) => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  const tc = new Promise((ok, no) => new THREE.CubeTextureLoader().load([0, 1, 2, 3, 4, 5].map((k) => url(d['tau' + k])), (t) => ok(gray(t)), undefined, no));
+  Promise.all([flat(d.netza), flat(d.netzb), cube, flat(d.taua).then(gray), flat(d.taub).then(gray), tc]).then(([a, b, c, ta, tb, tcube]) => {
+    netzMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: a }, uB: { value: b }, uC: { value: c }, uAlpha: { value: 0 }, uTA: { value: ta }, uTB: { value: tb }, uTC: { value: tcube }, uRho: { value: 1 }, uKnot: { value: 0 }, uD: { value: 170 }, uOri: { value: new THREE.Matrix3() } },
       vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D uA; uniform sampler2D uB; uniform samplerCube uC; uniform float uAlpha; uniform float uTh; uniform float uD; uniform mat3 uOri; varying vec3 vD;
+      fragmentShader: `uniform sampler2D uA; uniform sampler2D uB; uniform samplerCube uC; uniform float uAlpha; uniform sampler2D uTA; uniform sampler2D uTB; uniform samplerCube uTC; uniform float uRho; uniform float uKnot; uniform float uD; uniform mat3 uOri; varying vec3 vD;
         void main(){
           vec3 d = uOri * normalize(vD); // z = Blickrichtung beim Einblenden, dort liegt der große Haufen
           float s = uD / 170.0; vec3 P = vec3(d.xy * s, d.z);
@@ -768,14 +770,18 @@ function buildNetz(d) {
           float wb = (1.0 - smoothstep(0.7, 1.0, max(abs(q.x), abs(q.y)) / 92.5)) * (1.0 - smoothstep(65.0, 135.0, uD)) * front;
           float wa = (1.0 - smoothstep(0.65, 1.0, max(abs(q.x), abs(q.y)) / 31.0)) * (1.0 - smoothstep(30.0, 60.0, uD)) * front;
           vec2 ub = q / 185.0 + 0.5, ua = q / 62.0 + 0.5;
-          // scharf, leicht weich (für die Auswahl der Knoten) und sehr weich (für den Schein)
           vec3 col = mix(mix(textureCube(uC, P).rgb, texture2D(uB, ub).rgb, wb), texture2D(uA, ua).rgb, wa);
-          vec3 soft = mix(mix(textureCube(uC, P, 1.0).rgb, texture2D(uB, ub, 1.0).rgb, wb), texture2D(uA, ua, 1.0).rgb, wa);
           vec3 wide = mix(mix(textureCube(uC, P, 4.0).rgb, texture2D(uB, ub, 4.0).rgb, wb), texture2D(uA, ua, 4.0).rgb, wa);
-          float lum = dot(pow(max(soft, 0.0), vec3(0.4545)), vec3(0.35, 0.5, 0.15));
-          float m = smoothstep(uTh - 0.12, uTh + 0.12, lum); // erst die hellen Knoten, dann Fäden, dann alles
-          float halo = smoothstep(uTh - 0.3, uTh + 0.2, lum) * (1.0 - m) * 0.35 + max(0.0, uTh) * 0.5 * smoothstep(uTh - 0.45, uTh, dot(pow(max(wide, 0.0), vec3(0.4545)), vec3(0.35, 0.5, 0.15)));
-          gl_FragColor = vec4((col * m + wide * halo) * uAlpha, m * uAlpha);
+          // Wachstum: tau = Weglänge vom großen Haufen entlang der Fäden; alles mit tau < uRho ist schon da
+          float v = mix(mix(textureCube(uTC, P).r, texture2D(uTB, ub).r, wb), texture2D(uTA, ua).r, wa);
+          float x = v * v * 1400.0 / uRho;
+          float m = 1.0 - smoothstep(0.55, 1.15, x);
+          float tip = exp(-pow((x - 0.82) / 0.2, 2.0)); // leuchtende Spitzen an der Wachstumsfront
+          float lum = dot(col, vec3(0.3, 0.55, 0.15));
+          vec3 glow = (col * 1.8 + vec3(0.9, 0.55, 0.22) * lum) * tip * (1.0 - smoothstep(700.0, 1800.0, uRho));
+          float ang = acos(clamp(d.z, -1.0, 1.0));
+          vec3 knot = (vec3(1.0, 0.93, 0.7) * exp(-pow(ang / 0.022, 2.0)) + vec3(1.0, 0.55, 0.3) * 0.45 * exp(-pow(ang / 0.08, 2.0))) * uKnot;
+          gl_FragColor = vec4((col * m + glow + wide * tip * 0.25 + knot) * uAlpha, m * uAlpha);
           #include <colorspace_fragment>
         }`,
       transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -783,17 +789,15 @@ function buildNetz(d) {
   });
 }
 const NETZ_S0 = 1 / 8e8, NETZ_S1 = 1 / 1.2e10; // Übergang: Knoten ab S0, ganze Hülle bei S1
-const NETZ_TH = [[0, 1.02], [0.15, 0.82], [0.3, 0.63], [0.5, 0.42], [0.72, 0.16], [0.9, -0.15], [1, -0.15]]; // Helligkeitsschwelle über den Flug
 function updateNetz(ls) {
   if (!netzMesh) return;
   const was = netzMesh.visible, p = Math.min(1, Math.max(0, (ls - lg(NETZ_S0)) / (lg(NETZ_S1) - lg(NETZ_S0))));
-  const far = 1 - sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls), op = sstep(0, 0.1, p) * far;
-  netzA = sstep(0.25, 0.7, p) * far; // so stark treten die Punktwolken darunter zurück
+  const far = 1 - sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls), op = sstep(0, 0.04, p) * far;
+  netzA = sstep(0.02, 0.3, p) * far; // Punktwolken treten früh zurück: zuerst bleibt nur der helle Knoten
   netzMesh.visible = op > 0.005; world.visible = helio.visible = !(far > 0.985 && p > 0.92);
   if (!netzMesh.visible) return;
-  let k = 1; while (k < NETZ_TH.length - 1 && p > NETZ_TH[k][0]) k++;
-  const a = NETZ_TH[k - 1], b = NETZ_TH[k];
-  netzMat.uniforms.uTh.value = a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (p - a[0]) / (b[0] - a[0])));
+  const u = netzMat.uniforms; u.uRho.value = Math.exp(Math.log(1.2) + (Math.log(2600) - Math.log(1.2)) * p); // gleichmäßiges Wachsen auf dem Bildschirm
+  u.uKnot.value = sstep(0, 0.06, p) * (1 - sstep(0.18, 0.5, p));
   netzMat.uniforms.uAlpha.value = op;
   netzMat.uniforms.uD.value = 24 * Math.pow(170 / 24, p);
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
@@ -1577,7 +1581,10 @@ function flyTo(id) {
   if (id === 'cos') {
     flight.lin = true;
     const L = Math.abs(Math.log10(flight.s1 / flight.s0)), tail = Math.min(L, Math.max(0, Math.log10(NETZ_S0 / flight.s1)));
-    if (L > 1e-6) { const T = L - tail + 3 * tail; flight.warp = { L, n: L - tail, T }; flight.dur *= T / L; }
+    if (L > 1e-6 && tail > 0) { // Zeit je Strecke: 1 vor dem Netz, 3 im Netz, dazwischen weich
+      const N = 200, c = new Float32Array(N + 1), x0 = L - tail;
+      for (let k = 1; k <= N; k++) { const x = (k - 0.5) / N * L; c[k] = c[k - 1] + (1 + 2 * sstep(x0 - 0.45, x0 + 0.25, x)) * L / N; }
+      flight.warp = { c, N }; flight.dur *= c[N] / L; }
   }
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourRun = 0; tourBrake = null; tourT = performance.now(); relabel(); };
   panelDirty = true;
@@ -1585,7 +1592,7 @@ function flyTo(id) {
 function stepFlight(dt) {
   if (!flight) return;
   flight.t = Math.min(1, flight.t + dt / flight.dur); const tt = flight.t, A = 0.05; const e = flight.lin ? (tt < A ? tt * tt / (2 * A) / (1 - A) : tt > 1 - A ? 1 - (1 - tt) * (1 - tt) / (2 * A) / (1 - A) : (tt - A / 2) / (1 - A)) : (1 - Math.cos(Math.PI * tt)) / 2;
-  const eW = flight.warp ? ((x) => (x < flight.warp.n ? x : flight.warp.n + (x - flight.warp.n) / 3) / flight.warp.L)(e * flight.warp.T) : e;
+  const eW = flight.warp ? ((c, N, t) => { let k = 1; while (k < N && c[k] < t) k++; return Math.min(1, Math.max(0, (k - 1 + (t - c[k - 1]) / (c[k] - c[k - 1])) / N)); })(flight.warp.c, flight.warp.N, e * flight.warp.c[flight.warp.N]) : e;
   const l0 = Math.log(flight.s0), l1 = Math.log(flight.s1);
   const ext0 = 1 / flight.s0, ext1 = 1 / flight.s1;
   const midExt = flight.f0.distanceTo(flight.f1) * 1.6;
