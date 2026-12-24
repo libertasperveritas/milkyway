@@ -253,7 +253,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Der Tarantelnebel (30 Doradus)', text: 'In der Großen Magellanschen Wolke, 162.000 Lichtjahre entfernt, und mit rund 650 Lichtjahren der größte bekannte Sternentstehungsnebel der Lokalen Gruppe. In der Mitte der Haufen R136 mit den massereichsten Sternen, die wir kennen, bis zu 200 Sonnenmassen. Aus der Nähe säße er mit Abstand der hellste Nebel am Himmel.', src: 'Lage und Entfernung: Literatur (LMC-Abstand Pietrzyński et al. 2019). Gestalt der Gasfäden und Tiefe: Modell nach Hubble- und Webb-Aufnahmen.', data: 'modell' },
     { id: 'antennae', label: 'Antennengalaxien', focus: () => NEBPOS.antennae(), scale: 2.2e-5, vr: [0, -0.05, 1.5], cam: nebCam(NEBPOS.antennae(), 1.8),
       title: 'Die Antennengalaxien (NGC 4038/4039)', text: 'Zwei Galaxien in etwa 65 Millionen Lichtjahren Entfernung, die gerade verschmelzen. Die Schwerkraft zieht lange Sternenströme heraus, die den Fühlern eines Insekts ähneln. Im Überlappungsgebiet bilden sich heute Tausende junge Sternhaufen. Die Entfernung wird in der Literatur mit 45 bis 70 Millionen Lichtjahren angegeben.', src: 'Lage: Literatur. Gestalt von Scheiben und Gezeitenarmen, Sternhaufen und Tiefe: Modell nach Hubble-Aufnahmen, keine Messdaten.', data: 'modell' },
-    { id: 'm31', label: 'Andromeda', focus: () => objPos.m31(), scale: 1 / 20000, vr: [0, -0.2, 2.4], cam: [0, 1.7, 3.2],
+    { id: 'm31', label: 'Andromeda', focus: () => objPos.m31(), scale: 1 / 15000, vr: [0, -0.2, 2.4], cam: [0, 1.7, 3.2],
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
@@ -374,6 +374,7 @@ function buildMC(d) {
     S.pos[i * 3] = cols.x[i]; S.pos[i * 3 + 1] = cols.y[i]; S.pos[i * 3 + 2] = cols.z[i];
     S.absM[i] = cols.g[i] - 5 * Math.log10(cols.d[i]) + 5;
     S.col.set(rgbFromTeff(teffFromBpRp(isFinite(cols.bprp[i]) ? cols.bprp[i] : 0.8)), i * 3);
+    { const f = cols.cloud[i] < 1.5 ? 0.8 : 0.3; for (let k = 0; k < 3; k++) S.col[i * 3 + k] *= f; } // dichte Kerne (v. a. die kleine Wolke) nicht zu Weiß ausbrennen
   }
   return S;
 }
@@ -451,7 +452,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '24.12.2026 · Nr. 37 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '24.12.2026 · Nr. 38 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -547,6 +548,7 @@ const irMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
 });
 let irOn = false, irFade = 0;
+const mcGlows = [];
 
 function labelTexture(text, o = {}) {
   const fs = o.size || 44, pad = 14; const c = document.createElement('canvas'); const x = c.getContext('2d');
@@ -571,7 +573,7 @@ function declutterLabels(cam) {
     lblV.copy(L.s.position).sub(camW).applyQuaternion(lblInv);
     if (lblV.z >= 0) { L.shown = true; continue; } // hinter dem Kopf: nichts prüfen
     const u = lblV.x / -lblV.z, v = lblV.y / -lblV.z, h = L.ang, w = h * L.aspect, k = L.shown ? 0.85 : 1; // Hysterese gegen Flackern
-    const x0 = u - L.s.center.x * w, hh = h * 0.34 * k, x1 = x0 + w * k;
+    const x0 = u - L.s.center.x * w, hh = h * 0.42 * k, x1 = x0 + w * k;
     L.shown = !lblBox.some((b) => x0 < b[1] && x1 > b[0] && v - hh < b[3] && v + hh > b[2]);
     if (L.shown) lblBox.push([x0, x1, v - hh, v + hh]); else L.s.visible = false;
   }
@@ -584,7 +586,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { text, pri: labelPri(text, o), shown: false, when: o.when, s, pc, range, aspect, ang: Math.max(0.028, (o.ang || 0.03) * 1.08), name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let cubeD, cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, rmc, rmcPts, rmcMat, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
+let cubeD, cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, rmc, rmcPts, rmcMat, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, m31Disk, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -1037,7 +1039,9 @@ vec4 field(vec3 p) {
   float w = fbm(q + 3.0), w2 = fbm(q * 2.1 - 5.0);
   float zw = -1.2 - 0.09 * r2 + 1.9 * (w - 0.5);
   float s = p.z - zw, rm = 1.0 - smoothstep(4.0, 6.8, sqrt(r2) * vec2(1.0 / 1.15, 1.0 / 0.85).x);
-  float shell = exp(-s * s / 0.35) * rm * (0.2 + 3.2 * pow(w2, 2.0));
+  float fil = pow(1.0 - abs(2.0 * fbm(q * 1.4 + 31.0) - 1.0), 4.0);
+  float shell = exp(-s * s / 0.35) * rm * (0.45 + 2.4 * pow(w2, 2.0) + 1.5 * fil);
+  float mouth = exp(-pow(seg(p, vec3(-3.2, 1.7, 0.3), vec3(-0.5, 0.35, 0.2)) / (0.35 + 0.5 * w), 2.0));
   float veil = (1.0 - smoothstep(2.0, 3.6, length(p * vec3(1.0, 1.25, 1.6) - vec3(0.0, 0.0, 0.6)))) * 0.45 * fbm(q * 3.0 + 11.0);
   float gas = shell + veil;
   float bar = exp(-pow(seg(p, vec3(0.4, -1.0, -1.1), vec3(3.4, -3.0, -1.6)), 2.0) / 0.22) * (0.5 + 0.8 * w2);
@@ -1046,9 +1050,11 @@ vec4 field(vec3 p) {
   float lane = smoothstep(0.52, 0.78, fbm(p * 0.7 + 7.0)) * exp(-pow((p.z - 0.2) / 1.4, 2.0)) * smoothstep(1.2, 2.6, sqrt(r2)) * (1.0 - smoothstep(4.5, 6.5, sqrt(r2)));
   float core = exp(-r2 / 3.5), lit = 1.0 / (1.0 + dot(p, p) / 5.0);
   vec3 col = mix(vec3(1.0, 0.26, 0.38), vec3(0.4, 1.0, 0.75), clamp(core * 1.6, 0.0, 1.0)) * (0.35 + 0.9 * lit);
-  vec3 em = col * gas * 0.85 + vec3(1.0, 0.95, 0.7) * bar * 0.9 + vec3(0.6, 0.8, 1.0) * m43 * 1.6 + vec3(0.25, 0.4, 1.0) * blue * 0.28;
-  float ext = gas * 0.3 + bar * 0.2 + blue * 0.05 + lane * 1.2;
-  return vec4(em * (1.0 - 0.8 * lane), ext);
+  col = mix(col, vec3(0.7, 0.3, 0.2), smoothstep(4.0, 6.8, sqrt(r2)) * (0.2 + 0.7 * w)); // ganz außen bräunlich
+  float heart = exp(-dot(p - vec3(0.15, -0.35, -0.5), p - vec3(0.15, -0.35, -0.5)) / 3.0) * (0.35 + 1.3 * fil + 0.6 * w2);
+  vec3 em = col * gas * 0.85 + vec3(1.0, 0.95, 0.7) * bar * 0.9 + vec3(0.6, 0.8, 1.0) * m43 * 1.6 + vec3(0.25, 0.4, 1.0) * blue * 0.28 + vec3(1.0, 0.72, 0.52) * heart * 2.4;
+  float ext = gas * 0.3 + bar * 0.2 + blue * 0.05 + lane * 1.2 + mouth * 2.4;
+  return vec4(em * (1.0 - 0.8 * lane) * (1.0 - 0.9 * mouth), ext);
 }`;
 const gS = (s) => gauss() * s, lerp = (a, b, t) => a + (b - a) * t;
 function ballPt(r) { let x, y, z; do { x = rng() * 2 - 1; y = rng() * 2 - 1; z = rng() * 2 - 1; } while (x * x + y * y + z * z > 1); return [x * r, y * r, z * r]; }
@@ -1137,8 +1143,15 @@ function buildObjects() {
   }
   if (cephD) { // Gaia-Cepheiden in den Magellanschen Wolken: Messpunkte mit eigener Entfernung
     const mb = cloudBuilder(), { n, cols } = cephD;
-    for (let i = 0; i < n; i++) mb.add(cols.x[i], cols.y[i], cols.z[i], cols.cloud[i] < 1.5 ? [1.0, 0.86, 0.45] : [0.55, 0.9, 1.0], -1.8, 0.9);
+    for (let i = 0; i < n; i++) mb.add(cols.x[i], cols.y[i], cols.z[i], cols.cloud[i] < 1.5 ? [1.0, 0.86, 0.45] : [0.55, 0.9, 1.0], -1.5, cols.cloud[i] < 1.5 ? 0.6 : 0.35);
     cephMat = objMat.clone(); cephPts = new THREE.Points(mb.geo(), cephMat); cephPts.frustumCulled = false; helio.add(cephPts);
+    const gc = document.createElement('canvas'); gc.width = gc.height = 256; const gx = gc.getContext('2d');
+    for (let k = 0; k < 170; k++) { const a = rng() * 6.283, rr = Math.abs(gauss()) * 34, x = 128 + rr * Math.cos(a), y = 128 + rr * Math.sin(a), R = 8 + rng() * 26;
+      const g = gx.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, 'rgba(255,255,255,0.15)'); g.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = g; gx.fillRect(x - R, y - R, 2 * R, 2 * R); }
+    const gt = new THREE.CanvasTexture(gc);
+    for (const [l, b, d, sx, sy, col, op] of [[280.5, -32.9, 50100, 13000, 11000, 0xb9a98a, 0.55], [302.8, -44.3, 62500, 8500, 6000, 0x7f9cc4, 0.45], [279.46, -31.67, 49500, 2600, 2400, 0xff5c8a, 0.95]]) {
+      const q = lbToScene(l, b, d), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      sp.position.set(q[0] + SUN.x, q[1] + SUN.y, q[2] + SUN.z); sp.scale.set(sx, sy, 1); sp.userData.op = op; world.add(sp); mcGlows.push(sp); }
   }
   buildNebulae();
   // Andromeda-Galaxie (Modell)
@@ -1148,16 +1161,43 @@ function buildObjects() {
   const put = (a, b, h, col, size, al) => { const x = c2.x + a * e1.x + b * w.x + h * n.x, y = c2.y + a * e1.y + b * w.y + h * n.y, z = c2.z + a * e1.z + b * w.z + h * n.z; m.add(x, y, z, col, size, al); };
   for (let k = 0; k < 7000; k++) { const v = el(1300, 1300, 1000); put(v[0], v[1], v[2], [1.0, 0.82, 0.55], 250 + rng() * 200, 0.05 + rng() * 0.04); }
   const tanP = Math.tan(12 * Math.PI / 180);
-  for (let k = 0; k < 40000; k++) {
+  for (let k = 0; k < 70000; k++) {
     let R, phi; const r = rng();
     if (r < 0.38) { R = 10000 + gauss() * 1500; phi = rng() * Math.PI * 2; }
     else { do { R = 1500 - Math.log(1 - rng()) * 6000; } while (R > 24000); phi = (rng() < 0.5 ? 0 : Math.PI) + Math.log(R / 3000) / tanP + gauss() * 0.22; }
     const young = rng() < 0.55; const pink = young && rng() < 0.18;
     const col = pink ? [1.0, 0.45, 0.65] : (R < 5000 ? [1.0, 0.82, 0.62] : (young ? [0.65, 0.78, 1.0] : [0.9, 0.85, 0.75]));
-    put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 350, col, 200 + rng() * 220, 0.03 + rng() * 0.03);
+    put(R * Math.cos(phi), R * Math.sin(phi), gauss() * 350, col, 140 + rng() * 200, 0.025 + rng() * 0.03);
+  }
+  { // Leuchtende Scheibe mit dunklen Staubbahnen (Modell, gemalt), darüber liegen die Punkte
+    const N = 1024, RD = 27000, cv = document.createElement('canvas'); cv.width = cv.height = N; const cx = cv.getContext('2d'), im = cx.createImageData(N, N), D = im.data;
+    const h2 = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy); return (h2(i, j) * (1 - ux) + h2(i + 1, j) * ux) * (1 - uy) + (h2(i, j + 1) * (1 - ux) + h2(i + 1, j + 1) * ux) * uy; };
+    const fb = (x, y) => 0.5 * vn(x, y) + 0.28 * vn(x * 2.1 + 5, y * 2.1) + 0.15 * vn(x * 4.3, y * 4.3 + 9) + 0.07 * vn(x * 9.1, y * 9.1);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const a = ((i + 0.5) / N * 2 - 1) * RD, b = (1 - (j + 0.5) / N * 2) * RD, R = Math.hypot(a, b); if (R > RD) continue;
+      const x = a / 2300, y = b / 2300, wx = fb(x + 3, y + 7) - 0.5, wy = fb(x + 11, y + 2) - 0.5;
+      const Rw = R + wx * 2600, ph = Math.atan2(b, a) + wy * 0.5;
+      const th = 2 * (ph - Math.log(Math.max(1500, Rw) / 3000) / Math.tan(17 * Math.PI / 180)); const arm = Math.pow(0.5 + 0.5 * Math.cos(th), 2.5);
+      const lane = Math.pow(0.5 + 0.5 * Math.cos(th + 1.7), 5) * sstep(2500, 6000, Rw);
+      const ring = Math.exp(-Math.pow((Rw - 10500) / 1500, 2)), grain = fb(x * 3.1, y * 3.1);
+      const core = Math.exp(-R / 1700), bulge = Math.exp(-R / 4200);
+      const disk = Math.exp(-R / 12000) * (0.14 + 0.95 * arm * Math.min(1, R / 5000) + 0.3 * ring) * (0.45 + 1.1 * grain);
+      const dust = Math.min(0.88, (lane * 0.95 + Math.exp(-Math.pow((Rw - 8800) / 550, 2)) * 0.55) * (0.3 + 1.2 * fb(x * 2 + 20, y * 2)));
+      const edge = 1 - sstep(19000, RD, R), k = (1 - dust) * edge;
+      const young = Math.min(1, Math.max(0, (R - 4000) / 6000)), pink = ring * Math.max(0, fb(x * 4 + 40, y * 4) - 0.62) * 4;
+      const o = (j * N + i) * 4;
+      D[o] = Math.min(255, 255 * (1.15 * core + (0.55 * bulge + disk * (0.95 - 0.35 * young) + pink * 0.55) * k));
+      D[o + 1] = Math.min(255, 255 * (0.95 * core + (0.38 * bulge + disk * (0.78 - 0.14 * young) + pink * 0.16) * k));
+      D[o + 2] = Math.min(255, 255 * (0.68 * core + (0.21 * bulge + disk * (0.6 + 0.4 * young) + pink * 0.28) * k));
+      D[o + 3] = 255;
+    }
+    cx.putImageData(im, 0, 0); const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    m31Disk = new THREE.Mesh(new THREE.PlaneGeometry(2 * RD, 2 * RD), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m31Disk.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(e1, w, new THREE.Vector3().crossVectors(e1, w).normalize())); m31Disk.position.copy(c2); m31Disk.visible = false; world.add(m31Disk);
   }
   m31Pts = new THREE.Points(m.geo(), m31Mat); m31Pts.frustumCulled = false; world.add(m31Pts);
-  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 27000, 0)), [1 / 6e6, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+  addLabel('Andromeda-Galaxie (M31) · 2,5 Mio. Lj', c2.clone().add(new THREE.Vector3(0, 17000, 0)), [1 / 6e6, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
 }
 
 function initScene() {
@@ -1824,7 +1864,7 @@ function frame() {
     farPts.geometry.setDrawRange(0, thin > 0.999 ? farKept : Infinity);
     // Magellan-Sterne: immer da, in großen Maßstäben verstärkt (sonst aus 160.000 Lj unsichtbar)
     mcMat.uniforms.uCam.value.copy(camLocal); mcMat.uniforms.uPix.value = pix; mcMat.uniforms.uAlpha.value = 1; mcMat.uniforms.uMinAlpha.value = 0.05 + 0.25 * (1 - sstep(lg(1 / 60000), lg(1 / 8000), ls));
-    mcMat.uniforms.uBoost.value = userBoost + 2.5 + 3.0 * (1 - sstep(lg(1 / 100000), lg(1 / 8000), ls));
+    mcMat.uniforms.uBoost.value = userBoost + 1.4 + 3.0 * (1 - sstep(lg(1 / 100000), lg(1 / 8000), ls));
     irFade += ((irOn ? 1 : 0) - irFade) * Math.min(1, dt * 1.5);
     irMat.uniforms.uAlpha.value = irFade; irMat.uniforms.uPix.value = pix; irMat.uniforms.uBoost.value = userBoost; irPts.visible = irFade > 0.01;
     modelMat.uniforms.uPix.value = pix;
@@ -1837,7 +1877,7 @@ function frame() {
     objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; maserMat.uniforms.uH.value = Hpx;
     for (const nb of NEBS) { const a = nb.hidden ? 0 : sstep(lg(1 / (nb.size * 5)), lg(1 / (nb.size * 1.1)), ls); nb.mat.uniforms.uH.value = Hpx; nb.mat.uniforms.uAlpha.value = a; nb.pts.visible = a > 0.005; if (nb.vol) { nb.volMat.uniforms.uAlpha.value = a; nb.vol.visible = a > 0.005; if (nb.vol.visible) { nb.vol.updateMatrixWorld(true); nb.volMat.uniforms.uInvM.value.copy(nb.vol.matrixWorld).invert(); } nb.volMat.uniforms.uSteps.value = vr ? 32 : 48; }
       if (nb.pm) { nb.pm.uniforms.uH.value = Hpx; nb.pm.uniforms.uAlpha.value = a * (0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(performance.now() * 0.0188)), 2)); nb.pulsar.visible = a > 0.005; } }
-    if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
+    if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); for (const g of mcGlows) { g.material.opacity = g.userData.op * cephMat.uniforms.uAlpha.value; g.visible = g.material.opacity > 0.005; } cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
     if (dustMat) { dustMat.uniforms.uH.value = Hpx; dustMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 1500), lg(1 / 500), ls)) * sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls); dustPts.visible = dustMat.uniforms.uAlpha.value > 0.005; }
     updateNetz(ls); updateOuter(ls, pix); if (cwPts.length) updateCw(ls); if (netzA > 0) for (let k = 0; k < 3; k++) if (cwPts[k]) { cwMat[k].uniforms.uAlpha.value *= 1 - netzA; cwPts[k].visible = cwMat[k].uniforms.uAlpha.value > 0.005; } ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cwOn = cwPts.length > 0; const cA2 = cA * (cwOn ? 1 - sstep(lg(1 / 6e8), lg(1 / 1.5e9), ls) : 1), sA2 = cA * (cwOn ? 1 - sstep(lg(1 / 3e9), lg(1 / 8e9), ls) : 1); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssMat.uniforms.uAlpha.value = sA2; sdssPts.visible = sA2 > 0.005; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
@@ -1849,8 +1889,8 @@ function frame() {
     objMat.uniforms.uAlpha.value = sstep(lg(1 / 400), lg(1 / 40), ls);
     gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
     gcMat.uniforms.uAlpha.value *= 1 - irFade; gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
-    m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 30000), lg(1 / 5000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);
-    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005;
+    m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 9000), lg(1 / 3000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);
+    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value; m31Disk.visible = m31Pts.visible; }
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
