@@ -35,5 +35,5 @@ for g,(ra0,de0) in CEN.items():
     fm=gaussian_filter((foot['f770w']&foot['f1130w']).astype('f4'),28); fade=np.clip((fm-0.5)*2,0,1)**1.3
     rr=np.hypot(E,No)/half; fade*=np.clip((1.05-rr)/0.3,0,1)
     im=(np.clip(rgb*fade[...,None],0,1)**1.05*255).astype('u1')
-    Image.fromarray(im).save('gal_%s.jpg'%g,quality=86); json.dump({'half':half},open('gal_%s.json'%g,'w'))
+    Image.fromarray(im).save('gal_%s.jpg'%g,quality=86); Image.fromarray((np.clip((fm-0.5)*2,0,1)*255).astype('u1')).resize((256,256)).save('gal_%s_m.jpg'%g,quality=80); json.dump({'half':half},open('gal_%s.json'%g,'w'))
     print(g,'half arcmin',half*60)

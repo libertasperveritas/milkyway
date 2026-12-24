@@ -205,13 +205,13 @@ const TAGS = { mess: 'MESSDATEN', modell: 'MODELL', beides: 'MESSDATEN + MODELL'
 // Lage der Scheiben: Mittelpunkt (RA, Dec, Abstand in pc) und zwei Achsen in der Scheibenebene (ICRS)
 const GALSTARS = {
   lmc: { ra: 81.28, dec: -69.78, dist: 49590, a: [0.09156, -0.79775, -0.59600], b: [0.94304, 0.26170, -0.20541], view: 6500, thick: 260, size: 20, alpha: 0.055 },
-  m31: { ra: 10.6847, dec: 41.269, dist: 776000, a: [-0.62622, 0.50416, 0.59470], b: [-0.77582, -0.32751, -0.53929], view: 17000, thick: 220, size: 52, alpha: 0.034 },
+  m31: { ra: 10.6847, dec: 41.269, dist: 776000, a: [-0.62622, 0.50416, 0.59470], b: [-0.77582, -0.32751, -0.53929], view: 17000, thick: 420, size: 52, alpha: 0.034 },
 };
 // Webb-Spiralen: Positionswinkel der großen Achse und Neigung nach Lang et al. 2020, Abstände nach Anand et al. 2021
 const GALWEBB = {
-  ngc628: { ra: 24.17405, dec: 15.78364, dist: 9.84e6, pa: 20.9, inc: 8.9, view: 9000, name: 'Phantomgalaxie (NGC 628) · 32 Mio. Lj' },
-  ngc1365: { ra: 53.40152, dec: -36.14040, dist: 19.57e6, pa: 201.1, inc: 55.4, view: 22000, name: 'NGC 1365 · 64 Mio. Lj' },
-  ngc1300: { ra: 49.92085, dec: -19.41126, dist: 18.99e6, pa: 278.0, inc: 31.8, view: 14000, name: 'NGC 1300 · 62 Mio. Lj' },
+  ngc628: { ra: 24.17405, dec: 15.78364, dist: 9.84e6, pa: 20.9, inc: 8.9, view: 12000, R: 11500, name: 'Phantomgalaxie (NGC 628) · 32 Mio. Lj' },
+  ngc1365: { ra: 53.40152, dec: -36.14040, dist: 19.57e6, pa: 201.1, inc: 55.4, view: 25000, R: 24000, name: 'NGC 1365 · 64 Mio. Lj' },
+  ngc1300: { ra: 49.92085, dec: -19.41126, dist: 18.99e6, pa: 278.0, inc: 31.8, view: 19000, R: 18000, name: 'NGC 1300 · 62 Mio. Lj' },
 };
 const DESTS = [
   { id: 'galaxy', label: 'Milchstraße', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 9000, vr: [0, -0.55, 2.3], cam: [0, 2.6, 3.0],
@@ -280,7 +280,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
   }
   for (const [id, label, name, mly] of [['ngc628', 'Phantomgalaxie', 'Die Phantomgalaxie (NGC 628)', '32'], ['ngc1365', 'Balkenspirale', 'Die Große Balkenspirale (NGC 1365)', '64'], ['ngc1300', 'NGC 1300', 'Die Balkenspirale NGC 1300', '62']]) {
     extra.push({ id, label, focus: () => galCenter(id), scale: 1 / GALWEBB[id].view, vr: [0, -0.05, 1.8], cam: galCam(id, 2.0), title: name, data: 'beides',
-      text: 'Rund ' + mly + ' Millionen Lichtjahre entfernt. Das Bild stammt vom Webb-Teleskop im Infrarot: leuchtender Staub in Orange und Rot, Sterne in Blau. Webb sieht hier keine begehbaren Einzelsterne. Die Punkte und ihre Tiefe sind aus dem Bild abgeleitet (Modell).',
+      text: 'Rund ' + mly + ' Millionen Lichtjahre entfernt. Der innere Teil folgt einer Infrarot-Aufnahme des Webb-Teleskops: Staub in Orange und Rot, Sterne in Blau. Die äußeren Arme, die Tiefe, der Kern und die Sternhaufen ringsum sind Modell.',
       src: 'NASA/ESA/CSA JWST, PHANGS-JWST (Lee et al. 2023), Archiv MAST. Eigene Farbmischung.' });
   }
   DESTS.splice(0, DESTS.length, by('sun'), by('galaxy'), e('gc'), e('orion'), e('pillars'), e('carina'), by('mc'), e('m31'), e('ngc628'), e('ngc1365'), e('ngc1300'), e('ng'), e('cos'), e('tour'), e('lg'), by('hyades'), e('pleiades'), e('crab'), e('tarantula'), e('antennae'), e('sgra'), e('gcir'), e('sgra2'), e('sgra3'));
@@ -478,7 +478,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '24.12.2026 · Nr. 41 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '24.12.2026 · Nr. 42 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -1340,7 +1340,7 @@ function galCam(id, dist) {
   const [A, , N] = galBasis(id); const toSun = SUN.clone().sub(galCenter(id)).normalize(); const n = N.clone(); if (n.dot(toSun) < 0) n.negate();
   const s2 = new THREE.Vector3().crossVectors(n, A).normalize(); let best = null, score = 1e9;
   for (let k = 0; k < 72; k++) { // 40° neben der Scheibenachse, möglichst wenig von oben oder unten (in der Brille bequem)
-    const f = k / 72 * Math.PI * 2, v = n.clone().multiplyScalar(0.766).addScaledVector(A, 0.643 * Math.cos(f)).addScaledVector(s2, 0.643 * Math.sin(f));
+    const f = k / 72 * Math.PI * 2, cn0 = 0, cn = id === 'lmc' ? 0.766 : 0.53, q2 = Math.sqrt(1 - cn * cn), v = n.clone().multiplyScalar(cn).addScaledVector(A, q2 * Math.cos(f)).addScaledVector(s2, q2 * Math.sin(f));
     const q = Math.abs(v.y - 0.35) - 0.05 * v.dot(toSun); if (q < score) { score = q; best = v; }
   }
   return [best.x * dist, best.y * dist, best.z * dist];
@@ -1385,33 +1385,115 @@ async function loadGalStars(id, o) {
     uniforms: { uStep: { value: meta.step }, uThick: { value: G.thick }, uSize: { value: G.size }, uAlpha: { value: 0 }, uH: { value: 1000 }, uMaxPx: { value: 7 } } });
   o.n = n; o.pts = new THREE.Points(g, o.mat); galPlace(o.pts, id); world.add(o.pts);
 }
+// Zufall mit festem Startwert: jedes Mal dasselbe Bild
+function galRand(seed) {
+  let sd = seed; const u = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const g = () => Math.sqrt(-2 * Math.log(u() + 1e-9)) * Math.cos(6.2831853 * u());
+  return [u, g];
+}
+// Räumlicher Kern, Hof aus alten Sternen und Kugelsternhaufen (alles Modell). put(u, v, w, Farbe, Größe, Deckkraft)
+function galBody(put, r01, gs, R, re, nBulge, warm) {
+  for (let k = 0; k < nBulge; k++) { const s = re * (k % 4 ? 1 : 2.4); put(gs() * s, gs() * s, gs() * s * 0.65, warm, R * 0.003 * (0.5 + r01()), 0.035 + 0.08 * r01()); }
+  for (let k = 0; k < 24; k++) put(gs() * re * 0.4, gs() * re * 0.4, gs() * re * 0.3, warm, re * (1.2 + 2 * r01()), 0.018);
+  const shell = (rad) => { const z = 2 * r01() - 1, a = 6.2831853 * r01(), q = Math.sqrt(1 - z * z); return [rad * q * Math.cos(a), rad * q * Math.sin(a), rad * z * 0.8]; };
+  for (let k = 0; k < 3500; k++) { const q = shell(R * 1.15 * Math.pow(r01(), 1.6)); put(q[0], q[1], q[2], [1.0, 0.86, 0.7], R * 0.0035, 0.16 + 0.2 * r01()); }
+  for (let k = 0; k < 130; k++) { const q = shell(R * (0.15 + 1.1 * r01() * r01())), sz = R * 0.0045 * (0.6 + r01());
+    put(q[0], q[1], q[2], [1.0, 0.9, 0.72], sz * 3, 0.22);
+    for (let j = 0; j < 14; j++) put(q[0] + gs() * sz * 0.35, q[1] + gs() * sz * 0.35, q[2] + gs() * sz * 0.35, [1.0, 0.9, 0.72], sz * 0.6, 0.5); }
+}
+function galCloud(o, id, build) { // Punktwolke in Scheibenkoordinaten
+  const b = cloudBuilder(); build((u, v, w, c, size, a) => b.add(u, v, w, c, size, a));
+  const mat = objMat.clone(), pts = new THREE.Points(b.geo(), mat); galPlace(pts, id); world.add(pts); o.extra.push(pts); return pts;
+}
 async function loadGalWebb(id, o) {
   const meta = await (await fetch('gal_' + id + '.json')).json();
-  const img = new Image(); img.src = 'gal_' + id + '.jpg'; await img.decode();
-  const G = GALWEBB[id], half = meta.half * Math.PI / 180 * G.dist, pa = G.pa * Math.PI / 180, ci = Math.cos(G.inc * Math.PI / 180);
-  // Bildpunkt (Ost, Nord am Himmel) -> Lage in der Scheibe (entzerrt)
-  const toDisk = (E, No) => [No * Math.cos(pa) + E * Math.sin(pa), (No * Math.cos(pa - Math.PI / 2) + E * Math.sin(pa - Math.PI / 2)) / ci];
+  const load = async (src) => { const img = new Image(); img.src = src; await img.decode(); return img; };
+  const [img, mimg] = await Promise.all([load('gal_' + id + '.jpg'), load('gal_' + id + '_m.jpg')]);
+  const G = GALWEBB[id], R = G.R, half = meta.half * Math.PI / 180 * G.dist, pa = G.pa * Math.PI / 180, ci = Math.cos(G.inc * Math.PI / 180);
+  const W = 768, pixels = (im) => { const cv = document.createElement('canvas'); cv.width = cv.height = W; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(im, 0, 0, W, W); return [cv, cx, cx.getImageData(0, 0, W, W)]; };
+  const [cv, cx, data] = pixels(img), D = data.data, M = pixels(mimg)[2].data;
+  // Scheibenkoordinaten (u große Achse, v zweite Achse) <-> Bildpunkt (Osten links, Norden oben)
+  const toPix = (u, v) => { const vs = v * ci, E = u * Math.sin(pa) + vs * Math.sin(pa - Math.PI / 2), N = u * Math.cos(pa) + vs * Math.cos(pa - Math.PI / 2);
+    const x = Math.floor((1 - E / half) / 2 * W), y = Math.floor((1 - N / half) / 2 * W); return x >= 0 && x < W && y >= 0 && y < W ? (y * W + x) * 4 : -1; };
+  const toDisk = (E, N) => [N * Math.cos(pa) + E * Math.sin(pa), (N * Math.cos(pa - Math.PI / 2) + E * Math.sin(pa - Math.PI / 2)) / ci];
+  const at = (r, th) => { const k = toPix(r * Math.cos(th), r * Math.sin(th)); return k >= 0 && M[k] > 200 ? k : -1; };
+  const lum = (k) => (D[k] + D[k + 1] + D[k + 2]) / 765;
+  const [r01, gs] = galRand(97);
+  // Windungssinn und Steigung der Spiralarme aus dem Bild bestimmen
+  let tw = 3, best = -1e9;
+  for (const t of [-4, -3, -2, -1.4, 1.4, 2, 3, 4]) {
+    let sab = 0, sa = 0, sb = 0, saa = 0, sbb = 0, n = 0;
+    for (let k = 0; k < 5000; k++) { const r = half * (0.15 + 0.5 * r01()), th = 6.2831853 * r01(), a = at(r, th), b = at(r * 1.3, th + t * Math.log(1.3)); if (a < 0 || b < 0) continue;
+      const x = lum(a), y = lum(b); sab += x * y; sa += x; sb += y; saa += x * x; sbb += y * y; n++; }
+    if (n > 500) { const c = (sab - sa * sb / n) / Math.sqrt((saa - sa * sa / n) * (sbb - sb * sb / n) + 1e-9); if (c > best) { best = c; tw = t; } }
+  }
+  // Lage der zwei Hauptarme aus der Aufnahme bestimmen
+  let cr = 0, ci2 = 0;
+  for (let k = 0; k < 12000; k++) { const r = half * (0.25 + 0.6 * r01()), th = 6.2831853 * r01(), a = at(r, th); if (a < 0) continue; const ph = 2 * (th - tw * Math.log(r)); cr += lum(a) * Math.cos(ph); ci2 += lum(a) * Math.sin(ph); }
+  const phase = Math.atan2(ci2, cr);
+  const arm = (r, th) => Math.pow(0.5 + 0.5 * Math.cos(2 * (th - tw * Math.log(r)) - phase + 0.5 * Math.sin(3 * th + 7 * r / R)), 3);
+  // Farbe an einer Stelle der Scheibe: im Aufnahmegebiet echt, außerhalb entlang der Spiralarme fortgesetzt (Modell)
+  const sample = (r, th) => {
+    let k = at(r, th); if (k >= 0) return [k, 1];
+    const r0 = half * 0.4, base = r > r0 ? r0 + half * 0.5 * (1 - Math.exp(-(r - r0) / (0.7 * half))) : r;
+    for (let t = 0; t < 6; t++) { const ri = base * (1 - 0.1 * (t >> 1)); k = at(ri, th + tw * Math.log(ri / r) + (t % 2) * Math.PI);
+      if (k >= 0) return [k, (0.12 + 1.5 * arm(r, th)) * Math.exp(-Math.max(0, r - half) / (1.4 * R))]; }
+    return null;
+  };
+  const radius = () => { for (;;) { const r = -0.38 * R * Math.log((r01() + 1e-9) * (r01() + 1e-9)); if (r < R * 1.05) return r; } };
+  const edge = (r) => 1 - sstep(0.72 * R, 1.05 * R, r);
+  o.extra = [];
+  galCloud(o, id, (put) => {
+    // Gaswolken: große weiche Flecken in verschiedener Höhe ersetzen die flache Fläche
+    for (let k = 0, t = 0; k < 7000 && t < 60000; t++) {
+      const r = radius(), th = 6.2831853 * r01(), q = sample(r, th); if (!q) continue; const [i, f] = q, l = lum(i); if (l < 0.07) continue; k++;
+      const m = Math.max(D[i], D[i + 1], D[i + 2], 1);
+      put(r * Math.cos(th), r * Math.sin(th), gs() * R * 0.026, [D[i] / m, D[i + 1] / m, D[i + 2] / m], R * (0.025 + 0.045 * r01()), 0.2 * Math.sqrt(l) * f * edge(r) * (0.35 + 0.65 * sstep(0, 0.3 * R, r)));
+    }
+  });
+  galCloud(o, id, (put) => { // einzelne Lichtpunkte: dichter, wo das Bild hell ist
+    for (let k = 0, t = 0; k < 150000 && t < 1500000; t++) {
+      const r = radius(), th = 6.2831853 * r01(), q = sample(r, th); if (!q) continue; const [i, f] = q, l = lum(i); if (l < 0.04 || r01() > Math.sqrt(l) * 1.3 * f * edge(r)) continue; k++;
+      const m = Math.max(D[i], D[i + 1], D[i + 2], 1), blue = D[i + 2] > D[i];
+      const jit = half / W * 1.5;
+      put(r * Math.cos(th) + gs() * jit, r * Math.sin(th) + gs() * jit, gs() * R * (blue ? 0.032 : 0.016), [D[i] / m, D[i + 1] / m, D[i + 2] / m], R * 0.0034 * (0.6 + 2.5 * r01() * r01() * r01()), (0.2 + 0.5 * l) * (0.35 + 0.65 * sstep(0, 0.3 * R, r)));
+    }
+    // junge Sternhaufen ragen als helle Knoten aus der Scheibe
+    for (let k = 0, t = 0; k < 260 && t < 40000; t++) { const r = radius(), th = 6.2831853 * r01(), q = sample(r, th); if (!q || lum(q[0]) < 0.3 || r < 0.08 * R) continue; k++;
+      const z = gs() * R * 0.012; for (let j = 0; j < 22; j++) put(r * Math.cos(th) + gs() * R * 0.004, r * Math.sin(th) + gs() * R * 0.004, z + gs() * R * 0.004, j % 3 ? [0.7, 0.82, 1.0] : [1.0, 0.55, 0.65], R * 0.004, 0.45); }
+  });
+  galCloud(o, id, (put) => galBody(put, r01, gs, R, R * 0.055, 12000, [1.0, 0.84, 0.66]));
+  // die scharfe Aufnahme bleibt nur noch schwach und rund ausgeblendet darunter
+  let rc = 0; for (let r = half * 0.2; r <= half; r += half * 0.05) { let n = 0; for (let k = 0; k < 60; k++) if (at(r, k / 60 * 6.2831853) >= 0) n++; if (n > 45) rc = r; }
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, d = toDisk((1 - 2 * (x + 0.5) / W) * half, (1 - 2 * (y + 0.5) / W) * half), f = 1 - sstep(rc * 0.55, rc * 1.15, Math.hypot(d[0], d[1]));
+    D[i] *= f; D[i + 1] *= f; D[i + 2] *= f; }
+  cx.putImageData(data, 0, 0);
   const q = new THREE.BufferGeometry(), P = [], UV = [];
   for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const d = toDisk((1 - 2 * u) * half, (2 * v - 1) * half); P.push(d[0], d[1], 0); UV.push(u, v); }
   q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); q.setIndex([0, 1, 2, 0, 2, 3]);
-  const tx = new THREE.Texture(img); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true;
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
   o.quad = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
   galPlace(o.quad, id); world.add(o.quad);
-  // Punkte aus dem Bild: hellere Stellen dichter, Tiefe (Modell) gibt der Scheibe Körper
-  const W = 768, cv = document.createElement('canvas'); cv.width = cv.height = W; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, W, W);
-  const D = cx.getImageData(0, 0, W, W).data; const pos = [], col = [], sz = [], al = [];
-  let sd = 97; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
-  const cell = 2 * half / W;
-  for (let t = 0; t < 1500000 && sz.length < 120000; t++) {
-    const x = r01() * W, y = r01() * W, k = (Math.floor(y) * W + Math.floor(x)) * 4, lum = (D[k] + D[k + 1] + D[k + 2]) / 765;
-    if (lum < 0.04 || r01() > lum * 1.4) continue;
-    const d = toDisk((1 - 2 * x / W) * half, (1 - 2 * y / W) * half), m = Math.max(D[k], D[k + 1], D[k + 2], 1);
-    pos.push(d[0], d[1], (r01() + r01() + r01() - 1.5) * (180 + 900 * Math.exp(-Math.hypot(d[0], d[1]) / 1500)));
-    col.push(D[k] / m, D[k + 1] / m, D[k + 2] / m); sz.push(cell * (0.8 + 2.2 * r01() * r01())); al.push(0.12 + 0.45 * lum);
+}
+// Andromeda: Kern, Hof, Scheibendicke und die beiden Begleiter M32 und M110 (Modell)
+function buildM31Body(o) {
+  const [r01, gs] = galRand(31), R = 26000; o.extra = [];
+  galCloud(o, 'm31', (put) => galBody(put, r01, gs, R, 800, 16000, [1.0, 0.82, 0.58]));
+  const cv = m31Disk && m31Disk.material.map.image;
+  if (cv) { const W = cv.width, D = cv.getContext('2d').getImageData(0, 0, W, W).data, RD = 27000;
+    galCloud(o, 'm31', (put) => { for (let k = 0, t = 0; k < 40000 && t < 600000; t++) {
+      const x = Math.floor(r01() * W), y = Math.floor(r01() * W), i = (y * W + x) * 4, l = (D[i] + D[i + 1] + D[i + 2]) / 765; if (l < 0.05 || r01() > l) continue; k++;
+      const m = Math.max(D[i], D[i + 1], D[i + 2], 1), puff = k % 9 === 0;
+      put(((x + 0.5) / W * 2 - 1) * RD, (1 - (y + 0.5) / W * 2) * RD, gs() * (puff ? 450 : 320), [D[i] / m, D[i + 1] / m, D[i + 2] / m], puff ? 700 + 900 * r01() : 60 + 120 * r01(), puff ? 0.035 * l : 0.2); } });
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('sizePc', new THREE.Float32BufferAttribute(sz, 1)); g.setAttribute('alpha', new THREE.Float32BufferAttribute(al, 1));
-  o.mat = objMat.clone(); o.pts = new THREE.Points(g, o.mat); galPlace(o.pts, id); world.add(o.pts);
+  const c0 = galCenter('m31'), [A, B, N] = galBasis('m31'), inv = new THREE.Matrix3().set(A.x, A.y, A.z, B.x, B.y, B.z, N.x, N.y, N.z);
+  galCloud(o, 'm31', (put) => {
+    for (const [ra, de, d, n, sx, sy, sz] of [[10.674, 40.865, 776000, 2600, 260, 260, 230], [10.092, 41.685, 824000, 7000, 1500, 750, 620]]) {
+      const p = new THREE.Vector3(...icrsToScene(ra, de, d)).add(SUN).sub(c0).applyMatrix3(inv);
+      for (let k = 0; k < n; k++) put(p.x + gs() * sx, p.y + gs() * sy, p.z + gs() * sz, [1.0, 0.86, 0.66], 70 + 130 * r01(), 0.12 + 0.2 * r01());
+      for (let k = 0; k < 8; k++) put(p.x, p.y, p.z, [1.0, 0.88, 0.68], sx * (1 + 0.5 * k), 0.07);
+    }
+  });
 }
 function loadGal(id) {
   const o = galObj[id] = { state: 'lädt', shown: 0, fade: 0 };
@@ -1432,9 +1514,10 @@ function updateGalaxies(ls, Hpx) {
     o.fade = Math.min(1, o.fade + 0.02);
     const a = sstep(lg(1 / (view * 40)), lg(1 / (view * 6)), ls) * (near ? 1 : 0) * o.fade;
     o.shown = a;
+    if (id === 'm31' && !o.extra) buildM31Body(o);
+    for (const p of o.extra || []) { p.material.uniforms.uH.value = Hpx; p.material.uniforms.uAlpha.value = a * Math.pow(10, 0.2 * userBoost); p.visible = a > 0.005; }
     if (o.quad) {
-      o.quad.material.opacity = a * 0.85; o.quad.visible = a > 0.005;
-      o.mat.uniforms.uH.value = Hpx; o.mat.uniforms.uAlpha.value = a; o.pts.visible = a > 0.005;
+      o.quad.material.opacity = a * 0.35; o.quad.visible = a > 0.005;
     } else {
       // aus der Ferne weniger Punkte zeichnen (die Reihenfolge ist zufällig), dafür etwas kräftiger
       const frac = Math.min(1, Math.max(0.12, Math.pow(10, ls) * view * 1.1));
@@ -2061,7 +2144,7 @@ function frame() {
     gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
     gcMat.uniforms.uAlpha.value *= 1 - irFade; gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
     m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 9000), lg(1 / 3000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);
-    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; const m31Echt = galShown('m31'); m31Mat.uniforms.uAlpha.value *= 1 - 0.7 * m31Echt; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value * (1 - 0.25 * m31Echt); m31Disk.visible = m31Pts.visible; }
+    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; const m31Echt = galShown('m31'); m31Mat.uniforms.uAlpha.value *= 1 - 0.7 * m31Echt; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value * (1 - 0.6 * m31Echt); m31Disk.visible = m31Pts.visible; }
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
