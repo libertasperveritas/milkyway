@@ -781,6 +781,9 @@ function buildNetz(d) {
           vec3 glow = (col * 1.8 + vec3(0.9, 0.55, 0.22) * lum) * tip * (1.0 - smoothstep(700.0, 1800.0, uRho));
           float ang = acos(clamp(d.z, -1.0, 1.0));
           vec3 knot = (vec3(1.0, 0.93, 0.7) * exp(-pow(ang / 0.022, 2.0)) + vec3(1.0, 0.55, 0.3) * 0.45 * exp(-pow(ang / 0.08, 2.0))) * uKnot;
+          // Anfang als Lichtpunkt: nur ein kleiner Kreis um den Knoten ist offen und weitet sich mit dem Wachstum
+          float r0 = 0.012 * pow(uRho, 1.12), open = 1.0 - smoothstep(0.15 * r0, r0, ang * clamp(1.5 - 2.6 * lum, 0.35, 1.5)); // helle Fäden eilen voraus
+          m *= open; glow *= open; tip *= open;
           gl_FragColor = vec4((col * m + glow + wide * tip * 0.25 + knot) * uAlpha, m * uAlpha);
           #include <colorspace_fragment>
         }`,
