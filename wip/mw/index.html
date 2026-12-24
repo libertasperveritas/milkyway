@@ -202,6 +202,17 @@ const TOUR_ACC = 8, TOUR_DEC = 8, TOUR_STOP = 3; // Sekunden: Anfahren, Ausrolle
 let tourRun = 0, tourBrake = null;
 let farKept = 0, extraPts = null, extraMat = null; // Zusatzsterne (Modell) für den Blick von außen
 const TAGS = { mess: 'MESSDATEN', modell: 'MODELL', beides: 'MESSDATEN + MODELL' };
+// Lage der Scheiben: Mittelpunkt (RA, Dec, Abstand in pc) und zwei Achsen in der Scheibenebene (ICRS)
+const GALSTARS = {
+  lmc: { ra: 81.28, dec: -69.78, dist: 49590, a: [0.09156, -0.79775, -0.59600], b: [0.94304, 0.26170, -0.20541], view: 6500, thick: 260, size: 20, alpha: 0.055 },
+  m31: { ra: 10.6847, dec: 41.269, dist: 776000, a: [-0.62622, 0.50416, 0.59470], b: [-0.77582, -0.32751, -0.53929], view: 17000, thick: 220, size: 52, alpha: 0.034 },
+};
+// Webb-Spiralen: Positionswinkel der großen Achse und Neigung nach Lang et al. 2020, Abstände nach Anand et al. 2021
+const GALWEBB = {
+  ngc628: { ra: 24.17405, dec: 15.78364, dist: 9.84e6, pa: 20.9, inc: 8.9, view: 9000, name: 'Phantomgalaxie (NGC 628) · 32 Mio. Lj' },
+  ngc1365: { ra: 53.40152, dec: -36.14040, dist: 19.57e6, pa: 201.1, inc: 55.4, view: 22000, name: 'NGC 1365 · 64 Mio. Lj' },
+  ngc1300: { ra: 49.92085, dec: -19.41126, dist: 18.99e6, pa: 278.0, inc: 31.8, view: 14000, name: 'NGC 1300 · 62 Mio. Lj' },
+};
 const DESTS = [
   { id: 'galaxy', label: 'Milchstraße', focus: () => new THREE.Vector3(0, 0, 0), scale: 1 / 9000, vr: [0, -0.55, 2.3], cam: [0, 2.6, 3.0],
     title: 'Die Milchstraße von außen', text: 'Rund 100.000 Lichtjahre Durchmesser, ein Balken in der Mitte, vier große Spiralarme. Die Sonne liegt etwa 26.700 Lichtjahre vom Zentrum entfernt. Die bunten Punkte sind gemessene Orte von 199 jungen Sternen (Maser), ihre Farbe zeigt den Spiralarm. Die hellen Arme sind an diese Punkte angepasst, die blasseren Fortsetzungen sind Modell. Der braune Dunst um die Sonne ist der gemessene Staub. Der gelbe Kreis zeigt, wie weit die Gaia-Sterne in diesem Raum reichen.', src: 'Maser: Reid et al. 2019 (BeSSeL, VLBI-Parallaxen). Spiralarme: logarithmische Spiralen an die Maser angepasst, außerhalb der Messpunkte blasser fortgesetzt (Modell). Staub: Gaia DR3 (GSP-Phot-Extinktion von rund 465 Millionen Sternen, bis etwa 5.000 Parsec). Balken, Scheibe: Modell. Gelber Bereich und Magellansche Wolken: echte Gaia-Messungen.', data: 'beides' },
@@ -241,7 +252,7 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Das Zentrum im Infrarot', text: 'So sieht das Teleskop 2MASS die Mitte der Milchstraße, ein Ausschnitt von rund 2.700 Lichtjahren: 160.000 echte Sterne im nahen Infrarot, das den Staub durchdringt. Rote Sterne liegen hinter viel Staub, bläuliche davor. Achtung: Die Entfernung der einzelnen Sterne ist unbekannt. Alle stehen hier auf einer Fläche in 26.700 Lichtjahren, auch die vielen Vordergrundsterne.', src: 'Sterne: 2MASS Point Source Catalog (Skrutskie et al. 2006), hellste Sterne bis Ks ≈ 9 mag im Umkreis von 2,9° um Sgr A*. Entfernung: Annahme, nicht gemessen.', data: 'mess' },
     { id: 'pleiades', label: 'Plejaden', focus: () => objPos.pleiades(), scale: 0.1, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
       title: 'Die Plejaden (M45)', text: 'Etwa 440 Lichtjahre entfernt und rund 100 Millionen Jahre alt. Über tausend Sterne, die gemeinsam entstanden sind. Die hellsten leuchten bläulich, mit bloßem Auge sieht man etwa sieben davon, das Siebengestirn.', src: 'Lage und Entfernung: Gaia-Ergebnisse. Verteilung der Sterne und Farben: Modell, keine einzelnen Messdaten.', data: 'modell' },
-    { id: 'orion', label: 'Orion-Nebel', focus: () => objPos.orion(), scale: 0.12, vr: [0, -0.05, 1.5], cam: [0, 0.6, 1.8],
+    { id: 'orion', label: 'Orion-Nebel', focus: () => objPos.orion(), scale: 0.12, vr: [0, -0.05, 1.5], cam: nebCam(objPos.orion(), 1.8),
       title: 'Der Orion-Nebel (M42)', text: 'Etwa 1.270 Lichtjahre entfernt, die nächste große Sternentstehungsregion. Rotes Wasserstoffgas, türkisfarbene Sauerstoffwolken und mittendrin die vier Sterne des Trapezes. Du schaust in eine Höhle, die ihr Licht in die Wand der Gaswolke gefressen hat. Das bloße Auge sieht ihn als verschwommenen Fleck im Schwert des Orion.', src: 'Lage und Entfernung: Literatur (VLBI-Parallaxe, rund 390 pc). Form, Farben und Tiefe: Modell nach Hubble- und Webb-Aufnahmen.', data: 'modell' },
     { id: 'pillars', label: 'Säulen der Schöpfung', focus: () => NEBPOS.pillars(), scale: 0.27, vr: [0, -0.05, 1.5], cam: nebCam(NEBPOS.pillars(), 1.8),
       title: 'Die Säulen der Schöpfung (M16)', text: 'Im Adlernebel, rund 5.700 Lichtjahre entfernt. Drei Säulen aus Gas und Staub, die größte etwa 4 Lichtjahre hoch. Das Licht junger, heißer Sterne frisst sie langsam weg, an den Spitzen entstehen neue Sterne. Gehe in die Lücken zwischen den Säulen: Die Tiefe ist nicht gemessen, die Säulen sind hier Schicht für Schicht nachgebaut.', src: 'Lage: Literatur, Entfernung nach Gaia-Sternhaufen NGC 6611 (rund 1,7 kpc). Form und Farbe: Modell nach den Hubble- und Webb-Aufnahmen, die Tiefe ist erfunden.', data: 'modell' },
@@ -257,8 +268,23 @@ const objPos = { orion: () => NEBPOS.orion(), pleiades: () => posOf(166.57, -23.
       title: 'Die Andromeda-Galaxie (M31)', text: 'Etwa 2,5 Millionen Lichtjahre entfernt, über 150.000 Lichtjahre groß und mit rund einer Billion Sternen. Sie nähert sich der Milchstraße mit etwa 110 km/s. In vier bis fünf Milliarden Jahren werden beide verschmelzen. Gaia misst hier keine einzelnen Sterne.', src: 'Lage und Entfernung: Literaturwerte. Gestalt: Modell.', data: 'modell' },
   ];
   const by = (id) => DESTS.find(d => d.id === id), e = (id) => extra.find(d => d.id === id);
-  DESTS.splice(0, DESTS.length, by('galaxy'), e('gc'), e('orion'), e('pillars'), e('carina'), by('mc'), e('m31'), e('ng'), e('cos'), e('tour'), by('sun'), e('lg'), by('hyades'), e('pleiades'), e('crab'), e('tarantula'), e('antennae'), e('sgra'), e('gcir'), e('sgra2'), e('sgra3'));
-  for (const id of ['sun', 'hyades', 'pleiades', 'crab', 'tarantula', 'antennae', 'lg']) { const d = DESTS.find(x => x.id === id); if (d) d.hidden = true; }
+  { // Große Magellansche Wolke: eigene Sterne, deshalb ist sie jetzt das Ankunftsziel
+    const d = by('mc'); d.label = 'Magellansche Wolken'; d.focus = () => galCenter('lmc'); d.scale = 1 / 6500; d.vr = [0, -0.1, 1.7]; d.cam = galCam('lmc', 1.9);
+    d.title = 'Die Große Magellansche Wolke'; d.data = 'beides';
+    d.text = 'Unsere Nachbargalaxie in 162.000 Lichtjahren. Du siehst 1,4 Millionen einzelne Sterne, die Gaia vermessen hat: Ort am Himmel, Helligkeit und Farbe. Die Tiefe ist Modell (geneigte Scheibe). Etwas weiter liegt die Kleine Magellansche Wolke.';
+    d.src = 'ESA/Gaia DR3 (CC BY-SA 3.0 IGO). Neigung: van der Marel & Kallivayalil 2014. Abstand: Pietrzyński et al. 2019.';
+    const m = e('m31'); m.scale = 1 / 17000; m.vr = [0, -0.1, 2.3]; m.cam = galCam('m31', 2.5); m.data = 'beides';
+    m.text = 'Unsere große Nachbarin in 2,5 Millionen Lichtjahren. Fast 1,9 Millionen der Punkte sind echte Sterne, die das Hubble-Teleskop einzeln abgebildet hat (rund zwei Drittel der jungen Scheibe). Die blasse Scheibe außerhalb dieses Gebiets und die Tiefe sind Modell.';
+    m.src = 'NASA/ESA Hubble: PHAT (Williams et al.) und PHAST (Chen et al. 2025), Archiv MAST.';
+    const sun = by('sun'); sun.label = 'Unsere Sonne'; sun.title = 'Unsere Sonne – zurück zum Start';
+  }
+  for (const [id, label, name, mly] of [['ngc628', 'Phantomgalaxie', 'Die Phantomgalaxie (NGC 628)', '32'], ['ngc1365', 'Balkenspirale', 'Die Große Balkenspirale (NGC 1365)', '64'], ['ngc1300', 'NGC 1300', 'Die Balkenspirale NGC 1300', '62']]) {
+    extra.push({ id, label, focus: () => galCenter(id), scale: 1 / GALWEBB[id].view, vr: [0, -0.05, 1.8], cam: galCam(id, 2.0), title: name, data: 'beides',
+      text: 'Rund ' + mly + ' Millionen Lichtjahre entfernt. Das Bild stammt vom Webb-Teleskop im Infrarot: leuchtender Staub in Orange und Rot, Sterne in Blau. Webb sieht hier keine begehbaren Einzelsterne. Die Punkte und ihre Tiefe sind aus dem Bild abgeleitet (Modell).',
+      src: 'NASA/ESA/CSA JWST, PHANGS-JWST (Lee et al. 2023), Archiv MAST. Eigene Farbmischung.' });
+  }
+  DESTS.splice(0, DESTS.length, by('sun'), by('galaxy'), e('gc'), e('orion'), e('pillars'), e('carina'), by('mc'), e('m31'), e('ngc628'), e('ngc1365'), e('ngc1300'), e('ng'), e('cos'), e('tour'), e('lg'), by('hyades'), e('pleiades'), e('crab'), e('tarantula'), e('antennae'), e('sgra'), e('gcir'), e('sgra2'), e('sgra3'));
+  for (const id of ['hyades', 'pleiades', 'crab', 'tarantula', 'antennae', 'lg']) { const d = DESTS.find(x => x.id === id); if (d) d.hidden = true; }
 }
 
 // ---------- Hilfen ----------
@@ -1163,8 +1189,7 @@ function buildObjects() {
   buildNebulae();
   // Andromeda-Galaxie (Modell)
   const m = cloudBuilder(); const c2 = objPos.m31();
-  const u = c2.clone().sub(SUN).normalize(); const e1 = new THREE.Vector3().crossVectors(u, new THREE.Vector3(0, 1, 0)).normalize(); const e2 = new THREE.Vector3().crossVectors(u, e1).normalize();
-  const inc = 77 * Math.PI / 180; const n = u.clone().multiplyScalar(Math.cos(inc)).addScaledVector(e2, Math.sin(inc)).normalize(); const w = new THREE.Vector3().crossVectors(n, e1).normalize();
+  const M31B = galBasis('m31'); const e1 = M31B[0], w = M31B[1], n = M31B[2];
   const put = (a, b, h, col, size, al) => { const x = c2.x + a * e1.x + b * w.x + h * n.x, y = c2.y + a * e1.y + b * w.y + h * n.y, z = c2.z + a * e1.z + b * w.z + h * n.z; m.add(x, y, z, col, size, al); };
   for (let k = 0; k < 7000; k++) { const v = el(1300, 1300, 1000); put(v[0], v[1], v[2], [1.0, 0.82, 0.55], 250 + rng() * 200, 0.05 + rng() * 0.04); }
   const tanP = Math.tan(12 * Math.PI / 180);
@@ -1288,9 +1313,135 @@ function initScene() {
   addLabel('Hyaden', DESTS.find(d => d.id === 'hyades').focus().add(new THREE.Vector3(0, 9, 0)), [0.006, 0.6], { color: '#ffc46b', weight: 600 });
 
   buildSgrA();
+  addGalLabels();
   const rc = document.createElement('canvas'); rc.width = rc.height = 128; const rx = rc.getContext('2d');
   rx.strokeStyle = '#ffc46b'; rx.lineWidth = 7; rx.beginPath(); rx.arc(64, 64, 52, 0, Math.PI * 2); rx.stroke();
   selRing = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(rc), depthTest: false, transparent: true })); selRing.visible = false; selRing.renderOrder = 11; scene.add(selRing);
+}
+
+// ---------- Weitere Galaxien: echte Sterne (Gaia, Hubble) und Webb-Aufnahmen, erst beim Anflug geladen ----------
+function galDef(id) { return GALSTARS[id] || GALWEBB[id]; }
+function icrsVec(v) { const g = AG.map(r => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]); return new THREE.Vector3(...gal3(g[0], g[1], g[2])); }
+function galCenter(id) { const g = galDef(id); return new THREE.Vector3(...icrsToScene(g.ra, g.dec, g.dist)).add(SUN); }
+// Achsen der Scheibe in Szenenkoordinaten: große Achse, zweite Achse, Flächennormale
+function galBasis(id) {
+  const g = galDef(id); let a = g.a, b = g.b;
+  if (!a) {
+    const ra = g.ra * Math.PI / 180, de = g.dec * Math.PI / 180, pa = g.pa * Math.PI / 180, i = g.inc * Math.PI / 180;
+    const n0 = [Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)];
+    const N = [-Math.sin(de) * Math.cos(ra), -Math.sin(de) * Math.sin(ra), Math.cos(de)], E = [-Math.sin(ra), Math.cos(ra), 0];
+    const dir = (p) => N.map((v, k) => v * Math.cos(p) + E[k] * Math.sin(p));
+    a = dir(pa); const m = dir(pa - Math.PI / 2); b = m.map((v, k) => v * Math.cos(i) - n0[k] * Math.sin(i));
+  }
+  const A = icrsVec(a).normalize(), B = icrsVec(b).normalize(); return [A, B, new THREE.Vector3().crossVectors(A, B).normalize()];
+}
+// Ankunft: schräg von der Seite, die man von der Erde aus sieht, 40° aus der Senkrechten, Galaxie in Bildmitte
+function galCam(id, dist) {
+  const [A, , N] = galBasis(id); const toSun = SUN.clone().sub(galCenter(id)).normalize(); const n = N.clone(); if (n.dot(toSun) < 0) n.negate();
+  const s2 = new THREE.Vector3().crossVectors(n, A).normalize(); let best = null, score = 1e9;
+  for (let k = 0; k < 72; k++) { // 40° neben der Scheibenachse, möglichst wenig von oben oder unten (in der Brille bequem)
+    const f = k / 72 * Math.PI * 2, v = n.clone().multiplyScalar(0.766).addScaledVector(A, 0.643 * Math.cos(f)).addScaledVector(s2, 0.643 * Math.sin(f));
+    const q = Math.abs(v.y - 0.35) - 0.05 * v.dot(toSun); if (q < score) { score = q; best = v; }
+  }
+  return [best.x * dist, best.y * dist, best.z * dist];
+}
+const galObj = {};   // id -> { state, group, mat, n, shown }
+const galShown = (id) => (galObj[id] && galObj[id].shown) || 0;
+const galVS = `
+  attribute vec2 uv2s; attribute vec4 bc;
+  uniform float uStep, uThick, uSize, uAlpha, uH, uMaxPx;
+  varying vec3 vColor; varying float vAlpha;
+  float h(float k){ return fract(sin(float(gl_VertexID) * k) * 43758.5453); }
+  void main(){
+    vec2 p = uv2s * uStep;
+    float z = (h(12.9898) + h(78.233) + h(39.425) - 1.5) * 2.0 * uThick * (1.0 + 2.5 * exp(-length(p) / 1800.0));
+    vec4 mv = modelViewMatrix * vec4(p, z, 1.0);
+    gl_Position = projectionMatrix * mv;
+    float br = bc.x, t = bc.y;
+    float sc = length(modelViewMatrix[0].xyz);
+    float px = uSize * (0.5 + 3.0 * br * br * br) * sc * projectionMatrix[1][1] * uH * 0.5 / max(-mv.z, 0.01);
+    gl_PointSize = clamp(px, 1.0, uMaxPx);
+    vAlpha = uAlpha * (0.3 + 0.7 * br) * min(1.0, 0.35 + px * px * 0.3);
+    vec3 c = mix(vec3(0.55, 0.70, 1.0), vec3(1.0, 0.95, 0.88), smoothstep(0.08, 0.42, t));
+    c = mix(c, vec3(1.0, 0.76, 0.46), smoothstep(0.42, 0.68, t));
+    vColor = mix(c, vec3(1.0, 0.52, 0.34), smoothstep(0.68, 0.95, t));
+  }`;
+const galFS = `
+  varying vec3 vColor; varying float vAlpha;
+  void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vColor, (1.0 - r * r) * vAlpha); }`;
+function galPlace(obj, id) {
+  const [A, B, N] = galBasis(id); obj.matrixAutoUpdate = false; obj.matrix.makeBasis(A, B, N).setPosition(galCenter(id)); obj.frustumCulled = false; obj.matrixWorldNeedsUpdate = true;
+}
+async function loadGalStars(id, o) {
+  const meta = await (await fetch('gal_' + id + '.json')).json();
+  const res = await fetch('gal_' + id + '.b64.txt'); if (!res.ok) throw new Error('gal_' + id);
+  const bytes = decodeBase64Bytes(await res.text()); const n = meta.count;
+  const pos = new Int16Array(n * 2), U = new Int16Array(bytes.buffer, 0, n), V = new Int16Array(bytes.buffer, 2 * n, n);
+  const bc = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { pos[2 * i] = U[i]; pos[2 * i + 1] = V[i]; bc[4 * i] = bytes[4 * n + i]; bc[4 * i + 1] = bytes[5 * n + i]; }
+  const g = new THREE.BufferGeometry(), G = GALSTARS[id];
+  g.setAttribute('uv2s', new THREE.BufferAttribute(pos, 2)); g.setAttribute('bc', new THREE.BufferAttribute(bc, 4, true)); g.setDrawRange(0, n);
+  o.mat = new THREE.ShaderMaterial({ vertexShader: galVS, fragmentShader: galFS, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    uniforms: { uStep: { value: meta.step }, uThick: { value: G.thick }, uSize: { value: G.size }, uAlpha: { value: 0 }, uH: { value: 1000 }, uMaxPx: { value: 7 } } });
+  o.n = n; o.pts = new THREE.Points(g, o.mat); galPlace(o.pts, id); world.add(o.pts);
+}
+async function loadGalWebb(id, o) {
+  const meta = await (await fetch('gal_' + id + '.json')).json();
+  const img = new Image(); img.src = 'gal_' + id + '.jpg'; await img.decode();
+  const G = GALWEBB[id], half = meta.half * Math.PI / 180 * G.dist, pa = G.pa * Math.PI / 180, ci = Math.cos(G.inc * Math.PI / 180);
+  // Bildpunkt (Ost, Nord am Himmel) -> Lage in der Scheibe (entzerrt)
+  const toDisk = (E, No) => [No * Math.cos(pa) + E * Math.sin(pa), (No * Math.cos(pa - Math.PI / 2) + E * Math.sin(pa - Math.PI / 2)) / ci];
+  const q = new THREE.BufferGeometry(), P = [], UV = [];
+  for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const d = toDisk((1 - 2 * u) * half, (2 * v - 1) * half); P.push(d[0], d[1], 0); UV.push(u, v); }
+  q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); q.setIndex([0, 1, 2, 0, 2, 3]);
+  const tx = new THREE.Texture(img); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true;
+  o.quad = new THREE.Mesh(q, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+  galPlace(o.quad, id); world.add(o.quad);
+  // Punkte aus dem Bild: hellere Stellen dichter, Tiefe (Modell) gibt der Scheibe Körper
+  const W = 768, cv = document.createElement('canvas'); cv.width = cv.height = W; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, W, W);
+  const D = cx.getImageData(0, 0, W, W).data; const pos = [], col = [], sz = [], al = [];
+  let sd = 97; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const cell = 2 * half / W;
+  for (let t = 0; t < 1500000 && sz.length < 120000; t++) {
+    const x = r01() * W, y = r01() * W, k = (Math.floor(y) * W + Math.floor(x)) * 4, lum = (D[k] + D[k + 1] + D[k + 2]) / 765;
+    if (lum < 0.04 || r01() > lum * 1.4) continue;
+    const d = toDisk((1 - 2 * x / W) * half, (1 - 2 * y / W) * half), m = Math.max(D[k], D[k + 1], D[k + 2], 1);
+    pos.push(d[0], d[1], (r01() + r01() + r01() - 1.5) * (180 + 900 * Math.exp(-Math.hypot(d[0], d[1]) / 1500)));
+    col.push(D[k] / m, D[k + 1] / m, D[k + 2] / m); sz.push(cell * (0.8 + 2.2 * r01() * r01())); al.push(0.12 + 0.45 * lum);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('sizePc', new THREE.Float32BufferAttribute(sz, 1)); g.setAttribute('alpha', new THREE.Float32BufferAttribute(al, 1));
+  o.mat = objMat.clone(); o.pts = new THREE.Points(g, o.mat); galPlace(o.pts, id); world.add(o.pts);
+}
+function loadGal(id) {
+  const o = galObj[id] = { state: 'lädt', shown: 0, fade: 0 };
+  (GALSTARS[id] ? loadGalStars(id, o) : loadGalWebb(id, o)).then(() => { o.state = 'da'; }).catch((err) => { console.warn('Galaxie nicht geladen', id, err); o.state = 'fehler'; setTimeout(() => { delete galObj[id]; }, 15000); });
+}
+function addGalLabels() {
+  for (const [id, G] of Object.entries(GALWEBB)) addLabel(G.name, galCenter(id).add(new THREE.Vector3(0, G.view * 1.25, 0)), [1 / 3e7, 1 / 6000], { color: '#cfd8ff', size: 40, ang: 0.03, center: 0.5 });
+}
+const galC = {}; const _gf = new THREE.Vector3();
+function updateGalaxies(ls, Hpx) {
+  const dest = currentDest === 'mc' ? 'lmc' : currentDest;
+  for (const id of Object.keys(GALSTARS).concat(Object.keys(GALWEBB))) {
+    const view = galDef(id).view, c = galC[id] || (galC[id] = galCenter(id));
+    const near = _gf.copy(nav.focus).distanceTo(c) < view * 4 && ls < lg(1 / (view * 0.12));
+    // nur laden, wenn man wirklich hinfliegt
+    if (!galObj[id] && (id === dest || (near && ls > lg(1 / (view * 8))))) loadGal(id);
+    const o = galObj[id]; if (!o || o.state !== 'da') continue;
+    o.fade = Math.min(1, o.fade + 0.02);
+    const a = sstep(lg(1 / (view * 40)), lg(1 / (view * 6)), ls) * (near ? 1 : 0) * o.fade;
+    o.shown = a;
+    if (o.quad) {
+      o.quad.material.opacity = a * 0.85; o.quad.visible = a > 0.005;
+      o.mat.uniforms.uH.value = Hpx; o.mat.uniforms.uAlpha.value = a; o.pts.visible = a > 0.005;
+    } else {
+      // aus der Ferne weniger Punkte zeichnen (die Reihenfolge ist zufällig), dafür etwas kräftiger
+      const frac = Math.min(1, Math.max(0.12, Math.pow(10, ls) * view * 1.1));
+      o.pts.geometry.setDrawRange(0, Math.floor(o.n * frac));
+      o.mat.uniforms.uH.value = Hpx; o.mat.uniforms.uAlpha.value = a * GALSTARS[id].alpha * Math.pow(10, 0.2 * userBoost) / Math.sqrt(frac); o.pts.visible = a > 0.005;
+    }
+  }
 }
 
 // ---------- Ziele & Flug ----------
@@ -1328,10 +1479,17 @@ function flyTo(id) {
     if (f.lengthSq() > 1e-6) { const ang = Math.atan2(f.z, f.x); rig.position.sub(h).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(h); rig.rotation.y += ang; }
     d._anchor = h.clone().add(new THREE.Vector3(d.vr[2], d.vr[1], 0));
   }
+  const face = vr0 && !faceX && (d.face || ['orion', 'pillars', 'carina', 'mc', 'm31', 'ngc628', 'ngc1365', 'ngc1300'].includes(id));
+  if (face) { // In der Brille: Blickrichtung so drehen, dass man die Schauseite vor sich hat
+    const w = new THREE.Vector3(...d.cam).normalize().negate(); w.y = Math.max(-0.65, Math.min(0.65, w.y)); w.normalize();
+    const h = headWorld(new THREE.Vector3()), f = headDir(new THREE.Vector3());
+    if (Math.hypot(f.x, f.z) > 1e-3 && Math.hypot(w.x, w.z) > 1e-3) { const ang = Math.atan2(f.z, f.x) - Math.atan2(w.z, w.x); rig.position.sub(h).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(h); rig.rotation.y += ang; }
+    d._anchor = h.clone().addScaledVector(w, Math.hypot(d.vr[1], d.vr[2]));
+  }
   const currentDestPrev = currentDest; currentDest = id; setStory(d);
   for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (GCFAM.includes(id) && b.dataset.id === 'gc'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: id === 'cos' ? 150 : 1.3 * (id === 'sgra3' ? (GCFAM.includes(currentDestPrev) ? 5 : 10) : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
+  flight = { t: 0, dur: id === 'cos' ? 150 : 1.3 * (id === 'sgra3' ? (GCFAM.includes(currentDestPrev) ? 5 : 10) : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX || face ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
   if (id === 'cos') {
     flight.lin = true;
@@ -1877,6 +2035,7 @@ function frame() {
     // Magellan-Sterne: immer da, in großen Maßstäben verstärkt (sonst aus 160.000 Lj unsichtbar)
     mcMat.uniforms.uCam.value.copy(camLocal); mcMat.uniforms.uPix.value = pix; mcMat.uniforms.uAlpha.value = 1; mcMat.uniforms.uMinAlpha.value = 0.05 + 0.25 * (1 - sstep(lg(1 / 60000), lg(1 / 8000), ls));
     mcMat.uniforms.uBoost.value = userBoost + 1.4 + 3.0 * (1 - sstep(lg(1 / 100000), lg(1 / 8000), ls));
+    { const x = galShown('lmc'); mcMat.uniforms.uAlpha.value = 1 - 0.85 * x; mcMat.uniforms.uBoost.value -= 3.5 * x; for (const gl of mcGlows) gl.material.opacity *= 1 - 0.7 * x; if (rmcMat) rmcMat.uniforms.uAlpha.value = 1 - 0.5 * x; }
     irFade += ((irOn ? 1 : 0) - irFade) * Math.min(1, dt * 1.5);
     irMat.uniforms.uAlpha.value = irFade; irMat.uniforms.uPix.value = pix; irMat.uniforms.uBoost.value = userBoost; irPts.visible = irFade > 0.01;
     modelMat.uniforms.uPix.value = pix;
@@ -1902,7 +2061,7 @@ function frame() {
     gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
     gcMat.uniforms.uAlpha.value *= 1 - irFade; gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
     m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 9000), lg(1 / 3000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);
-    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value; m31Disk.visible = m31Pts.visible; }
+    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; const m31Echt = galShown('m31'); m31Mat.uniforms.uAlpha.value *= 1 - 0.7 * m31Echt; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value * (1 - 0.25 * m31Echt); m31Disk.visible = m31Pts.visible; }
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
@@ -1914,6 +2073,7 @@ function frame() {
     declutterLabels(renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
     if (selected) { selWorld(selected, v3); selRing.position.copy(v3); const h = v3.distanceTo(camW) * 0.05; selRing.scale.set(h, h, 1); }
     const st = scaleText(); if (st !== lastScaleText) { $('scaleRead').textContent = st; lastScaleText = st; panelDirty = true; }
+    updateGalaxies(ls, Hpx);
     if (panelDirty && vr) drawPanel();
   }
   renderer.render(scene, camera);
