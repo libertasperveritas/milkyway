@@ -10,5 +10,5 @@ for k in meta: parts.append('<script type="text/plain" id="embedded-'+k+'">'+ope
 parts.append(body.rstrip('\n')); parts.append('</body></html>\n')
 open(out,'w',encoding='utf-8').write('\n'.join(parts)); # Zusatzgalaxien liegen neben der Seite und werden erst beim Anflug geladen
 import glob,shutil
-for f in glob.glob(os.path.join(mw,'gal_*')): shutil.copy(f, os.path.dirname(os.path.abspath(out)))
+for f in glob.glob(os.path.join(mw,'gal_*'))+glob.glob(os.path.join(mw,'pl_*')): shutil.copy(f, os.path.dirname(os.path.abspath(out)))
 print(out, os.path.getsize(out))
