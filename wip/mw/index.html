@@ -451,7 +451,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '22.12.2026 · Nr. 35 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '24.12.2026 · Nr. 36 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -552,16 +552,36 @@ function labelTexture(text, o = {}) {
   const fs = o.size || 44, pad = 14; const c = document.createElement('canvas'); const x = c.getContext('2d');
   const font = `${o.weight || 500} ${fs}px "IBM Plex Sans", system-ui, sans-serif`; x.font = font;
   c.width = Math.ceil(x.measureText(text).width) + pad * 2; c.height = fs + pad * 2; x.font = font;
-  x.fillStyle = o.color || '#e4e8f3'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,0.95)'; x.shadowBlur = 8; x.fillText(text, pad, c.height / 2);
+  x.fillStyle = o.color || '#e4e8f3'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,0.95)'; x.shadowBlur = 8; x.lineWidth = 6; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,0.72)'; x.strokeText(text, pad, c.height / 2); x.fillText(text, pad, c.height / 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; return { tex: t, aspect: c.width / c.height };
 }
 const labels = [];
+// Vorrang, wenn sich Beschriftungen überdecken würden: höher gewinnt, die andere wird ausgeblendet (näher heran = wieder da)
+function labelPri(text, o) {
+  if (/^Sonne$/.test(text)) return 9;
+  if (/Galaktisches Zentrum|^Milchstraße|Andromeda|Hintergrundstrahlung/.test(text)) return 7;
+  if (/^Gaia-Daten|^Gemessen|Simulation \(Modell/.test(text)) return 3;
+  return o.minor ? 2 : o.always ? 5 : 4;
+}
+const lblQ = [], lblBox = [], lblV = new THREE.Vector3(), lblInv = new THREE.Quaternion(), lblCamQ = new THREE.Quaternion();
+function declutterLabels(cam) {
+  cam.getWorldQuaternion(lblCamQ); lblInv.copy(lblCamQ).invert(); lblBox.length = 0;
+  lblQ.sort((a, b) => (b.pri + (b.shown ? 0.5 : 0)) - (a.pri + (a.shown ? 0.5 : 0)));
+  for (const L of lblQ) {
+    lblV.copy(L.s.position).sub(camW).applyQuaternion(lblInv);
+    if (lblV.z >= 0) { L.shown = true; continue; } // hinter dem Kopf: nichts prüfen
+    const u = lblV.x / -lblV.z, v = lblV.y / -lblV.z, h = L.ang, w = h * L.aspect, k = L.shown ? 0.85 : 1; // Hysterese gegen Flackern
+    const x0 = u - L.s.center.x * w, hh = h * 0.34 * k, x1 = x0 + w * k;
+    L.shown = !lblBox.some((b) => x0 < b[1] && x1 > b[0] && v - hh < b[3] && v + hh > b[2]);
+    if (L.shown) lblBox.push([x0, x1, v - hh, v + hh]); else L.s.visible = false;
+  }
+}
 // pc: galaktozentrische Position (oder Funktion), range: [minScale, maxScale], in denen das Label sichtbar ist
 function addLabel(text, pc, range, o = {}) {
   const { tex, aspect } = labelTexture(text, o);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
   s.center.set(o.center ?? -0.08, 0.5); s.renderOrder = 10; scene.add(s);
-  const L = { when: o.when, s, pc, range, aspect, ang: o.ang || 0.03, name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
+  const L = { text, pri: labelPri(text, o), shown: false, when: o.when, s, pc, range, aspect, ang: Math.max(0.028, (o.ang || 0.03) * 1.08), name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
 let cubeD, cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, rmc, rmcPts, rmcMat, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, gcPts, gcMat, nearRing;
@@ -698,7 +718,7 @@ function buildOuter(d) {
 function updateOuter(ls, pix) {
   if (!desiPts) return;
   const a = sstep(lg(1 / 6e8), lg(1 / 2e9), ls), b = sstep(lg(1 / 2.5e9), lg(1 / 8e9), ls);
-  desiMat.uniforms.uAlpha.value = a * (1 - 0.93 * netzA); desiMat.uniforms.uPix.value = pix; desiPts.visible = a > 0.005;
+  desiMat.uniforms.uAlpha.value = a * (1 - 0.72 * netzA); desiMat.uniforms.uPix.value = pix; desiPts.visible = a > 0.005;
   cmbMat.uniforms.uAlpha.value = b * (1 - 0.6 * netzA); cmbMesh.visible = b > 0.005;
 }
 // ---------- Kosmisches Netz als leuchtender 3D-Nebel (eigener N-Körper-Lauf, MODELL, stark vergrößert dargestellt) ----------
@@ -755,10 +775,10 @@ function buildCw() {
       P[i * 3] = ((c.x[i] / 65535 - 0.5) * ext) * f + SUN.x; P[i * 3 + 1] = ((c.y[i] / 65535 - 0.5) * ext) * f + SUN.y; P[i * 3 + 2] = ((c.z[i] / 65535 - 0.5) * ext) * f + SUN.z;
       const t = Math.min(1, Math.max(0, c.d[i] / 255)), a = c.a[i] / 255;
       const x = t, r = x < 0.4 ? [0.10 + 0.81 * x, 0.04 + 0.2 * x, 0.30 + 0.5 * x] : x < 0.75 ? [0.46 + 1.43 * (x - 0.4), 0.12 + 0.86 * (x - 0.4), 0.50 - 0.57 * (x - 0.4)] : [0.96 + 0.16 * (x - 0.75), 0.42 + 2 * (x - 0.75), 0.30 + 1.6 * (x - 0.75)];
-      C[i * 3] = r[0]; C[i * 3 + 1] = r[1]; C[i * 3 + 2] = r[2]; S[i] = Rp * (0.0025 + 0.0035 * t) * [1.0, 1.1, 0.6][k]; A[i] = (0.02 + 0.35 * t * t) * a * [1, 0.8, 0.12][k];
+      C[i * 3] = r[0]; C[i * 3 + 1] = r[1]; C[i * 3 + 2] = r[2]; S[i] = Rp * (0.0025 + 0.0035 * t) * [1.0, 1.1, 0.6][k]; A[i] = (0.02 + 0.08 * t * t) * a * [0.2, 0.22, 0.09][k];
     }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
-    const m = objMat.clone(); m.uniforms.uMaxPx.value = 5; const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -3; pts.visible = false; helio.add(pts); cwPts[k] = pts; cwMat[k] = m;
+    const m = objMat.clone(); m.uniforms.uMaxPx.value = 4; const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -3; pts.visible = false; helio.add(pts); cwPts[k] = pts; cwMat[k] = m;
   });
 }
 function updateCw(ls) { // Rauszoomen: Punktwolke um die Sonne -> Faden (cw1) -> Knoten (cw2) -> ganzes Netz (cw3)
@@ -887,7 +907,12 @@ float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
 `;
 const BAKE_VS = `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-const BAKE_FS = `varying vec2 vUv; uniform float uZ; uniform float uR; vec4 field(vec3 p); void main() { gl_FragColor = field((vec3(vUv, uZ) * 2.0 - 1.0) * uR); }`;
+const BAKE_FS = `varying vec2 vUv; uniform float uZ; uniform float uR; uniform float uFine; vec4 field(vec3 p); float vn(vec3 x); float fbm(vec3 p);
+float ridge(vec3 p) { float a = 0.6, s = 0.0; for (int i = 0; i < 3; i++) { float n = 1.0 - abs(2.0 * vn(p) - 1.0); s += a * n * n * n; p = p * 2.1 + vec3(3.1, 1.7, 5.3); a *= 0.55; } return s; }
+void main() { vec3 p = (vec3(vUv, uZ) * 2.0 - 1.0) * uR; vec4 f = field(p);
+  vec3 q = p * (8.0 / uR); q += 1.6 * vec3(fbm(q * 0.9), fbm(q * 0.9 + 4.0), fbm(q * 0.9 + 8.0)); // verbogene Koordinaten: Schlieren statt Körner
+  float fil = smoothstep(0.15, 0.95, ridge(q * 0.9)), dust = smoothstep(0.4, 0.85, ridge(q * 0.6 + 13.0));
+  gl_FragColor = mix(f, vec4(f.rgb * (0.15 + 2.3 * fil) * (1.0 - 0.85 * dust), f.a * (0.35 + 0.9 * fil + 2.2 * dust)), uFine); }`;
 const VOL_FS = `
 precision highp float; precision highp sampler3D; varying vec3 vD; varying vec3 vRo; uniform float uAlpha; uniform float uR; uniform float uSteps; uniform sampler3D uTex;
 void main() {
@@ -902,18 +927,18 @@ void main() {
     float sg = f.a * dt * sc; C += T * f.rgb * dt * sc * (1.0 - exp(-sg)) / max(sg, 1e-4); T *= exp(-sg); if (T < 0.03) break; }
   C = 1.0 - exp(-C * 0.9); gl_FragColor = vec4(C * uAlpha, (1.0 - T) * uAlpha);
 }`;
-function bakeVol(R, fieldGLSL, N) {
+function bakeVol(R, fieldGLSL, N, fine = 1) {
   const rt = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   rt.texture.minFilter = rt.texture.magFilter = THREE.LinearFilter; rt.texture.generateMipmaps = false;
   rt.texture.wrapS = rt.texture.wrapT = rt.texture.wrapR = THREE.ClampToEdgeWrapping;
-  const bm = new THREE.ShaderMaterial({ uniforms: { uZ: { value: 0 }, uR: { value: R } }, vertexShader: BAKE_VS, fragmentShader: VOL_NOISE + BAKE_FS + fieldGLSL, depthTest: false, depthWrite: false });
+  const bm = new THREE.ShaderMaterial({ uniforms: { uZ: { value: 0 }, uR: { value: R }, uFine: { value: fine } }, vertexShader: BAKE_VS, fragmentShader: VOL_NOISE + BAKE_FS + fieldGLSL, depthTest: false, depthWrite: false });
   const bs = new THREE.Scene(), bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); bs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bm));
   const prev = renderer.getRenderTarget(), xr = renderer.xr.enabled; renderer.xr.enabled = false;
   for (let z = 0; z < N; z++) { bm.uniforms.uZ.value = (z + 0.5) / N; renderer.setRenderTarget(rt, z); renderer.render(bs, bc); }
   renderer.setRenderTarget(prev); renderer.xr.enabled = xr; bm.dispose(); return rt;
 }
-function mkVol(nb, c, R, fieldGLSL, steps, N) {
-  const F = nebFrame(c), rt = bakeVol(R, fieldGLSL, N || 96), mat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uR: { value: R }, uSteps: { value: steps || 40 }, uTex: { value: rt.texture }, uInvM: { value: new THREE.Matrix4() } }, vertexShader: volVS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+function mkVol(nb, c, R, fieldGLSL, steps, N, fine) {
+  const F = nebFrame(c), rt = bakeVol(R, fieldGLSL, N || 96, fine), mat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uR: { value: R }, uSteps: { value: steps || 40 }, uTex: { value: rt.texture }, uInvM: { value: new THREE.Matrix4() } }, vertexShader: volVS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const m = new THREE.Mesh(tg, mat); m.matrixAutoUpdate = false; m.matrix.makeBasis(F.e1, F.e2, F.e3).setPosition(c); m.frustumCulled = false; m.renderOrder = 1; world.add(m);
   nb.vol = m; nb.volMat = mat; nb.volRT = rt; return nb;
 }
@@ -1056,7 +1081,7 @@ function buildNebulae() {
     tail(-7000, 6000, 2.9, -1.1, 95000, 4300, [0.8, 0.85, 1.0]); tail(7000, -6000, -0.25, 1.1, 85000, 3900, [0.8, 0.85, 1.0]);
     for (let k = 0; k < 520; k++) add(gS(2600) + 400, gS(2200), gS(700), rng() < 0.5 ? [0.55, 0.7, 1.0] : [1.0, 0.45, 0.65], 500 + rng() * 900, 0.09); // junge Sternhaufen
   });
-  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44, 160);
+  mkVol(NEBS.find(n => n.id === 'pillars'), NEBPOS.pillars(), 5, PILLARS_FIELD, 44, 160, 0.3); // Säulen: nur wenig, sonst verlieren sie ihre Form
   mkVol(NEBS.find(n => n.id === 'carina'), NEBPOS.carina(), 40, CARINA_FIELD, 44, 160);
   for (const nb of NEBS) if (['crab', 'tarantula', 'antennae'].includes(nb.id)) nb.hidden = true;
   const LB = (id, text, up, col) => { const c = NEBPOS[id](); const sz = NEBS.find(n => n.id === id).size; addLabel(text, c.clone().add(new THREE.Vector3(0, up, 0)), [1 / (sz * 40), 1 / (sz * 0.12)], { color: col, size: 40, ang: 0.03, center: 0.5 }); };
@@ -1812,11 +1837,12 @@ function frame() {
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
-    for (const L of labels) {
+    lblQ.length = 0; for (const L of labels) {
       const on = (s > 1 / 6e8 || L.outer === true) && (L.always || (namesLevel > 0 && (namesLevel === 2 || !L.minor))) && s > L.range[0] && s < L.range[1] && (!L.ir || irFade > 0.5) && (!L.when || L.when()); L.s.visible = on; if (!on) continue;
       v3.copy(L.pc).multiplyScalar(s).add(world.position);
-      const d = v3.distanceTo(camW); const h = Math.max(1e-4, d * L.ang); L.s.position.copy(v3); L.s.scale.set(h * L.aspect, h, 1);
+      const d = v3.distanceTo(camW); const h = Math.max(1e-4, d * L.ang); L.s.position.copy(v3); L.s.scale.set(h * L.aspect, h, 1); lblQ.push(L);
     }
+    declutterLabels(renderer.xr.isPresenting ? renderer.xr.getCamera() : camera);
     if (selected) { selWorld(selected, v3); selRing.position.copy(v3); const h = v3.distanceTo(camW) * 0.05; selRing.scale.set(h, h, 1); }
     const st = scaleText(); if (st !== lastScaleText) { $('scaleRead').textContent = st; lastScaleText = st; panelDirty = true; }
     if (panelDirty && vr) drawPanel();
