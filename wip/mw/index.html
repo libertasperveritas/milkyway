@@ -484,7 +484,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '25.12.2026 · Nr. 45 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '25.12.2026 · Nr. 46 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -1568,6 +1568,21 @@ function destLabel(d) {
   if (d.id !== 'gc') return d.label;
   return currentDest === 'gc' ? 'Zum Schwarzen Loch' : (currentDest === 'sgra3' || currentDest === 'sgra') ? 'Zurück zum Zentrum' : d.label;
 }
+// Fahrplan „Unser Universum“ in Liedzeit: [Sekunde, Maßstab]. 0-9 s Stillstand an der Sonne, 0:43 helle Gaia-Sterne,
+// 2:10 Milchstraße verschwunden, 3:00 das Netz beginnt, 4:05 Ankunft.
+const COS_ENDE = 245;
+const COS_PLAN = [[9, 0.104], [43, 1 / 300], [130, 1 / 1.5e6], [180, 1 / 8e8], [COS_ENDE, 1 / 1.2e10]];
+const COS_V = (() => { // weiche, stets hinausführende Kurve durch alle Punkte (monotone kubische Interpolation)
+  const x = COS_PLAN.map((p) => p[0]), y = COS_PLAN.map((p) => Math.log(p[1])), d = x.slice(1).map((v, i) => (y[i + 1] - y[i]) / (v - x[i]));
+  const m = x.map((_, i) => (i === 0 || i === x.length - 1) ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]));
+  return { x, y, m };
+})();
+function cosScale(T) {
+  const { x, y, m } = COS_V; if (T <= x[0]) return COS_PLAN[0][1]; if (T >= COS_ENDE) return COS_PLAN[COS_PLAN.length - 1][1];
+  let i = 0; while (T > x[i + 1]) i++;
+  const h = x[i + 1] - x[i], u = (T - x[i]) / h, u2 = u * u, u3 = u2 * u;
+  return Math.exp((2 * u3 - 3 * u2 + 1) * y[i] + (u3 - 2 * u2 + u) * h * m[i] + (-2 * u3 + 3 * u2) * y[i + 1] + (u3 - u2) * h * m[i + 1]);
+}
 function flyTo(id) {
   const d = DESTS.find(x => x.id === id); if (!d) return;
   irOn = id === 'gcir'; tourOn = false;
@@ -1586,25 +1601,34 @@ function flyTo(id) {
     if (Math.hypot(f.x, f.z) > 1e-3 && Math.hypot(w.x, w.z) > 1e-3) { const ang = Math.atan2(f.z, f.x) - Math.atan2(w.z, w.x); rig.position.sub(h).applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).add(h); rig.rotation.y += ang; }
     d._anchor = h.clone().addScaledVector(w, Math.hypot(d.vr[1], d.vr[2]));
   }
+  if (id === 'cos') { // der Fahrplan beginnt mit dem Blick auf die Sonne
+    const so = DESTS.find((x) => x.id === 'sun');
+    nav.scale = COS_PLAN[0][1]; nav.focus.copy(SUN); nav.anchor.copy(vr0 ? vrAnchor(so.vr) : new THREE.Vector3()); applyNav();
+    if (!vr0) camera.position.set(...so.cam);
+  }
   const currentDestPrev = currentDest; currentDest = id; setStory(d);
   for (const b of document.querySelectorAll('#dests button')) { const on = b.dataset.id === id || (GCFAM.includes(id) && b.dataset.id === 'gc'); b.setAttribute('aria-pressed', on); b.textContent = destLabel(DESTS.find(x => x.id === b.dataset.id)); }
   const vr = renderer.xr.isPresenting;
-  flight = { t: 0, dur: id === 'cos' ? 150 : 1.3 * (id === 'sgra3' ? (GCFAM.includes(currentDestPrev) ? 5 : 10) : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX || face ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
+  flight = { t: 0, dur: id === 'cos' ? COS_ENDE : 1.3 * (id === 'sgra3' ? (GCFAM.includes(currentDestPrev) ? 5 : 10) : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX || face ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
-  if (id === 'cos') {
-    flight.lin = true;
-    const L = Math.abs(Math.log10(flight.s1 / flight.s0)), tail = Math.min(L, Math.max(0, Math.log10(NETZ_S0 / flight.s1)));
-    if (L > 1e-6 && tail > 0) { // Zeit je Strecke: 1 vor dem Netz, 3 im Netz, dazwischen weich
-      const N = 200, c = new Float32Array(N + 1), x0 = L - tail;
-      for (let k = 1; k <= N; k++) { const x = (k - 0.5) / N * L; c[k] = c[k - 1] + (1 + 2 * sstep(x0 - 0.45, x0 + 0.25, x)) * L / N; }
-      flight.warp = { c, N }; flight.dur *= c[N] / L; }
-  }
   if (id === 'cos') { musikStart(); musikFlug = flight; }
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourRun = 0; tourBrake = null; tourT = performance.now(); relabel(); };
   panelDirty = true;
 }
+function stepCos(dt) {
+  // Läuft das Lied, ist seine Abspielzeit die Uhr, damit Bild und Musik nicht auseinanderlaufen
+  const T = Math.min(COS_ENDE, musikLaeuft && !musikAus ? Math.max(flight.T || 0, musik.currentTime) : (flight.T || 0) + dt);
+  flight.T = T; flight.t = T / COS_ENDE;
+  const k = sstep(9, 130, T);
+  nav.scale = cosScale(T);
+  nav.focus.copy(flight.f1); nav.anchor.lerpVectors(flight.a0, flight.a1, k);
+  if (flight.c1) { const dir = flight.c0.clone().normalize().lerp(flight.c1.clone().normalize(), k).normalize(); camera.position.copy(dir.multiplyScalar(flight.c0.length() + (flight.c1.length() - flight.c0.length()) * k)); }
+  applyNav();
+  if (T >= COS_ENDE) flight = null;
+}
 function stepFlight(dt) {
   if (!flight) return;
+  if (currentDest === 'cos') { stepCos(dt); return; }
   flight.t = Math.min(1, flight.t + dt / flight.dur); const tt = flight.t, A = 0.05; const e = flight.lin ? (tt < A ? tt * tt / (2 * A) / (1 - A) : tt > 1 - A ? 1 - (1 - tt) * (1 - tt) / (2 * A) / (1 - A) : (tt - A / 2) / (1 - A)) : (1 - Math.cos(Math.PI * tt)) / 2;
   const eW = flight.warp ? ((c, N, t) => { let k = 1; while (k < N && c[k] < t) k++; return Math.min(1, Math.max(0, (k - 1 + (t - c[k - 1]) / (c[k] - c[k - 1])) / N)); })(flight.warp.c, flight.warp.N, e * flight.warp.c[flight.warp.N]) : e;
   const l0 = Math.log(flight.s0), l1 = Math.log(flight.s1);
@@ -1663,7 +1687,7 @@ function musikSetzen(file) {
   $('musikWahl').textContent = 'Lied ändern'; $('musikWahl').title = file.name || ''; $('musikAn').hidden = false;
 }
 $('musikWahl').onclick = () => $('musikDatei').click();
-$('musikDatei').onchange = (e) => { const f = e.target.files[0]; if (!f) return; musikSetzen(f); musikDB('readwrite', (st) => st.put(f, 'flug')); };
+$('musikDatei').onchange = (e) => { const f = e.target.files[0]; if (!f) return; musikSetzen(f); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); musikDB('readwrite', (st) => st.put(f, 'flug')); };
 $('musikAn').onclick = () => { musikAn = !musikAn; $('musikAn').setAttribute('aria-pressed', musikAn); $('musikAn').textContent = musikAn ? 'An' : 'Aus'; if (!musikAn) musikStopp(); };
 musikDB('readonly', (st) => st.get('flug')).then(musikSetzen);
 function musikStart() {
@@ -1681,6 +1705,7 @@ function musikTakt() {
   if (!musikLaeuft) return;
   // Abbruch (Flug von Hand beendet), anderes Ziel oder nach der Ankunft wieder weit hineingezoomt -> ausblenden
   if (currentDest !== 'cos' || (flight !== musikFlug && musikFlug && musikFlug.t < 1) || (!flight && nav.scale > NETZ_S0)) musikAus = true;
+  if (!musikAus && musik.currentTime > COS_ENDE - 5) { musik.volume = Math.max(0, Math.min(1, (COS_ENDE - musik.currentTime) / 5)); if (musik.currentTime >= COS_ENDE) { musik.pause(); musikLaeuft = false; musikFlug = null; } }
   if (musikAus) { const v = musik.volume - dt / 2.5; if (v <= 0) { musik.pause(); musikLaeuft = false; musikAus = false; musikFlug = null; } else musik.volume = v; }
 }
 function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
@@ -2004,6 +2029,7 @@ async function beginXR(s) {
   if (xrSession) { try { s.end(); } catch (e) {} return; }
   xrSession = s; desktopCam = camera.position.clone();
   s.addEventListener('end', () => musikStopp(true));
+  s.addEventListener('visibilitychange', () => { if (!musikLaeuft) return; if (s.visibilityState === 'visible') musik.play().catch(() => {}); else musik.pause(); }); // Brille abgesetzt: Lied hält mit an
   await renderer.xr.setSession(s); renderer.xr.setFoveation(0.25); startFps(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
   camera.position.set(0, 0, 0);
   if (!near) showVrLoading();
