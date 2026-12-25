@@ -1,7 +1,7 @@
-name: Drehmaschine-APK (unsigniert)
+name: Fräsmaschine BBS-APK (unsigniert)
 on:
   push:
-    branches: [apk-drehmaschine]
+    branches: [apk-fraesmaschine]
   workflow_dispatch:
 permissions:
   contents: write
@@ -30,10 +30,10 @@ jobs:
           cp "$BT/zipalign" out/
           ldd "$BT/zipalign" || true
           sha256sum out/*
-      - name: Ergebnis auf Branch apk-drehmaschine-build legen
+      - name: Ergebnis auf Branch apk-fraesmaschine-build legen
         run: |
           cd out
-          git init -q -b apk-drehmaschine-build
+          git init -q -b apk-fraesmaschine-build
           git add -A
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Unsignierte APK aus Lauf ${{ github.run_id }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk-drehmaschine-build
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk-fraesmaschine-build

@@ -1,5 +1,5 @@
 // Portions (c) Meta Platforms, Inc. and affiliates.
-package io.github.libertasperveritas.drehmaschine;
+package io.github.libertasperveritas.fraesmaschine;
 
 
 
