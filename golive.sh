@@ -10,7 +10,7 @@ case $APP in
   fraesmaschine|schweissen|radwechsel) ;;
   motor-explosion) DIR=drehstrommotor-explosion; PKG=;;
   getriebe-mt123) PKG=getriebemt123; HELD=1;;
-  schneckengetriebe) HELD=1;;
+  schneckengetriebe) HELD=1; FREIGABE=1;;   # liegt nur hier im Ordner; Rechte geklärt (eigene Modelle, v0.7)
   *) echo "Unbekannte App: $APP"; exit 1;;
 esac
 cd "$MW"
