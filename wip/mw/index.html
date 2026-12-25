@@ -132,6 +132,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
     <input type="range" id="bright" min="-3" max="3" step="0.5" value="0">
     <button class="icon" id="names" aria-pressed="true">Namen</button>
   </div>
+  <div class="group">
+    <label class="lbl" for="musikDatei" title="Läuft beim Flug zu Unser Universum. Die Datei bleibt auf diesem Gerät.">Flugmusik</label>
+    <button class="icon" id="musikWahl">Lied wählen</button>
+    <button class="icon" id="musikAn" aria-pressed="true" hidden>An</button>
+    <input type="file" id="musikDatei" accept="audio/*" hidden>
+  </div>
   <span class="hint">Ziehen: drehen · Scrollen: zoomen · Klick: Stern · Doppelklick: hinfliegen</span>
 </div>
 
@@ -478,7 +484,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '24.12.2026 · Nr. 43 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '25.12.2026 · Nr. 45 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -1593,6 +1599,7 @@ function flyTo(id) {
       for (let k = 1; k <= N; k++) { const x = (k - 0.5) / N * L; c[k] = c[k - 1] + (1 + 2 * sstep(x0 - 0.45, x0 + 0.25, x)) * L / N; }
       flight.warp = { c, N }; flight.dur *= c[N] / L; }
   }
+  if (id === 'cos') { musikStart(); musikFlug = flight; }
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourRun = 0; tourBrake = null; tourT = performance.now(); relabel(); };
   panelDirty = true;
 }
@@ -1638,6 +1645,44 @@ renderer.domElement.addEventListener('touchend', () => { pinch = null; });
 let userBoost = 0;
 $('bright').oninput = e => { userBoost = +e.target.value; modelMat.uniforms.uBoost.value = userBoost; };
 $('names').onclick = () => toggleNames();
+// ---------- Flugmusik zu „Unser Universum“: eigene Datei vom Gerät, bleibt nur dort gespeichert (IndexedDB) ----------
+const musik = new Audio(); musik.preload = 'auto';
+let musikAn = true, musikFlug = null, musikLaeuft = false, musikAus = false, musikZeit = 0;
+function musikDB(mode, fn) {
+  return new Promise((ok) => { try {
+    const o = indexedDB.open('mw-musik', 1);
+    o.onupgradeneeded = () => o.result.createObjectStore('lied');
+    o.onsuccess = () => { try { const t = o.result.transaction('lied', mode), r = fn(t.objectStore('lied')); t.oncomplete = () => { o.result.close(); ok(r.result); }; t.onerror = () => ok(null); } catch (e) { ok(null); } };
+    o.onerror = () => ok(null);
+  } catch (e) { ok(null); } });
+}
+function musikSetzen(file) {
+  if (!file) return;
+  musikStopp(true); if (musik.src) URL.revokeObjectURL(musik.src);
+  musik.src = URL.createObjectURL(file);
+  $('musikWahl').textContent = 'Lied ändern'; $('musikWahl').title = file.name || ''; $('musikAn').hidden = false;
+}
+$('musikWahl').onclick = () => $('musikDatei').click();
+$('musikDatei').onchange = (e) => { const f = e.target.files[0]; if (!f) return; musikSetzen(f); musikDB('readwrite', (st) => st.put(f, 'flug')); };
+$('musikAn').onclick = () => { musikAn = !musikAn; $('musikAn').setAttribute('aria-pressed', musikAn); $('musikAn').textContent = musikAn ? 'An' : 'Aus'; if (!musikAn) musikStopp(); };
+musikDB('readonly', (st) => st.get('flug')).then(musikSetzen);
+function musikStart() {
+  if (!musikAn || !musik.src) return;
+  musik.currentTime = 0; musik.volume = 1; musikLaeuft = true; musikAus = false; musikZeit = performance.now();
+  musik.play().catch(() => { musikLaeuft = false; });
+}
+function musikStopp(sofort) {
+  musikFlug = null;
+  if (sofort) { musik.pause(); musikLaeuft = false; musikAus = false; } else if (musikLaeuft) musikAus = true;
+}
+musik.onended = () => { musikLaeuft = false; musikFlug = null; };
+function musikTakt() {
+  const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - musikZeit) / 1000); musikZeit = jetzt;
+  if (!musikLaeuft) return;
+  // Abbruch (Flug von Hand beendet), anderes Ziel oder nach der Ankunft wieder weit hineingezoomt -> ausblenden
+  if (currentDest !== 'cos' || (flight !== musikFlug && musikFlug && musikFlug.t < 1) || (!flight && nav.scale > NETZ_S0)) musikAus = true;
+  if (musikAus) { const v = musik.volume - dt / 2.5; if (v <= 0) { musik.pause(); musikLaeuft = false; musikAus = false; musikFlug = null; } else musik.volume = v; }
+}
 function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
 $('names').textContent = NAMES_TXT[namesLevel];
 // ---------- Sagittarius A* ----------
@@ -1958,6 +2003,7 @@ const XR_INIT = { optionalFeatures: ['local-floor', 'bounded-floor'] };
 async function beginXR(s) {
   if (xrSession) { try { s.end(); } catch (e) {} return; }
   xrSession = s; desktopCam = camera.position.clone();
+  s.addEventListener('end', () => musikStopp(true));
   await renderer.xr.setSession(s); renderer.xr.setFoveation(0.25); startFps(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
   camera.position.set(0, 0, 0);
   if (!near) showVrLoading();
@@ -2103,7 +2149,7 @@ function handleGamepads(dt) {
 const clock = new THREE.Clock(); const v3 = new THREE.Vector3(); const camW = new THREE.Vector3(); let lastScaleText = '', lastHome = '';
 function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt(ly, 2)) + ' Lj'; }
 function frame() {
-  checkFps();
+  checkFps(); musikTakt();
   const dt = Math.min(0.05, clock.getDelta());
   if (near) {
     stepFlight(dt); stepTour(); stepSgrA(dt);
