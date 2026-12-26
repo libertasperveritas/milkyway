@@ -437,11 +437,60 @@ function buildIR(d) {
 // ---------- Modell-Galaxie ----------
 const ARMFIT = [{"name": "Scutum-Centaurus-Arm", "a": 1.69618, "b": -0.26722, "b0": -29.10086, "b1": 73.72931, "n": 43, "psi": 14.96128, "color": [1.0, 0.62, 0.35]}, {"name": "Sagittarius-Carina-Arm", "a": 1.88334, "b": -0.09728, "b0": -1.6509, "b1": 79.06648, "n": 35, "psi": 5.55636, "color": [0.35, 0.9, 0.75]}, {"name": "Perseus-Arm", "a": 2.31072, "b": -0.16332, "b0": -23.22534, "b1": 114.23195, "n": 37, "psi": 9.27575, "color": [0.55, 0.7, 1.0]}, {"name": "Orion-Arm (Lokaler Arm)", "a": 2.16369, "b": -0.38452, "b0": -8.24787, "b1": 31.87359, "n": 31, "psi": 21.03281, "color": [1.0, 0.93, 0.5]}, {"name": "Norma-Arm", "a": 1.60161, "b": -0.38039, "b0": 4.96393, "b1": 52.74884, "n": 11, "psi": 20.82647, "color": [1.0, 0.5, 0.55]}, {"name": "Äußerer Arm", "a": 2.50428, "b": -0.05976, "b0": -16.09941, "b1": 70.92065, "n": 11, "psi": 3.41984, "color": [0.8, 0.6, 1.0]}];
 const MASERS = [[2305.7,1.3,3268.6,0,"G305.20+00.01"],[1955.8,-45.8,716.3,0,"G339.88-01.25"],[3312.4,-61.5,661.7,0,"G348.70-01.04"],[1314.9,15.3,197.8,1,"G351.44+00.65"],[6059.9,3.3,91.2,-1,"G359.13+00.03"],[2666.6,-11.3,17.9,0,"G359.61-00.24"],[5524.8,-13.9,6.2,-1,"G359.93-00.14"],[2923.9,-10.2,-16.1,0,"G000.31-00.20"],[7999.8,5.6,-52.5,-1,"G000.37+00.03"],[7751.4,-4.2,-91.0,-1,"G000.67-00.03"],[11109.3,-45.9,-195.5,-1,"G001.00-00.23"],[5153.6,-11.2,-103.2,4,"G001.14-00.12"],[9890.0,6.9,-467.0,-1,"G002.70+00.04"],[2978.2,-20.5,-306.9,0,"G005.88-00.39"],[3447.8,-15.6,-410.8,4,"G006.79-00.25"],[20234.9,20.8,-2653.5,-1,"G007.47+00.05"],[1545.7,-27.3,-226.7,1,"G008.34-01.00"],[3257.7,-11.6,-528.5,0,"G009.21-00.20"],[5082.1,17.6,-861.5,-1,"G009.62+00.19"],[2868.3,-8.1,-522.4,0,"G010.32-00.15"],[8404.6,4.1,-1553.5,-1,"G010.47+00.02"],[2715.0,-16.1,-509.5,-1,"G010.62-00.33"],[4865.5,-33.1,-912.6,-1,"G010.62-00.38"],[3988.9,-8.1,-783.2,0,"G011.10-00.11"],[1224.5,-32.4,-249.1,1,"G011.49-01.48"],[3294.2,-36.0,-695.3,0,"G011.91-00.61"],[9226.9,-5.2,-1965.5,-1,"G012.02-00.03"],[2345.2,-7.6,-527.7,0,"G012.68-00.18"],[2842.8,-10.0,-646.6,0,"G012.81-00.19"],[2412.8,21.1,-552.1,0,"G012.88+00.48"],[2389.1,-10.3,-547.2,0,"G012.90-00.24"],[2461.4,-11.5,-564.1,0,"G012.90-00.26"],[3679.9,-5.5,-897.9,4,"G013.71-00.08"],[3822.1,19.3,-944.0,0,"G013.87+00.28"],[1084.9,-12.6,-277.2,1,"G014.33-00.64"],[1772.0,-18.4,-462.8,1,"G014.63-00.57"],[1935.3,-23.7,-519.8,1,"G015.03-00.67"],[4376.4,-39.6,-1227.3,-1,"G015.66-00.49"],[3435.1,-3.2,-1023.1,0,"G016.58-00.05"],[2244.9,-88.4,-680.5,1,"G016.86-02.15"],[1799.2,-78.9,-550.8,1,"G017.02-02.40"],[1918.4,-4.4,-606.7,1,"G017.55-00.12"],[1424.5,4.1,-452.9,1,"G017.63+00.15"],[1897.5,61.7,-629.1,1,"G018.34+01.76"],[3186.0,3.1,-1089.2,0,"G018.87+00.05"],[3827.8,-2.1,-1318.7,4,"G019.00-00.02"],[2680.2,-1.5,-942.0,0,"G019.36-00.03"],[2891.6,6.2,-1023.7,-1,"G019.49+00.11"],[4003.6,5.0,-1646.6,4,"G022.35+00.06"],[4489.8,-35.0,-1906.7,4,"G023.00-00.41"],[3845.5,-27.6,-1648.7,4,"G023.20-00.37"],[5436.3,-24.8,-2336.4,0,"G023.25-00.24"],[4412.6,15.6,-1908.5,4,"G023.38+00.18"],[5396.9,-18.7,-2339.9,4,"G023.43-00.18"],[2926.4,-7.1,-1282.0,0,"G023.65-00.12"],[5687.0,-21.5,-2497.2,4,"G023.70-00.19"],[3756.1,-23.3,-1722.4,0,"G024.63-00.32"],[6052.3,9.7,-2795.3,4,"G024.78+00.08"],[5155.7,8.7,-2387.8,4,"G024.85+00.08"],[9193.9,7.8,-4426.6,0,"G025.70+00.04"],[7104.7,-23.2,-3677.2,0,"G027.36-00.16"],[5580.6,-0.5,-2985.6,0,"G028.14-00.00"],[3983.8,-30.6,-2145.5,0,"G028.30-00.38"],[3808.1,6.1,-2058.8,0,"G028.39+00.08"],[4380.1,-22.1,-2411.2,0,"G028.83-00.25"],[4357.1,5.7,-2401.5,0,"G028.86+00.06"],[3924.1,-3.5,-2253.0,0,"G029.86-00.04"],[4185.6,-1.4,-2412.2,0,"G029.95-00.01"],[5552.5,12.2,-3203.4,0,"G029.98+00.10"],[4076.8,-13.9,-2372.6,0,"G030.19-00.16"],[3042.4,-11.1,-1772.5,0,"G030.22-00.18"],[3408.4,-16.0,-2001.3,0,"G030.41-00.23"],[5619.8,-7.8,-3337.1,0,"G030.70-00.06"],[2635.9,-2.8,-1568.8,0,"G030.74-00.04"],[6136.1,25.4,-3656.2,0,"G030.78+00.20"],[2675.4,-3.1,-1596.0,0,"G030.81-00.05"],[2916.4,-8.4,-1750.4,0,"G030.97-00.14"],[11249.7,-25.5,-6824.6,2,"G031.24-00.11"],[4069.7,5.1,-2472.5,0,"G031.28+00.06"],[3196.4,20.1,-1952.0,0,"G031.41+00.30"],[4655.2,7.5,-2861.8,0,"G031.58+00.07"],[4281.0,5.2,-2679.7,0,"G032.04+00.05"],[6675.4,-10.5,-4292.7,1,"G032.74-00.07"],[8161.1,32.3,-5258.8,2,"G032.79+00.19"],[6252.2,-9.5,-4074.5,0,"G033.09-00.07"],[7388.6,1.5,-4870.6,0,"G033.39+00.00"],[6355.1,-30.3,-4228.9,1,"G033.64-00.22"],[2426.5,12.1,-1662.1,1,"G034.41+00.23"],[2154.8,-63.5,-1497.2,1,"G034.79-01.38"],[1904.4,14.2,-1334.7,1,"G035.02+00.34"],[1791.9,-28.4,-1263.9,1,"G035.19-00.74"],[1982.4,-73.6,-1398.5,1,"G035.20-01.73"],[7178.2,-27.0,-5175.7,1,"G035.79-00.17"],[3283.7,39.2,-2395.9,-1,"G036.11+00.55"],[1492.1,49.8,-1142.1,1,"G037.42+01.51"],[9017.9,-20.8,-6914.4,1,"G037.47-00.10"],[8290.5,-55.2,-6486.0,1,"G038.03-00.30"],[3250.9,-16.5,-2550.8,-1,"G038.11-00.22"],[2568.6,-12.9,-2176.9,-1,"G040.28-00.21"],[9758.9,156.7,-8312.9,2,"G040.42+00.70"],[9487.7,-30.2,-8138.4,2,"G040.62-00.13"],[6023.3,-28.0,-5264.9,1,"G041.15-00.20"],[6655.8,-30.5,-5832.1,1,"G041.22-00.19"],[10461.1,46.7,-9430.6,2,"G042.03+00.19"],[5622.1,-60.8,-5249.7,1,"G043.03-00.45"],[8104.1,2.2,-7601.3,2,"G043.16+00.01"],[4348.3,-13.4,-4169.2,1,"G043.79-00.12"],[5377.6,-102.2,-5173.3,1,"G043.89-00.78"],[5474.6,17.9,-5488.2,1,"G045.07+00.13"],[5894.7,8.8,-5989.1,1,"G045.45+00.06"],[4868.0,15.2,-4952.5,1,"G045.49+00.12"],[5088.3,-45.3,-5233.2,1,"G045.80-00.35"],[7110.0,4.3,-8066.5,2,"G048.60+00.02"],[3686.4,-29.3,-4239.2,1,"G048.99-00.29"],[3996.2,-114.8,-4604.1,1,"G049.04-01.07"],[3317.5,-29.8,-3842.0,1,"G049.19-00.33"],[5774.8,48.1,-6705.5,2,"G049.26+00.31"],[2703.0,29.9,-3148.0,1,"G049.34+00.41"],[4928.5,43.1,-5753.3,2,"G049.41+00.32"],[3331.2,-33.0,-3898.8,1,"G049.48-00.36"],[3511.3,-36.6,-4109.5,1,"G049.48-00.38"],[2973.0,-20.0,-3493.2,1,"G049.59-00.24"],[3722.3,110.3,-4781.6,1,"G052.10+01.04"],[2537.8,-6.1,-3507.1,3,"G054.10-00.08"],[1733.7,37.6,-2859.8,3,"G058.77+00.64"],[949.3,-6.1,-1610.1,3,"G059.47-00.18"],[1087.0,2.4,-1866.4,3,"G059.78+00.06"],[2076.4,48.5,-3572.3,3,"G059.83+00.67"],[4060.1,-26.9,-7198.3,2,"G060.57-00.18"],[860.8,-41.9,-2307.3,3,"G069.54-00.97"],[2172.4,194.7,-6027.8,2,"G070.18+01.74"],[1504.1,67.9,-4446.9,3,"G071.31+00.82"],[1144.2,-24.3,-3423.9,3,"G071.52-00.38"],[3752.8,45.2,-12794.2,5,"G073.65+00.19"],[437.1,-47.6,-1527.8,3,"G074.03-01.71"],[724.9,40.2,-2626.3,3,"G074.56+00.84"],[2349.5,213.9,-8953.7,5,"G075.29+01.32"],[863.0,20.8,-3400.9,3,"G075.76+00.33"],[941.0,22.9,-3714.0,3,"G075.78+00.34"],[305.8,-14.0,-1262.1,3,"G076.38-00.61"],[318.5,98.2,-1514.1,3,"G078.12+03.63"],[642.5,41.2,-3270.6,3,"G078.88+00.70"],[241.7,23.5,-1334.9,3,"G079.73+00.99"],[283.4,33.1,-1587.5,3,"G079.87+01.17"],[257.8,-54.1,-1591.3,3,"G080.79-01.92"],[231.2,9.7,-1437.1,3,"G080.86+00.38"],[215.4,15.5,-1485.9,3,"G081.75+00.59"],[183.1,17.6,-1282.2,3,"G081.87+00.78"],[-2.5,27.3,-673.7,3,"G090.21+02.32"],[-94.0,151.7,-5845.2,5,"G090.92+01.48"],[-75.9,87.4,-1627.2,3,"G092.67+03.07"],[-362.9,-141.8,-4508.1,2,"G094.60-01.79"],[-448.0,-79.4,-4833.0,2,"G095.29-00.93"],[-983.9,417.6,-7442.4,5,"G097.53+03.18"],[-381.8,68.9,-2704.6,2,"G098.03+01.44"],[-622.1,-216.0,-3397.0,2,"G100.37-03.57"],[-232.0,152.0,-841.2,3,"G105.41+09.87"],[-229.7,76.3,-737.7,3,"G107.29+05.63"],[-284.5,88.1,-866.0,3,"G108.18+05.51"],[-1376.4,45.3,-4184.5,2,"G108.20+00.58"],[-790.1,39.0,-2371.6,2,"G108.42+00.89"],[-1024.1,-159.1,-3065.8,2,"G108.47-02.81"],[-787.3,21.2,-2340.2,2,"G108.59+00.49"],[-276.6,30.0,-765.3,3,"G109.87+02.11"],[-1098.4,137.6,-2986.1,2,"G110.19+02.47"],[-1207.0,-72.0,-3106.3,2,"G111.23-01.23"],[-1294.6,-48.0,-3328.2,2,"G111.25-00.76"],[-971.3,35.9,-2460.5,2,"G111.54+00.77"],[-1189.7,-2.3,-2544.6,2,"G115.05-00.04"],[-482.3,10.7,-793.3,3,"G121.29+00.65"],[-1143.7,-268.0,-1829.2,2,"G122.01-07.08"],[-1527.6,-309.5,-2346.4,2,"G123.06-06.30"],[-1288.1,-261.0,-1978.5,2,"G123.06-06.30"],[-1355.2,36.3,-1406.0,2,"G133.94+01.06"],[-1699.5,-92.7,-1722.2,2,"G134.62-02.19"],[-4249.5,292.3,-4208.6,5,"G135.27+02.79"],[-1551.8,43.3,-1455.0,2,"G136.84+01.16"],[-3848.9,225.7,-1389.8,5,"G160.14+03.15"],[-5231.4,76.7,-1106.0,5,"G168.06+00.82"],[-1854.8,-8.1,-305.1,2,"G170.65-00.24"],[-1671.1,71.9,-190.9,2,"G173.48+02.44"],[-2130.4,-2.6,-216.4,2,"G174.20-00.07"],[-961.6,3.4,-58.6,3,"G176.51+00.20"],[-6352.1,-362.8,297.1,5,"G182.67-03.26"],[-1583.2,-101.6,102.9,2,"G183.72-03.66"],[-1992.1,36.3,308.2,2,"G188.79+01.03"],[-2075.0,32.5,326.7,2,"G188.94+00.88"],[-1477.9,-100.9,318.5,2,"G192.16-03.81"],[-1623.8,-1.4,363.0,2,"G192.60-00.04"],[-3961.3,-120.8,1170.0,5,"G196.45-01.67"],[-340.8,-137.1,188.9,3,"G209.00-19.38"],[-3563.4,77.1,2191.6,5,"G211.59+01.05"],[-707.2,-190.0,471.7,3,"G213.70-12.59"],[-4846.9,112.7,3759.3,5,"G217.79+01.05"],[-2974.8,12.1,3491.8,2,"G229.57+00.15"],[-1018.5,29.2,1333.1,3,"G232.62+00.99"],[-1677.9,106.2,2565.7,2,"G236.81+01.98"],[-593.9,-103.3,1002.3,3,"G239.35-05.06"],[-2648.2,6.7,4645.8,2,"G240.31+00.07"]];
+// Scheibenlicht der Milchstraße (Modell): einmal auf der Grafikkarte gemalt, danach nur noch ein Bild unter den Sternpunkten
+const MW_RD = 17500; let mwDisk = null;
+function armAbstand(R, phi, arm) { // kleinster Abstand (kpc) quer zum Arm und Blässe außerhalb des gemessenen Bereichs
+  let best = 1e9, amp = 0; const lr = Math.log(R);
+  for (let n = -2; n <= 2; n++) { const be = Math.PI - phi + n * 2 * Math.PI, d = (lr - arm.a - arm.b * be) * R; if (Math.abs(d) < Math.abs(best)) { const g = be * 180 / Math.PI, out = Math.max(0, arm.b0 - g, g - arm.b1); best = d; amp = out === 0 ? 1 : 0.16 + 0.3 * Math.exp(-out / 45); } }
+  return [best, amp];
+}
+function buildMwDisk() {
+  const N = 1024, rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 4 });
+  const A = ARMFIT.map((a) => new THREE.Vector4(a.a, a.b, a.b0, a.b1)), Wd = ARMFIT.map((a) => /Orion|Norma|Äuß/.test(a.name) ? 0.55 : 1.0), K = A.length;
+  const bm = new THREE.ShaderMaterial({ uniforms: { uA: { value: A }, uW: { value: Wd } }, vertexShader: BAKE_VS, depthTest: false, depthWrite: false, fragmentShader: VOL_NOISE + `
+    varying vec2 vUv; uniform vec4 uA[${K}]; uniform float uW[${K}];
+    void main(){
+      vec2 g = (vUv * 2.0 - 1.0) * ${(MW_RD / 1000).toFixed(2)}; float R0 = length(g);
+      vec3 q = vec3(g * 0.42, 3.0);
+      vec2 w = vec2(fbm(q + 3.0), fbm(q + 11.0)) - 0.48; vec2 p = g + w * 1.5 * smoothstep(1.5, 5.0, R0);
+      float R = max(length(p), 0.3), phi = atan(p.y, p.x), lr = log(R), arm = 0.0, lane = 0.0;
+      for (int i = 0; i < ${K}; i++) { float best = 1e3, amp = 0.0;
+        for (int n = -2; n <= 2; n++) { float be = 3.14159265 - phi + float(n) * 6.2831853, d = (lr - uA[i].x - uA[i].y * be) * R;
+          if (abs(d) < abs(best)) { float dg = be * 57.29578, o = max(0.0, max(uA[i].z - dg, dg - uA[i].w)); best = d; amp = o <= 0.0 ? 1.0 : 0.2 + 0.4 * exp(-o / 60.0); } }
+        float wd = 0.42 + 0.05 * R; arm += uW[i] * amp * exp(-best * best / (wd * wd)); lane += uW[i] * amp * exp(-pow((best + 0.75 * wd) / (0.42 * wd), 2.0)); }
+      float inner = smoothstep(2.4, 4.2, R), grain = fbm(vec3(g * 1.7, 7.0)), fine = fbm(vec3(g * 5.0, 1.0));
+      arm = min(arm, 1.3) * inner; lane = min(lane, 1.0) * inner;
+      float disk = exp(-R0 / 5.2) * (0.17 + 2.0 * arm * (0.25 + 1.5 * grain * grain * 2.0));
+      float dust = clamp(lane * (0.35 + 1.3 * fine), 0.0, 0.85);
+      dust = max(dust, 0.75 * smoothstep(0.52, 0.72, fbm(vec3(g * 2.6 + 40.0, 2.0))) * inner * exp(-R0 / 12.0));
+      // Balken 27 Grad, nahes Ende bei positiver galaktischer Länge
+      float ba = 3.14159265 - 0.4712389; vec2 e = vec2(cos(ba), -sin(ba)); vec2 b = vec2(dot(g, e), dot(g, vec2(-e.y, e.x)));
+      float bar = exp(-pow(abs(b.x) / 3.0, 2.4) - pow(abs(b.y) / 0.85, 2.0)), core = exp(-R0 * R0 / 0.9);
+      float young = smoothstep(2.5, 8.0, R0) * (0.35 + 0.65 * min(arm, 1.0));
+      vec3 c = disk * mix(vec3(1.0, 0.80, 0.56), vec3(0.46, 0.64, 1.0), young);
+      float h2 = smoothstep(0.60, 0.74, fbm(vec3(g * 4.2 + 9.0, 5.0))) * arm; c += vec3(1.0, 0.22, 0.42) * h2 * exp(-R0 / 7.0) * 0.8;
+      c *= (1.0 - dust * vec3(0.72, 0.86, 1.0));
+      c += vec3(1.0, 0.70, 0.40) * bar * 0.36 * (0.75 + 0.5 * grain) + vec3(1.0, 0.84, 0.60) * core * 0.45;
+      c *= 1.0 - smoothstep(12.0, 17.0, R0 + 3.0 * w.x);
+      gl_FragColor = vec4(sqrt(1.0 - exp(-c * 2.3)), 1.0);
+    }` });
+  const bs = new THREE.Scene(), bc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); bs.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bm));
+  const prev = renderer.getRenderTarget(), xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.render(bs, bc); renderer.setRenderTarget(prev); renderer.xr.enabled = xr; bm.dispose();
+  const mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: rt.texture }, uAlpha: { value: 0 }, uSun: { value: SUN.clone() }, uHide: { value: 0 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vUv; varying vec3 vV; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vP = position; vec4 m = modelViewMatrix * vec4(position, 1.0); vV = m.xyz; vN = normalMatrix * vec3(0.0, 1.0, 0.0); gl_Position = projectionMatrix * m; }',
+    fragmentShader: `uniform sampler2D uT; uniform float uAlpha; uniform float uHide; uniform vec3 uSun; varying vec2 vUv; varying vec3 vV; varying vec3 vN; varying vec3 vP;
+      void main(){ vec3 c = texture2D(uT, vUv).rgb; float f = abs(dot(normalize(vV), normalize(vN))); // fast von der Kante: ausblenden, sonst sähe man eine Folie
+        float nah = 1.0 - uHide * 0.8 * (1.0 - smoothstep(2200.0, 3600.0, distance(vP, uSun)));
+        gl_FragColor = vec4(c * c, uAlpha * smoothstep(0.02, 0.3, f) * nah); }` });
+  const g = new THREE.BufferGeometry(), r = MW_RD; // Bildachsen: x = xg, y = yg; Szene: (xg, 0, -yg)
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-r, 0, r, r, 0, r, r, 0, -r, -r, 0, -r], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  mwDisk = new THREE.Mesh(g, mat); mwDisk.frustumCulled = false; mwDisk.renderOrder = -1; mwDisk.visible = false; world.add(mwDisk);
+}
 function buildModel() {
   const pts = [], col = [], sz = [];
   const add = (xg, yg, zg, c, s) => { const p = gal3(xg, yg, zg); pts.push(p[0], p[1], p[2]); col.push(c[0], c[1], c[2]); sz.push(s); };
   // Spiralarme: logarithmische Spiralen ln R = a + b·β, angepasst an die gemessenen Maser (Reid et al. 2019). Außerhalb des gemessenen Winkelbereichs werden sie blasser als Modell fortgesetzt.
-  const young = [0.72, 0.82, 1.0], white = [0.95, 0.93, 0.9], pink = [1.0, 0.45, 0.62], warm = [1.0, 0.82, 0.6], gold = [1.0, 0.72, 0.42];
+  const young = [0.55, 0.70, 1.0], white = [0.88, 0.89, 0.98], pink = [1.0, 0.36, 0.56], warm = [1.0, 0.82, 0.6], gold = [1.0, 0.72, 0.42];
   const arms = ARMFIT.map(a => { const bm = (a.b0 + a.b1) / 2 * Math.PI / 180, R = Math.exp(a.a + a.b * bm), ph = Math.PI - bm; return Object.assign({ w: /Orion|Norma|Äuß/.test(a.name) ? 0.55 : 1.0 }, a, { label: gal3(R * 1000 * Math.cos(ph), R * 1000 * Math.sin(ph), 0) }); });
   const sampleR = (a, b, h) => { for (;;) { const R = a + rng() * (b - a); if (rng() < Math.exp(-(R - a) / h)) return R; } };
   for (const arm of arms) {
@@ -455,7 +504,8 @@ function buildModel() {
       const wdt = 0.26 + 0.03 * R, phi = Math.PI - beta * Math.PI / 180;
       const rr = (R + gauss() * wdt) * 1000, pp = phi + gauss() * 0.012;
       const zz = gauss() * (70 + 12 * R);
-      const r = rng(); const c = r < 0.05 ? pink : r < 0.55 ? young : white;
+      const r = rng(); let c = r < 0.05 ? pink : r < 0.6 ? young : white;
+      { const wd = 0.42 + 0.05 * R; let dk = 0; for (const o of ARMFIT) { const [d, am] = armAbstand(rr / 1000, pp, o); dk = Math.max(dk, am * Math.exp(-Math.pow((d + 0.75 * wd) / (0.42 * wd), 2))); } if (dk > 0.05) { const q = 1 - 0.7 * dk; c = [c[0] * q, c[1] * q * (1 - 0.15 * dk), c[2] * q * (1 - 0.3 * dk)]; } } // Staubbahn am Innenrand der Arme
       add(rr * Math.cos(pp), rr * Math.sin(pp), zz, c, r < 0.05 ? 2.6 : 1.7);
     }
   }
@@ -484,7 +534,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '25.12.2026 · Nr. 46 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '26.12.2026 · Nr. 47 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -555,7 +605,7 @@ const modelMat = new THREE.ShaderMaterial({
       gl_PointSize = size * uPix * (1.0 + uBoost * 0.12);
       float ds = distance(position, uSun);
       float inBubble = 1.0 - smoothstep(2600.0, 3400.0, ds);
-      vAlpha = 0.33 * uAlpha * (1.0 - uHide * inBubble) * (1.0 + uBoost * 0.15);
+      vAlpha = 0.27 * uAlpha * (1.0 - uHide * inBubble) * (1.0 + uBoost * 0.15);
       vColor = color;
     }`,
   fragmentShader: `varying vec3 vColor; varying float vAlpha;
@@ -669,7 +719,7 @@ const lgFS = `
 const NG_LABELS = [['Virgo-Haufen', 283.78, 74.46, 16.5], ['Fornax-Haufen', 236.7, -53.6, 19.3], ['Centaurus-Haufen', 302.4, 21.6, 45], ['Hydra-Haufen', 269.6, 26.5, 51],
   ['Großer Attraktor (Norma-Haufen) · Zentrum von Laniakea', 325.3, -7.2, 70], ['Perseus-Haufen', 150.6, -13.3, 77], ['Coma-Haufen', 58.1, 88.0, 100], ['Hercules-Haufen', 29.0, 44.5, 160], ['Shapley-Superhaufen', 312.6, 30.6, 200]];
 const ngVS = `
-  attribute float mk; attribute float rpc; attribute float tt;
+  attribute float mk; attribute float rpc; attribute float tt; attribute float dn;
   uniform float uH; uniform float uAlpha;
   varying vec3 vColor; varying float vAlpha;
   void main(){
@@ -679,8 +729,8 @@ const ngVS = `
     float px = rpc * 2.0 * sc * projectionMatrix[1][1] * uH * 0.5 / max(-q.z, 0.01);
     float br = clamp((-mk - 21.0) / 5.0, 0.0, 1.0);
     gl_PointSize = clamp(max(px, 1.5 + 1.5 * br), 1.0, 40.0);
-    vAlpha = uAlpha * (0.14 + 0.4 * br) * (px > 3.0 ? clamp(3.0 / px, 0.1, 1.0) : 1.0);
-    vColor = tt >= 90.0 ? vec3(1.0, 0.9, 0.78) : (tt <= 0.5 ? vec3(1.0, 0.8, 0.58) : vec3(0.7, 0.83, 1.0));
+    vAlpha = uAlpha * (0.14 + 0.4 * br) * (0.85 + 1.7 * dn) * (px > 3.0 ? clamp(3.0 / px, 0.1, 1.0) : 1.0);
+    vColor = mix(vec3(0.42, 0.60, 1.0), vec3(1.0, 0.74, 0.44), clamp(dn * 1.15 + (tt <= 0.5 ? 0.15 : 0.0), 0.0, 1.0)); // dichte Haufen warm, lose Gegenden bläulich
   }`;
 function buildCos() {
   const { n, cols } = cosD, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
@@ -895,6 +945,13 @@ function buildNG() {
   const g = new THREE.BufferGeometry(), P = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { P[i * 3] = cols.x[i]; P[i * 3 + 1] = cols.y[i]; P[i * 3 + 2] = cols.z[i]; }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('mk', new THREE.BufferAttribute(cols.mk, 1)); g.setAttribute('rpc', new THREE.BufferAttribute(cols.rpc, 1)); g.setAttribute('tt', new THREE.BufferAttribute(cols.t, 1));
+  { // örtliche Dichte (Zellen von 5 Mpc, nach Entfernung normiert, weil der Katalog weit draußen ausdünnt)
+    const C = 5e6, map = new Map(), key = (x, y, z) => (Math.floor(x / C) + 512) * 1048576 + (Math.floor(y / C) + 512) * 1024 + Math.floor(z / C) + 512, dn = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const k = key(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); map.set(k, (map.get(k) || 0) + 1); }
+    const sh = new Float64Array(64), sn = new Float64Array(64), si = (i) => Math.min(63, Math.floor(Math.hypot(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) / 1e7)), cn = (i) => map.get(key(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]));
+    for (let i = 0; i < n; i++) { sh[si(i)] += Math.log(cn(i)); sn[si(i)]++; }
+    for (let i = 0; i < n; i++) { const k = si(i); dn[i] = Math.min(1, Math.max(0, 0.32 + 0.3 * (Math.log(cn(i)) - sh[k] / sn[k]))); }
+    g.setAttribute('dn', new THREE.BufferAttribute(dn, 1)); }
   ngMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 800 }, uAlpha: { value: 0 } }, vertexShader: ngVS, fragmentShader: lgFS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   ngPts = new THREE.Points(g, ngMat); ngPts.frustumCulled = false; helio.add(ngPts);
   // Entfernungsringe um die Sonne: 100, 200, 400 Mio. Lj
@@ -1052,15 +1109,21 @@ vec4 field(vec3 o) {
 }`;
 const CARINA_FIELD = `
 vec4 field(vec3 o) {
-  float e = exp(-(o.x * o.x / 392.0 + o.y * o.y / 162.0 + o.z * o.z / 50.0));
-  float n1 = fbm(o * 0.11), n2 = fbm(o * 0.24 + 5.0);
-  float gas = e * (0.05 + 4.5 * pow(n1, 3.0)) * (0.35 + 1.3 * n2 * n2);
-  float ridge = pow(1.0 - abs(2.0 * fbm(o * 0.2 + 12.0) - 1.0), 6.0) * e;
-  float lane = smoothstep(0.48, 0.66, fbm(o * 0.14 + 3.0)) * exp(-o.z * o.z / 40.0) * exp(-(o.x * o.x / 700.0 + o.y * o.y / 200.0));
-  vec3 col = mix(vec3(1.0, 0.25, 0.4), vec3(0.28, 0.9, 0.8), smoothstep(0.55, 0.8, n2));
-  float key = exp(-dot(o, o) / 60.0);
-  vec3 em = col * gas * 0.7 + vec3(1.0, 0.5, 0.3) * ridge * 1.8 + vec3(1.0, 0.8, 0.55) * key * 0.5;
-  return vec4(em * (1.0 - 0.9 * lane), gas * 0.12 + ridge * 0.12 + lane * 0.9);
+  float big = fbm(o * 0.075 + 4.0) - 0.48, mid = fbm(o * 0.19 + 8.0) - 0.48;
+  float rr = length(o * vec3(0.036, 0.050, 0.11)) + 1.15 * big + 0.5 * mid; // zerrissener Umriss
+  float e = exp(-pow(max(rr, 0.0) / 0.78, 2.4)) * (1.0 - smoothstep(30.0, 38.5, length(o)));
+  float n1 = fbm(o * 0.13), n2 = fbm(o * 0.27 + 5.0);
+  float gas = e * (0.04 + 4.2 * pow(n1, 3.0)) * (0.3 + 1.6 * n2 * n2);
+  float ridge = pow(1.0 - abs(2.0 * fbm(o * 0.17 + 12.0) - 1.0), 7.0) * e;
+  // dunkles V aus zwei Staubbändern, das sich im Kern trifft
+  vec2 v = o.xy - vec2(1.0, -3.0) + 9.0 * vec2(big, mid);
+  float b1 = exp(-pow(dot(v, vec2(0.80, -0.60)) / 2.6, 2.0)) * smoothstep(-1.0, 5.0, dot(v, vec2(0.60, 0.80))), b2 = exp(-pow(dot(v, vec2(0.86, 0.50)) / 3.0, 2.0)) * smoothstep(-1.0, 5.0, dot(v, vec2(-0.50, 0.86)));
+  float lane = max(b1, b2) * exp(-pow((o.z - 5.0) / 6.0, 2.0)) * (0.5 + 1.2 * n2) * (1.0 - smoothstep(18.0, 30.0, length(o.xy))) * smoothstep(2.0, 9.0, length(v));
+  lane = max(lane, 0.7 * smoothstep(0.55, 0.7, fbm(o * 0.16 + 3.0)) * e * exp(-o.z * o.z / 60.0));
+  float key = exp(-dot(o.xy + vec2(2.0, -1.0), o.xy + vec2(2.0, -1.0)) / 55.0 - o.z * o.z / 40.0), hot = exp(-dot(o, o) / 210.0);
+  vec3 col = mix(vec3(1.0, 0.24, 0.30), vec3(0.25, 0.80, 0.90), clamp(hot * (0.35 + 1.5 * n1) + smoothstep(0.58, 0.8, n2) * 0.5, 0.0, 1.0));
+  vec3 em = col * gas * 1.6 + mix(vec3(1.0, 0.42, 0.24), vec3(1.0, 0.8, 0.55), hot) * ridge * 1.9 + vec3(1.0, 0.86, 0.66) * key * (0.35 + 1.5 * n1);
+  return vec4(em * (1.0 - 0.9 * clamp(lane, 0.0, 1.0)), gas * 0.12 + ridge * 0.12 + lane * 0.8);
 }`;
 const TARANTULA_FIELD = `
 vec4 field(vec3 o) {
@@ -1088,21 +1151,27 @@ vec4 field(vec3 p) {
   float r2 = p.x * p.x + p.y * p.y; vec3 q = p * 1.0;
   float w = fbm(q + 3.0), w2 = fbm(q * 2.1 - 5.0);
   float zw = -1.2 - 0.09 * r2 + 1.9 * (w - 0.5);
-  float s = p.z - zw, rm = 1.0 - smoothstep(4.0, 6.8, sqrt(r2) * vec2(1.0 / 1.15, 1.0 / 0.85).x);
+  float big = fbm(p * 0.42 + 17.0) - 0.48, ang = atan(p.y + 0.6, p.x);
+  vec2 fl = vec2(p.x * 0.60 + 0.16 * p.y, (p.y + 0.7 - 0.12 * p.x * p.x - 0.12 * p.x) * 1.55); // zwei nach oben geschwungene Flügel
+  float rr = length(fl) + 13.0 * big + 5.0 * (fbm(p * 1.15 + 2.0) - 0.48) + 0.5 * sin(ang * 3.0 - 1.1); // ausgefranster Rand statt Kugel
+  float s = p.z - zw, rm = exp(-pow(max(rr, 0.0) / 3.9, 2.0)) * (1.0 - smoothstep(6.2, 7.7, length(p)));
   float fil = pow(1.0 - abs(2.0 * fbm(q * 1.4 + 31.0) - 1.0), 4.0);
   float shell = exp(-s * s / 0.35) * rm * (0.45 + 2.4 * pow(w2, 2.0) + 1.5 * fil);
   float mouth = exp(-pow(seg(p, vec3(-3.2, 1.7, 0.3), vec3(-0.5, 0.35, 0.2)) / (0.35 + 0.5 * w), 2.0));
-  float veil = (1.0 - smoothstep(2.0, 3.6, length(p * vec3(1.0, 1.25, 1.6) - vec3(0.0, 0.0, 0.6)))) * 0.45 * fbm(q * 3.0 + 11.0);
+  float vl = length(p * vec3(1.0, 1.25, 1.6) - vec3(0.0, 0.0, 0.6)) + 4.0 * big + 2.0 * (w2 - 0.48);
+  float veil = exp(-pow(max(vl, 0.0) / 2.5, 2.0)) * 0.5 * pow(fbm(q * 2.4 + 11.0), 1.5);
   float gas = shell + veil;
   float bar = exp(-pow(seg(p, vec3(0.4, -1.0, -1.1), vec3(3.4, -3.0, -1.6)), 2.0) / 0.22) * (0.5 + 0.8 * w2);
   float m43 = exp(-dot(p - vec3(-0.2, 2.3, -1.0), p - vec3(-0.2, 2.3, -1.0)) / 0.3);
-  float blue = (1.0 - smoothstep(0.0, 4.6, length(p - vec3(0.0, 3.6, -0.6)))) * (0.2 + 0.9 * fbm(q * 2.0 + 21.0));
-  float lane = smoothstep(0.52, 0.78, fbm(p * 0.7 + 7.0)) * exp(-pow((p.z - 0.2) / 1.4, 2.0)) * smoothstep(1.2, 2.6, sqrt(r2)) * (1.0 - smoothstep(4.5, 6.5, sqrt(r2)));
-  float core = exp(-r2 / 3.5), lit = 1.0 / (1.0 + dot(p, p) / 5.0);
-  vec3 col = mix(vec3(1.0, 0.26, 0.38), vec3(0.4, 1.0, 0.75), clamp(core * 1.6, 0.0, 1.0)) * (0.35 + 0.9 * lit);
-  col = mix(col, vec3(0.7, 0.3, 0.2), smoothstep(4.0, 6.8, sqrt(r2)) * (0.2 + 0.7 * w)); // ganz außen bräunlich
-  float heart = exp(-dot(p - vec3(0.15, -0.35, -0.5), p - vec3(0.15, -0.35, -0.5)) / 3.0) * (0.35 + 1.3 * fil + 0.6 * w2);
-  vec3 em = col * gas * 0.85 + vec3(1.0, 0.95, 0.7) * bar * 0.9 + vec3(0.6, 0.8, 1.0) * m43 * 1.6 + vec3(0.25, 0.4, 1.0) * blue * 0.28 + vec3(1.0, 0.72, 0.52) * heart * 2.4;
+  float bl = length((p - vec3(0.3, 3.0, -0.6)) * vec3(0.75, 1.0, 1.0)) + 5.0 * big;
+  float blue = exp(-pow(max(bl, 0.0) / 2.6, 2.0)) * (0.1 + 1.6 * pow(fbm(q * 1.7 + 21.0), 2.0)) * (1.0 - smoothstep(6.0, 7.6, length(p)));
+  float lane = smoothstep(0.52, 0.78, fbm(p * 0.7 + 7.0)) * exp(-pow((p.z - 0.2) / 1.4, 2.0)) * smoothstep(1.2, 2.6, sqrt(r2)) * exp(-pow(max(rr, 0.0) / 4.6, 4.0));
+  float core = exp(-r2 / 1.7), lit = 1.0 / (1.0 + dot(p, p) / 9.0);
+  float streif = pow(1.0 - abs(2.0 * fbm(vec3(p.xy * 0.75 + 2.2 * vec2(big, w - 0.5), p.z * 0.5) + 41.0) - 1.0), 3.0); // lange Gasbögen
+  vec3 col = mix(vec3(1.0, 0.26, 0.38), vec3(1.0, 0.80, 0.66), clamp(core * 1.2, 0.0, 1.0)) * (0.3 + 1.0 * lit) * (0.25 + 2.3 * streif);
+  col = mix(col, vec3(0.7, 0.3, 0.2), smoothstep(2.6, 5.5, rr) * (0.2 + 0.7 * w)); // außen bräunlich
+  float heart = exp(-dot(p - vec3(0.15, -0.35, -0.5), p - vec3(0.15, -0.35, -0.5)) / 1.5) * (0.2 + 1.3 * fil + 0.6 * w2);
+  vec3 em = col * gas * 1.25 + vec3(1.0, 0.80, 0.55) * bar * 0.7 + vec3(0.6, 0.8, 1.0) * m43 * 1.6 + vec3(0.30, 0.42, 1.0) * blue * 0.55 + vec3(1.0, 0.74, 0.52) * heart * 1.9;
   float ext = gas * 0.3 + bar * 0.2 + blue * 0.05 + lane * 1.2 + mouth * 2.4;
   return vec4(em * (1.0 - 0.8 * lane) * (1.0 - 0.9 * mouth), ext);
 }`;
@@ -1266,6 +1335,7 @@ function initScene() {
     const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(p2, 3)); g2.setAttribute('color', new THREE.BufferAttribute(c2, 3)); g2.setAttribute('size', new THREE.BufferAttribute(z2, 1));
     extraMat = modelMat.clone(); extraPts = new THREE.Points(g2, extraMat); extraPts.frustumCulled = false; world.add(extraPts);
   }
+  buildMwDisk();
   buildObjects();
   const mk = (S) => {
     const g = new THREE.BufferGeometry();
@@ -1366,7 +1436,7 @@ const galObj = {};   // id -> { state, group, mat, n, shown }
 const galShown = (id) => (galObj[id] && galObj[id].shown) || 0;
 const galVS = `
   attribute vec2 uv2s; attribute vec4 bc;
-  uniform float uStep, uThick, uSize, uAlpha, uH, uMaxPx;
+  uniform float uStep, uThick, uSize, uAlpha, uH, uMaxPx; // bc: Helligkeit, Farbe, Gewicht, Tönung
   varying vec3 vColor; varying float vAlpha;
   float h(float k){ return fract(sin(float(gl_VertexID) * k) * 43758.5453); }
   void main(){
@@ -1374,14 +1444,15 @@ const galVS = `
     float z = (h(12.9898) + h(78.233) + h(39.425) - 1.5) * 2.0 * uThick * (1.0 + 2.5 * exp(-length(p) / 1800.0));
     vec4 mv = modelViewMatrix * vec4(p, z, 1.0);
     gl_Position = projectionMatrix * mv;
-    float br = bc.x, t = bc.y;
+    float br = bc.x, t = clamp(bc.y + (bc.w - 0.5) * 0.9, 0.0, 1.0);
     float sc = length(modelViewMatrix[0].xyz);
     float px = uSize * (0.5 + 3.0 * br * br * br) * sc * projectionMatrix[1][1] * uH * 0.5 / max(-mv.z, 0.01);
     gl_PointSize = clamp(px, 1.0, uMaxPx);
-    vAlpha = uAlpha * (0.3 + 0.7 * br) * min(1.0, 0.35 + px * px * 0.3);
+    vAlpha = uAlpha * (0.3 + 0.7 * br) * min(1.0, 0.35 + px * px * 0.3) * bc.z * 2.0;
     vec3 c = mix(vec3(0.55, 0.70, 1.0), vec3(1.0, 0.95, 0.88), smoothstep(0.08, 0.42, t));
     c = mix(c, vec3(1.0, 0.76, 0.46), smoothstep(0.42, 0.68, t));
-    vColor = mix(c, vec3(1.0, 0.52, 0.34), smoothstep(0.68, 0.95, t));
+    c = mix(c, vec3(1.0, 0.52, 0.34), smoothstep(0.68, 0.95, t));
+    vColor = max(vec3(0.0), mix(vec3(dot(c, vec3(0.33))), c, 1.55));
   }`;
 const galFS = `
   varying vec3 vColor; varying float vAlpha;
@@ -1389,13 +1460,31 @@ const galFS = `
 function galPlace(obj, id) {
   const [A, B, N] = galBasis(id); obj.matrixAutoUpdate = false; obj.matrix.makeBasis(A, B, N).setPosition(galCenter(id)); obj.frustumCulled = false; obj.matrixWorldNeedsUpdate = true;
 }
+// Die Hubble-Aufnahmen decken nur einen Teil der Scheibe ab. Damit kein grauer Fleck mit harter Kante entsteht, folgen Helligkeit und
+// Farbton der echten Sterne der gemalten Scheibe, und zum Rand des Aufnahmegebiets laufen sie weich aus. Die Orte bleiben gemessen.
+function galAngleichen(pos, bc, n, step) {
+  const cv = m31Disk.material.map.image, W = cv.width, D = cv.getContext('2d').getImageData(0, 0, W, W).data, RD = 27000;
+  const N = 108, cell = 2 * RD / N, cnt = new Float32Array(N * N), ix = (v) => Math.min(N - 1, Math.max(0, Math.floor((v * step + RD) / cell)));
+  for (let i = 0; i < n; i++) cnt[ix(pos[2 * i + 1]) * N + ix(pos[2 * i])]++;
+  const blur = (src, r) => { let a = src; for (let ax = 0; ax < 2; ax++) { const b = new Float32Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let q = 0; for (let d = -r; d <= r; d++) { const X = ax ? x : x + d, Y = ax ? y + d : y; if (X >= 0 && X < N && Y >= 0 && Y < N) q += a[Y * N + X]; } b[y * N + x] = q / (2 * r + 1); } a = b; } return a; };
+  const mean = n / (N * N), dens = blur(cnt, 1), mask = blur(blur(cnt.map((v) => v > mean * 0.12 ? 1 : 0), 4), 4);
+  const bil = (a, u, v) => { const x = Math.min(N - 1.001, Math.max(0, (u + RD) / cell - 0.5)), y = Math.min(N - 1.001, Math.max(0, (v + RD) / cell - 0.5)), i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, k = j * N + i;
+    return (a[k] * (1 - fx) + a[k + 1] * fx) * (1 - fy) + (a[k + N] * (1 - fx) + a[k + N + 1] * fx) * fy; };
+  for (let i = 0; i < n; i++) {
+    const u = pos[2 * i] * step, v = pos[2 * i + 1] * step, px = Math.min(W - 1, Math.max(0, Math.floor((u / RD + 1) / 2 * W))), py = Math.min(W - 1, Math.max(0, Math.floor((1 - v / RD) / 2 * W))), k = (py * W + px) * 4;
+    const l = (D[k] + D[k + 1] + D[k + 2]) / 765, w = sstep(0.42, 0.95, bil(mask, u, v)) * Math.min(3, 2.6 * l * Math.pow(6 * mean / (bil(dens, u, v) + mean), 0.8));
+    bc[4 * i + 2] = Math.min(255, 128 * w); bc[4 * i + 3] = Math.min(255, Math.max(0, 128 + (D[k] - D[k + 2]) / (Math.max(D[k], D[k + 2]) + 20) * 130));
+  }
+}
 async function loadGalStars(id, o) {
   const meta = await (await fetch('gal_' + id + '.json')).json();
   const res = await fetch('gal_' + id + '.b64.txt'); if (!res.ok) throw new Error('gal_' + id);
   const bytes = decodeBase64Bytes(await res.text()); const n = meta.count;
   const pos = new Int16Array(n * 2), U = new Int16Array(bytes.buffer, 0, n), V = new Int16Array(bytes.buffer, 2 * n, n);
   const bc = new Uint8Array(n * 4);
-  for (let i = 0; i < n; i++) { pos[2 * i] = U[i]; pos[2 * i + 1] = V[i]; bc[4 * i] = bytes[4 * n + i]; bc[4 * i + 1] = bytes[5 * n + i]; }
+  for (let i = 0; i < n; i++) { pos[2 * i] = U[i]; pos[2 * i + 1] = V[i]; bc[4 * i] = bytes[4 * n + i]; bc[4 * i + 1] = bytes[5 * n + i]; bc[4 * i + 2] = bc[4 * i + 3] = 128; }
+  if (id === 'm31' && m31Disk) galAngleichen(pos, bc, n, meta.step);
   const g = new THREE.BufferGeometry(), G = GALSTARS[id];
   g.setAttribute('uv2s', new THREE.BufferAttribute(pos, 2)); g.setAttribute('bc', new THREE.BufferAttribute(bc, 4, true)); g.setDrawRange(0, n);
   o.mat = new THREE.ShaderMaterial({ vertexShader: galVS, fragmentShader: galFS, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
@@ -1473,7 +1562,7 @@ async function loadGalWebb(id, o) {
       const r = radius(), th = 6.2831853 * r01(), q = sample(r, th); if (!q) continue; const [i, f] = q, l = lum(i); if (l < 0.04 || r01() > Math.sqrt(l) * 1.3 * f * edge(r)) continue; k++;
       const m = Math.max(D[i], D[i + 1], D[i + 2], 1), blue = D[i + 2] > D[i];
       const jit = half / W * 1.5;
-      put(r * Math.cos(th) + gs() * jit, r * Math.sin(th) + gs() * jit, gs() * R * (blue ? 0.032 : 0.016), [D[i] / m, D[i + 1] / m, D[i + 2] / m], R * 0.0034 * (0.6 + 2.5 * r01() * r01() * r01()), (0.2 + 0.5 * l) * (0.35 + 0.65 * sstep(0, 0.3 * R, r)));
+      put(r * Math.cos(th) + gs() * jit, r * Math.sin(th) + gs() * jit, gs() * R * (blue ? 0.032 : 0.016), [D[i] / m, D[i + 1] / m, D[i + 2] / m], R * 0.0034 * (0.6 + 2.5 * r01() * r01() * r01()), (0.17 + 0.4 * l) * (0.28 + 0.72 * sstep(0, 0.4 * R, r)));
     }
     // junge Sternhaufen ragen als helle Knoten aus der Scheibe
     for (let k = 0, t = 0; k < 260 && t < 40000; t++) { const r = radius(), th = 6.2831853 * r01(), q = sample(r, th); if (!q || lum(q[0]) < 0.3 || r < 0.08 * R) continue; k++;
@@ -2212,6 +2301,7 @@ function frame() {
     modelMat.uniforms.uHide.value = sstep(lg(1 / 20000), lg(1 / 4000), ls) * (1 - 0.35 * thin);
     modelMat.uniforms.uAlpha.value *= 1 - 0.85 * irFade;
     modelPts.visible = modelMat.uniforms.uAlpha.value > 0.01;
+    if (mwDisk) { const u = mwDisk.material.uniforms; u.uHide.value = modelMat.uniforms.uHide.value; u.uAlpha.value = (1 - sstep(lg(1 / 9000), lg(1 / 2500), ls)) * sstep(lg(1 / 4e5), lg(1 / 6e4), ls) * (1 - irFade) * Math.pow(10, 0.12 * userBoost); mwDisk.visible = u.uAlpha.value > 0.01; }
     if (extraMat) { const u = extraMat.uniforms, m = modelMat.uniforms; u.uPix.value = m.uPix.value; u.uBoost.value = m.uBoost.value; u.uHide.value = m.uHide.value; u.uAlpha.value = m.uAlpha.value * thin * 0.5; extraPts.visible = u.uAlpha.value > 0.01; }
     const Hpx = vr ? 1700 : renderer.domElement.height;
     objMat.uniforms.uH.value = Hpx; m31Mat.uniforms.uH.value = Hpx; gcMat.uniforms.uH.value = Hpx; lgMat.uniforms.uH.value = Hpx; maserMat.uniforms.uH.value = Hpx;
@@ -2230,7 +2320,7 @@ function frame() {
     gcMat.uniforms.uAlpha.value = sstep(lg(1 / 8000), lg(1 / 1500), ls) * (1 - sstep(lg(1 / 300), lg(1 / 60), ls));
     gcMat.uniforms.uAlpha.value *= 1 - irFade; gcPts.visible = gcMat.uniforms.uAlpha.value > 0.005;
     m31Mat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 9000), lg(1 / 3000), ls)) * sstep(lg(1 / 1.2e6), lg(1 / 3e5), ls);
-    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; const m31Echt = galShown('m31'); m31Mat.uniforms.uAlpha.value *= 1 - 0.7 * m31Echt; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value * (1 - 0.6 * m31Echt); m31Disk.visible = m31Pts.visible; }
+    objPts.visible = objMat.uniforms.uAlpha.value > 0.005; m31Pts.visible = m31Mat.uniforms.uAlpha.value > 0.005; const m31Echt = galShown('m31'); m31Mat.uniforms.uAlpha.value *= 1 - 0.7 * m31Echt; if (m31Disk) { m31Disk.material.opacity = m31Mat.uniforms.uAlpha.value / (1 - 0.7 * m31Echt) * (1 - 0.12 * m31Echt); m31Disk.visible = m31Pts.visible; }
     gaiaRing.material.opacity = 0.55 * (1 - sstep(lg(1 / 1200), lg(1 / 400), ls));
     nearRing.material.opacity = 0.55 * sstep(lg(1 / 20000), lg(1 / 3000), ls) * (1 - sstep(lg(0.3), lg(1.5), ls));
     for (const ch of helio.children) if (ch.userData.range) ch.visible = showNames && s > ch.userData.range[0] && s < ch.userData.range[1];
