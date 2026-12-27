@@ -132,12 +132,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outl
     <input type="range" id="bright" min="-3" max="3" step="0.5" value="0">
     <button class="icon" id="names" aria-pressed="true">Namen</button>
   </div>
-  <div class="group">
-    <label class="lbl" for="musikDatei" title="Läuft beim Flug zu Unser Universum. Die Datei bleibt auf diesem Gerät.">Flugmusik</label>
-    <button class="icon" id="musikWahl">Lied wählen</button>
-    <button class="icon" id="musikAn" aria-pressed="true" hidden>An</button>
-    <input type="file" id="musikDatei" accept="audio/*" hidden>
-  </div>
   <span class="hint">Ziehen: drehen · Scrollen: zoomen · Klick: Stern · Doppelklick: hinfliegen</span>
 </div>
 
@@ -534,7 +528,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '26.12.2026 · Nr. 47 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '27.12.2026 · Nr. 48 (Vorschau)'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -1657,10 +1651,10 @@ function destLabel(d) {
   if (d.id !== 'gc') return d.label;
   return currentDest === 'gc' ? 'Zum Schwarzen Loch' : (currentDest === 'sgra3' || currentDest === 'sgra') ? 'Zurück zum Zentrum' : d.label;
 }
-// Fahrplan „Unser Universum“ in Liedzeit: [Sekunde, Maßstab]. 0-9 s Stillstand an der Sonne, 0:43 helle Gaia-Sterne,
+// Fahrplan „Unser Universum“: [Sekunde, Maßstab]. Start an der Sonne, 0:43 helle Gaia-Sterne,
 // 2:10 Milchstraße verschwunden, 3:00 das Netz beginnt, 4:05 Ankunft.
 const COS_ENDE = 245;
-const COS_PLAN = [[9, 0.104], [43, 1 / 300], [130, 1 / 1.5e6], [180, 1 / 8e8], [COS_ENDE, 1 / 1.2e10]];
+const COS_PLAN = [[0, 0.104], [43, 1 / 300], [130, 1 / 1.5e6], [180, 1 / 8e8], [COS_ENDE, 1 / 1.2e10]];
 const COS_V = (() => { // weiche, stets hinausführende Kurve durch alle Punkte (monotone kubische Interpolation)
   const x = COS_PLAN.map((p) => p[0]), y = COS_PLAN.map((p) => Math.log(p[1])), d = x.slice(1).map((v, i) => (y[i + 1] - y[i]) / (v - x[i]));
   const m = x.map((_, i) => (i === 0 || i === x.length - 1) ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]));
@@ -1700,15 +1694,15 @@ function flyTo(id) {
   const vr = renderer.xr.isPresenting;
   flight = { t: 0, dur: id === 'cos' ? COS_ENDE : 1.3 * (id === 'sgra3' ? (GCFAM.includes(currentDestPrev) ? 5 : 10) : (id === 'gc' && (currentDestPrev === 'sgra3' || currentDestPrev === 'sgra')) ? 5 : 9), s0: nav.scale, s1: d.scale, f0: nav.focus.clone(), f1: d.focus(), a0: nav.anchor.clone(), a1: vr ? (faceX || face ? d._anchor : vrAnchor(d.vr)) : new THREE.Vector3(),
     c0: camera.position.clone(), c1: vr ? null : new THREE.Vector3(...d.cam) };
-  if (id === 'cos') { musikStart(); musikFlug = flight; }
   if (id === 'tour') flight.onDone = () => { tourOn = true; tourRun = 0; tourBrake = null; tourT = performance.now(); relabel(); };
   panelDirty = true;
 }
 function stepCos(dt) {
-  // Läuft das Lied, ist seine Abspielzeit die Uhr, damit Bild und Musik nicht auseinanderlaufen
-  const T = Math.min(COS_ENDE, musikLaeuft && !musikAus ? Math.max(flight.T || 0, musik.currentTime) : (flight.T || 0) + dt);
+  // echte Uhr statt gedeckelter Bildzeit: auch bei wenigen Bildern pro Sekunde bleibt der Fahrplan genau
+  const jetzt = performance.now(), echt = flight.uhr ? Math.min(1, (jetzt - flight.uhr) / 1000) : 0; flight.uhr = jetzt;
+  const T = Math.min(COS_ENDE, (flight.T || 0) + Math.max(dt, echt));
   flight.T = T; flight.t = T / COS_ENDE;
-  const k = sstep(9, 130, T);
+  const k = sstep(0, 130, T);
   nav.scale = cosScale(T);
   nav.focus.copy(flight.f1); nav.anchor.lerpVectors(flight.a0, flight.a1, k);
   if (flight.c1) { const dir = flight.c0.clone().normalize().lerp(flight.c1.clone().normalize(), k).normalize(); camera.position.copy(dir.multiplyScalar(flight.c0.length() + (flight.c1.length() - flight.c0.length()) * k)); }
@@ -1758,45 +1752,7 @@ renderer.domElement.addEventListener('touchend', () => { pinch = null; });
 let userBoost = 0;
 $('bright').oninput = e => { userBoost = +e.target.value; modelMat.uniforms.uBoost.value = userBoost; };
 $('names').onclick = () => toggleNames();
-// ---------- Flugmusik zu „Unser Universum“: eigene Datei vom Gerät, bleibt nur dort gespeichert (IndexedDB) ----------
-const musik = new Audio(); musik.preload = 'auto';
-let musikAn = true, musikFlug = null, musikLaeuft = false, musikAus = false, musikZeit = 0;
-function musikDB(mode, fn) {
-  return new Promise((ok) => { try {
-    const o = indexedDB.open('mw-musik', 1);
-    o.onupgradeneeded = () => o.result.createObjectStore('lied');
-    o.onsuccess = () => { try { const t = o.result.transaction('lied', mode), r = fn(t.objectStore('lied')); t.oncomplete = () => { o.result.close(); ok(r.result); }; t.onerror = () => ok(null); } catch (e) { ok(null); } };
-    o.onerror = () => ok(null);
-  } catch (e) { ok(null); } });
-}
-function musikSetzen(file) {
-  if (!file) return;
-  musikStopp(true); if (musik.src) URL.revokeObjectURL(musik.src);
-  musik.src = URL.createObjectURL(file);
-  $('musikWahl').textContent = 'Lied ändern'; $('musikWahl').title = file.name || ''; $('musikAn').hidden = false;
-}
-$('musikWahl').onclick = () => $('musikDatei').click();
-$('musikDatei').onchange = (e) => { const f = e.target.files[0]; if (!f) return; musikSetzen(f); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); musikDB('readwrite', (st) => st.put(f, 'flug')); };
-$('musikAn').onclick = () => { musikAn = !musikAn; $('musikAn').setAttribute('aria-pressed', musikAn); $('musikAn').textContent = musikAn ? 'An' : 'Aus'; if (!musikAn) musikStopp(); };
-musikDB('readonly', (st) => st.get('flug')).then(musikSetzen);
-function musikStart() {
-  if (!musikAn || !musik.src) return;
-  musik.currentTime = 0; musik.volume = 1; musikLaeuft = true; musikAus = false; musikZeit = performance.now();
-  musik.play().catch(() => { musikLaeuft = false; });
-}
-function musikStopp(sofort) {
-  musikFlug = null;
-  if (sofort) { musik.pause(); musikLaeuft = false; musikAus = false; } else if (musikLaeuft) musikAus = true;
-}
-musik.onended = () => { musikLaeuft = false; musikFlug = null; };
-function musikTakt() {
-  const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - musikZeit) / 1000); musikZeit = jetzt;
-  if (!musikLaeuft) return;
-  // Abbruch (Flug von Hand beendet), anderes Ziel oder nach der Ankunft wieder weit hineingezoomt -> ausblenden
-  if (currentDest !== 'cos' || (flight !== musikFlug && musikFlug && musikFlug.t < 1) || (!flight && nav.scale > NETZ_S0)) musikAus = true;
-  if (!musikAus && musik.currentTime > COS_ENDE - 5) { musik.volume = Math.max(0, Math.min(1, (COS_ENDE - musik.currentTime) / 5)); if (musik.currentTime >= COS_ENDE) { musik.pause(); musikLaeuft = false; musikFlug = null; } }
-  if (musikAus) { const v = musik.volume - dt / 2.5; if (v <= 0) { musik.pause(); musikLaeuft = false; musikAus = false; musikFlug = null; } else musik.volume = v; }
-}
+try { indexedDB.deleteDatabase('mw-musik'); } catch (e) {} // früher gespeichertes Lied vom Gerät räumen (Musik gibt es nicht mehr)
 function toggleNames() { namesLevel = (namesLevel + 1) % 3; showNames = namesLevel > 0; $('names').setAttribute('aria-pressed', showNames); $('names').textContent = NAMES_TXT[namesLevel]; panelDirty = true; }
 $('names').textContent = NAMES_TXT[namesLevel];
 // ---------- Sagittarius A* ----------
@@ -2117,8 +2073,6 @@ const XR_INIT = { optionalFeatures: ['local-floor', 'bounded-floor'] };
 async function beginXR(s) {
   if (xrSession) { try { s.end(); } catch (e) {} return; }
   xrSession = s; desktopCam = camera.position.clone();
-  s.addEventListener('end', () => musikStopp(true));
-  s.addEventListener('visibilitychange', () => { if (!musikLaeuft) return; if (s.visibilityState === 'visible') musik.play().catch(() => {}); else musik.pause(); }); // Brille abgesetzt: Lied hält mit an
   await renderer.xr.setSession(s); renderer.xr.setFoveation(0.25); startFps(s); vrBtn.textContent = 'VR beenden'; controls.enabled = false; $('vrstart').hidden = true;
   camera.position.set(0, 0, 0);
   if (!near) showVrLoading();
@@ -2264,7 +2218,7 @@ function handleGamepads(dt) {
 const clock = new THREE.Clock(); const v3 = new THREE.Vector3(); const camW = new THREE.Vector3(); let lastScaleText = '', lastHome = '';
 function fmtLy(ly) { return (ly >= 100 ? fmtInt(ly) : ly >= 1 ? fmt(ly, 1) : fmt(ly, 2)) + ' Lj'; }
 function frame() {
-  checkFps(); musikTakt();
+  checkFps();
   const dt = Math.min(0.05, clock.getDelta());
   if (near) {
     stepFlight(dt); stepTour(); stepSgrA(dt);
