@@ -528,7 +528,7 @@ function buildModel() {
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-const APP_VERSION = '27.12.2026 · Nr. 48'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
+const APP_VERSION = '27.12.2026 · Nr. 49'; document.getElementById('ver').textContent = 'Stand ' + APP_VERSION;
 const XR_SCALE = 1.3;
 (function autoUpdate() {
   let etag = null, busy = false;
@@ -662,7 +662,7 @@ function addLabel(text, pc, range, o = {}) {
   const L = { text, pri: labelPri(text, o), shown: false, when: o.when, s, pc, range, aspect, ang: Math.max(0.028, (o.ang || 0.03) * 1.08), name: !!o.name, always: !!o.always, minor: !!o.minor, ir: !!o.ir }; labels.push(L); return L;
 }
 
-let cubeD, cwPts = [], cwMat = [], cwD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, rmc, rmcPts, rmcMat, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, m31Disk, gcPts, gcMat, nearRing;
+let cubeD, webImgF, webShell, webImgD, webImg2D, webImg3D, webImg, sdssD, sdssPts, sdssMat, cosD, cosPts, cosMat, cephD, cephPts, cephMat, dustD, dustPts, dustMat, gxD, ngPts, ngMat, maserPts, maserMat, lgD, lgPts, lgMat, m33Pts, m33Mat, near, far, mc, rmc, rmcPts, rmcMat, ir, mcPts, mcMat, irPts, model, nearPts, farPts, modelPts, nearMat, farMat, selRing, gaiaRing, objPts, objMat, m31Pts, m31Mat, m31Disk, gcPts, gcMat, nearRing;
 let showNames = true, namesLevel = 1, selected = null;
 const NAMES_TXT = ['Namen: Aus', 'Namen: Wichtige', 'Namen: Alle'];
 
@@ -730,7 +730,7 @@ function buildCos() {
   const { n, cols } = cosD, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
   for (let i = 0; i < n; i++) { const r = cols.rho[i]; P[i * 3] = cols.x[i]; P[i * 3 + 1] = cols.y[i]; P[i * 3 + 2] = cols.z[i];
     const t = Math.min(1, r), ramp = (x) => x < 0.4 ? [0.10 + 0.9 * x * 0.9, 0.04 + 0.2 * x, 0.30 + 0.5 * x] : x < 0.75 ? [0.46 + 0.5 * (x - 0.4) / 0.35, 0.12 + 0.3 * (x - 0.4) / 0.35, 0.50 - 0.2 * (x - 0.4) / 0.35] : [0.96 + 0.04 * (x - 0.75) / 0.25, 0.42 + 0.5 * (x - 0.75) / 0.25, 0.30 + 0.4 * (x - 0.75) / 0.25], c3 = ramp(t);
-      C[i * 3] = c3[0]; C[i * 3 + 1] = c3[1]; C[i * 3 + 2] = c3[2]; S[i] = 2.6e6 + 2.4e6 * ((i * 2654435761 % 1000) / 1000); A[i] = 0.025 + 0.4 * t * t; }
+      C[i * 3] = c3[0]; C[i * 3 + 1] = c3[1]; C[i * 3 + 2] = c3[2]; S[i] = 2.6e6 + 2.4e6 * ((i * 2654435761 % 1000) / 1000); A[i] = (0.025 + 0.4 * t * t) * (1 - sstep(2.2e8, 6e8, Math.hypot(cols.x[i], cols.y[i], cols.z[i]))); } // nach außen dünner: beim Rausfliegen wird nie eine Kugel mit Rand sichtbar
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
   if (sdssD) { const m = sdssD.n, g2 = new THREE.BufferGeometry(), P2 = new Float32Array(m * 3), C2 = new Float32Array(m * 3), S2 = new Float32Array(m), A2 = new Float32Array(m);
     for (let i = 0; i < m; i++) { P2[i * 3] = sdssD.cols.x[i]; P2[i * 3 + 1] = sdssD.cols.y[i]; P2[i * 3 + 2] = sdssD.cols.z[i]; C2[i * 3] = 0.55; C2[i * 3 + 1] = 0.95; C2[i * 3 + 2] = 0.7; S2[i] = 0.7e7 + 0.6e7 * ((i * 2654435761 % 1000) / 1000); A2[i] = 0.02; }
@@ -750,8 +750,6 @@ function webWindow() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = Math.round(255 * f((x + 0.5) / N) * f((y + 0.5) / N)), o = (y * N + x) * 4; id.data[o] = id.data[o + 1] = id.data[o + 2] = v; id.data[o + 3] = 255; }
   g.putImageData(id, 0, 0); webWin = new THREE.CanvasTexture(c); return webWin;
 }
-// 3D-Punktwolken des kosmischen Netzes (eigener N-Körper-Lauf, Modell): cw1 Faden, cw2 Knoten, cw3 ganzes Netz als Hülle. Ursprung = Mitte des Fadens = Mitte der Punktwolke um die Sonne.
-const CW_R = [5.0e8, 2.08e9, 6.25e9]; // Radius der Stufen in pc (Darstellungsmaßstab, passt ineinander)
 // ---------- Äußerste Ebene: DESI DR1 (gemessen) und Hintergrundstrahlung ----------
 let desiPts = null, desiMat = null, cmbMesh = null, cmbMat = null;
 const CMB_R = 1.41e10; // pc, rund 46 Mrd. Lj (heutiger Abstand)
@@ -796,90 +794,81 @@ function buildOuter(d) {
 function updateOuter(ls, pix) {
   if (!desiPts) return;
   const a = sstep(lg(1 / 6e8), lg(1 / 2e9), ls), b = sstep(lg(1 / 2.5e9), lg(1 / 8e9), ls);
-  desiMat.uniforms.uAlpha.value = a * sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls); desiMat.uniforms.uPix.value = pix; desiPts.visible = a > 0.005;
-  cmbMat.uniforms.uAlpha.value = b * sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls); cmbMesh.visible = b > 0.005;
+  desiMat.uniforms.uAlpha.value = a * sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls); desiMat.uniforms.uPix.value = pix; desiPts.visible = desiMat.uniforms.uAlpha.value > 0.005;
+  cmbMat.uniforms.uAlpha.value = b * sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls); cmbMesh.visible = cmbMat.uniforms.uAlpha.value > 0.005;
 }
-// ---------- Flugende „Unser Universum“: Rauszoomen im kosmischen Netz bis zur Hülle rundum (eigener N-Körper-Lauf, MODELL) ----------
-// Zwei Nahbilder (62 und 185 Mpc/h) gehen stufenlos in ein Würfelpanorama (Schale im Abstand 170 Mpc/h, 6 x 2048²) über.
-let netzMesh = null, netzMat = null, netzA = 0;
-const netzV = new THREE.Vector3(), netzF = new THREE.Vector3(), netzR = new THREE.Vector3(), netzU = new THREE.Vector3();
+// ---------- Flugende „Unser Universum“: EIN durchgehendes Rauszoomen von den Galaxien bis zum kosmischen Netz (eigener N-Körper-Lauf, MODELL) ----------
+// Echte 3D-Teilchen (netzp) und die Bilder (zwei Nahbilder, Würfelpanorama 170 Mpc/h) stammen aus demselben Lauf und liegen deckungsgleich:
+// Der Betrachter entfernt sich rückwärts vom großen Haufen, die Galaxien laufen zu Knoten und Fäden zusammen, deren Licht dabei allmählich aufgeht.
+let netzMesh = null, netzMat = null, netzPts = null, netzPMat = null, netzA = 0;
+const netzV = new THREE.Vector3(), netzF = new THREE.Vector3(), netzR = new THREE.Vector3(), netzU = new THREE.Vector3(), netzOri = new THREE.Matrix3();
 function buildNetz(d) {
   const url = (x) => URL.createObjectURL(new Blob([x.raw], { type: 'image/jpeg' }));
   const flat = (x) => new Promise((ok, no) => new THREE.TextureLoader().load(url(x), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
   const cube = new Promise((ok, no) => new THREE.CubeTextureLoader().load([0, 1, 2, 3, 4, 5].map((k) => url(d['huelle' + k])), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, no));
-  const gray = (t) => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-  const tc = new Promise((ok, no) => new THREE.CubeTextureLoader().load([0, 1, 2, 3, 4, 5].map((k) => url(d['tau' + k])), (t) => ok(gray(t)), undefined, no));
-  Promise.all([flat(d.netza), flat(d.netzb), cube, flat(d.taua).then(gray), flat(d.taub).then(gray), tc]).then(([a, b, c, ta, tb, tcube]) => {
-    netzMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: a }, uB: { value: b }, uC: { value: c }, uAlpha: { value: 0 }, uTA: { value: ta }, uTB: { value: tb }, uTC: { value: tcube }, uRho: { value: 1 }, uKnot: { value: 0 }, uD: { value: 170 }, uOri: { value: new THREE.Matrix3() } },
+  Promise.all([flat(d.netza), flat(d.netzb), cube]).then(([a, b, c]) => {
+    netzMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: a }, uB: { value: b }, uC: { value: c }, uAlpha: { value: 0 }, uAuf: { value: 0 }, uKlar: { value: 0 }, uD: { value: 170 }, uOri: { value: netzOri } },
       vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D uA; uniform sampler2D uB; uniform samplerCube uC; uniform float uAlpha; uniform sampler2D uTA; uniform sampler2D uTB; uniform samplerCube uTC; uniform float uRho; uniform float uKnot; uniform float uD; uniform mat3 uOri; varying vec3 vD;
+      fragmentShader: `uniform sampler2D uA; uniform sampler2D uB; uniform samplerCube uC; uniform float uAlpha; uniform float uAuf; uniform float uKlar; uniform float uD; uniform mat3 uOri; varying vec3 vD;
+        vec3 rampe(float v){ vec3 c = vec3(0.0018, 0.0009, 0.0070) * min(v / 0.046, 1.0); c = mix(c, vec3(0.0130, 0.0060, 0.0648), clamp((v - 0.046) / 0.084, 0.0, 1.0)); c = mix(c, vec3(0.0612, 0.0144, 0.1812), clamp((v - 0.130) / 0.101, 0.0, 1.0)); c = mix(c, vec3(0.2159, 0.0296, 0.2705), clamp((v - 0.231) / 0.117, 0.0, 1.0)); c = mix(c, vec3(0.5149, 0.0612, 0.2159), clamp((v - 0.349) / 0.121, 0.0, 1.0)); c = mix(c, vec3(0.8070, 0.1812, 0.1070), clamp((v - 0.470) / 0.129, 0.0, 1.0)); c = mix(c, vec3(0.9734, 0.5029, 0.0976), clamp((v - 0.598) / 0.166, 0.0, 1.0)); c = mix(c, vec3(1.0000, 0.9734, 0.5776), clamp((v - 0.764) / 0.197, 0.0, 1.0)); return c; } // Farbleiter der Netzbilder: alles leuchtet entlang dieser Leiter auf, nie als blasse Überblendung
+        float hell(vec4 c){ return sqrt(dot(c.rgb, vec3(0.3, 0.55, 0.15))); }
         void main(){
-          vec3 d = uOri * normalize(vD); // z = Blickrichtung beim Einblenden, dort liegt der große Haufen
+          vec3 d = uOri * normalize(vD); // z = Richtung zum großen Haufen
           float s = uD / 170.0; vec3 P = vec3(d.xy * s, d.z);
           vec2 q = d.xy / max(d.z, 0.12) * uD; float front = smoothstep(0.12, 0.45, d.z);
           float wb = (1.0 - smoothstep(0.7, 1.0, max(abs(q.x), abs(q.y)) / 92.5)) * (1.0 - smoothstep(65.0, 135.0, uD)) * front;
           float wa = (1.0 - smoothstep(0.65, 1.0, max(abs(q.x), abs(q.y)) / 31.0)) * (1.0 - smoothstep(30.0, 60.0, uD)) * front;
           vec2 ub = q / 185.0 + 0.5, ua = q / 62.0 + 0.5;
-          vec3 col = mix(mix(textureCube(uC, P).rgb, texture2D(uB, ub).rgb, wb), texture2D(uA, ua).rgb, wa);
-          vec3 wide = mix(mix(textureCube(uC, P, 4.0).rgb, texture2D(uB, ub, 4.0).rgb, wb), texture2D(uA, ua, 4.0).rgb, wa);
-          // Wachstum: tau = Weglänge vom großen Haufen entlang der Fäden; alles mit tau < uRho ist schon da
-          float v = mix(mix(textureCube(uTC, P).r, texture2D(uTB, ub).r, wb), texture2D(uTA, ua).r, wa);
-          float x = v * v * 1400.0 / uRho;
-          float m = 1.0 - smoothstep(0.55, 1.15, x);
-          float tip = exp(-pow((x - 0.82) / 0.2, 2.0)); // leuchtende Spitzen an der Wachstumsfront
-          float lum = dot(col, vec3(0.3, 0.55, 0.15));
-          vec3 glow = (col * 1.8 + vec3(0.9, 0.55, 0.22) * lum) * tip * (1.0 - smoothstep(700.0, 1800.0, uRho));
+          float fein = mix(mix(hell(textureCube(uC, P)), hell(texture2D(uB, ub)), wb), hell(texture2D(uA, ua)), wa);
+          float weich = mix(mix(hell(textureCube(uC, P, 4.0)), hell(texture2D(uB, ub, 4.0)), wb), hell(texture2D(uA, ua, 4.0)), wa);
+          // Licht geht nach Dichte auf: erst die Knoten, dann die Fäden, zuletzt der Schleier dazwischen; nirgends eine Kante
           float ang = acos(clamp(d.z, -1.0, 1.0));
-          vec3 knot = (vec3(1.0, 0.93, 0.7) * exp(-pow(ang / 0.022, 2.0)) + vec3(1.0, 0.55, 0.3) * 0.45 * exp(-pow(ang / 0.08, 2.0))) * uKnot;
-          // Anfang als Lichtpunkt: nur ein kleiner Kreis um den Knoten ist offen und weitet sich mit dem Wachstum
-          float r0 = 0.012 * pow(uRho, 1.12), open = 1.0 - smoothstep(0.0, r0, ang * clamp(1.5 - 2.6 * lum, 0.35, 1.5)); // helle Fäden eilen voraus
-          m *= open; glow *= open; tip *= open;
-          float dim = mix(0.6, 1.0, smoothstep(0.0, 3.2, log(uRho))); // Kern glimmt erst und wird allmählich hell
-          col *= dim; glow *= dim * dim;
-          col *= 1.0 + 0.3 * exp(-pow(ang / 0.09, 2.0)) * smoothstep(1.4, 2.8, log(uRho)); // Zentrum heller, sobald die Arme stehen
-          gl_FragColor = vec4((col * m + glow + wide * tip * 0.25 + knot) * uAlpha, m * uAlpha);
+          float schwelle = 0.95 - 1.95 * uAuf + 0.05 * smoothstep(0.0, 1.1, ang) * (1.0 - uAuf); // vom großen Haufen aus etwas früher
+          float g = smoothstep(schwelle, schwelle + 1.0, mix(weich, fein, 0.35)) * uAlpha;
+          gl_FragColor = vec4(rampe(mix(weich, fein, uKlar) * mix(0.62, 1.0, g)) * smoothstep(0.0, 0.5, g), g);
           #include <colorspace_fragment>
         }`,
       transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     netzMesh = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), netzMat); netzMesh.frustumCulled = false; netzMesh.visible = false; netzMesh.renderOrder = 8; scene.add(netzMesh);
   });
+  if (!d.netzp) return;
+  const { n, cols: c, meta } = d.netzp, P = new Float32Array(n * 3), T = new Float32Array(n);
+  for (let i = 0; i < n; i++) { P[i * 3] = (c.x[i] / 65535 - 0.5) * meta.ext; P[i * 3 + 1] = (c.y[i] / 65535 - 0.5) * meta.ext; P[i * 3 + 2] = (c.z[i] / 65535 - 0.5) * meta.ext; T[i] = c.t[i] / 255; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('t', new THREE.BufferAttribute(T, 1));
+  netzPMat = new THREE.ShaderMaterial({ uniforms: { uAlpha: { value: 0 }, uD: { value: 10 }, uH: { value: 800 }, uFarbe: { value: 0 }, uOri: { value: netzOri } },
+    vertexShader: `attribute float t; uniform float uAlpha; uniform float uD; uniform float uH; uniform float uFarbe; uniform mat3 uOri; varying vec4 vC;
+      void main(){
+        vec3 v = position + vec3(0.0, 0.0, uD); float r = max(length(v), 1e-3);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4((v / r * uOri) * 90.0, 1.0);
+        float nah = uD / r;
+        float px = uH / 800.0 * (1.5 + 1.1 * t) * clamp(pow(nah, 0.6), 0.75, 2.2); gl_PointSize = max(px, 1.6);
+        vec3 netz = t < 0.45 ? mix(vec3(0.42, 0.18, 0.60), vec3(0.85, 0.36, 0.46), t / 0.45) : mix(vec3(0.85, 0.36, 0.46), vec3(1.0, 0.66, 0.34), (t - 0.45) / 0.55);
+        vec3 gal = mix(vec3(0.62, 0.70, 0.95), vec3(1.0, 0.86, 0.66), fract(position.x * 7.31 + position.y * 3.17));
+        vC = vec4(mix(gal, netz, uFarbe), uAlpha * (0.25 + 0.75 * t) * clamp(pow(nah, 0.8), 0.65, 1.3) * smoothstep(0.02, 0.2, r / uD));
+      }`,
+    fragmentShader: 'varying vec4 vC; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vC.rgb, exp(-r * r * 2.4) * vC.a); }',
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
+  netzPts = new THREE.Points(g, netzPMat); netzPts.frustumCulled = false; netzPts.visible = false; netzPts.renderOrder = 7; scene.add(netzPts);
 }
-const NETZ_S0 = 1 / 8e8, NETZ_S1 = 1 / 1.2e10; // Übergang: Knoten ab S0, ganze Hülle bei S1
-function updateNetz(ls) {
+const NETZ_S1 = 1 / 1.2e10; // hier steht die ganze Hülle
+function updateNetz(ls, Hpx) {
   if (!netzMesh) return;
-  const was = netzMesh.visible, p = Math.min(1, Math.max(0, (ls - lg(NETZ_S0)) / (lg(NETZ_S1) - lg(NETZ_S0))));
-  const far = 1 - sstep(lg(1 / 1.6e10), lg(1 / 2.6e10), ls), op = sstep(0, 0.16, p) * far;
-  netzA = sstep(0.04, 0.44, p) * far; // Punktwolken treten früh zurück: zuerst bleibt nur der helle Knoten
-  netzMesh.visible = op > 0.005; world.visible = helio.visible = !(far > 0.985 && p > 0.92);
-  if (!netzMesh.visible) return;
-  const u = netzMat.uniforms; const q = Math.min(1, p + 0.2 * sstep(0.045, 0.115, p)); // früher Wachstumsschub: die ersten Arme stehen schon nach wenigen Sekunden
-  u.uRho.value = Math.exp(Math.log(1.2) + (Math.log(2600) - Math.log(1.2)) * q); // gleichmäßiges Wachsen auf dem Bildschirm
-  u.uKnot.value = 0.6 * sstep(0, 0.26, p) * (1 - sstep(0.24, 0.62, p)); // Schein kommt und geht langsam
-  netzMat.uniforms.uAlpha.value = op;
-  netzMat.uniforms.uD.value = 24 * Math.pow(170 / 24, p);
+  const war = netzMesh.visible || (netzPts && netzPts.visible), st = (a, b) => 1 - sstep(lg(1 / b), lg(1 / a), ls); // 0 bei Maßstab 1/a, 1 bei 1/b
+  const far = 1 - st(1.6e10, 2.6e10), auf = st(7e7, 8e9);
+  const D = 24 + 146 * Math.min(1, Math.pow(10, lg(NETZ_S1) - ls)); // echtes Zurückweichen: der ferne Haufen schrumpft erst kaum, dann im Takt des Flugs
+  netzA = st(1.4e8, 3.6e8) * far; // Beschriftungen und Messpunkte treten zurück
+  netzMat.uniforms.uAlpha.value = far * st(1.4e8, 6.5e8); netzMat.uniforms.uAuf.value = auf; netzMat.uniforms.uKlar.value = st(5e8, 3e9); netzMat.uniforms.uD.value = D;
+  netzMesh.visible = netzMat.uniforms.uAlpha.value > 0.005;
+  if (netzPts) { const u = netzPMat.uniforms; u.uAlpha.value = st(1e8, 3e8) * (1 - st(1.5e9, 7e9)) * far * (1 + 1.4 * st(2.5e8, 6e8) * (1 - st(9e8, 2.5e9))); u.uD.value = D; u.uH.value = Hpx; u.uFarbe.value = st(1.5e8, 6e8); netzPts.visible = u.uAlpha.value > 0.005; }
+  world.visible = helio.visible = !(far > 0.985 && ls < lg(1 / 7e9));
+  if (!netzMesh.visible && !(netzPts && netzPts.visible)) return;
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
-  cam.getWorldPosition(netzMesh.position);
-  if (!was) { // Muster einmal zum Blick ausrichten, danach steht die Hülle fest im Raum
-    cam.getWorldDirection(netzF); netzR.crossVectors(netzF, netzV.set(0, 1, 0)); if (netzR.lengthSq() < 1e-4) netzR.set(1, 0, 0); netzR.normalize(); netzU.crossVectors(netzR, netzF);
-    netzMat.uniforms.uOri.value.set(netzR.x, netzR.y, netzR.z, netzU.x, netzU.y, netzU.z, netzF.x, netzF.y, netzF.z);
+  cam.getWorldPosition(netzMesh.position); if (netzPts) netzPts.position.copy(netzMesh.position);
+  if (!war) { // einmal ausrichten: der große Haufen liegt dort, wohin beim Rausfliegen alles zusammenläuft; danach steht alles fest im Raum
+    netzF.copy(nav.anchor).sub(netzMesh.position); if (netzF.lengthSq() < 1e-4) cam.getWorldDirection(netzF); netzF.normalize();
+    netzR.crossVectors(netzF, netzV.set(0, 1, 0)); if (netzR.lengthSq() < 1e-4) netzR.set(1, 0, 0); netzR.normalize(); netzU.crossVectors(netzR, netzF);
+    netzOri.set(netzR.x, netzR.y, netzR.z, netzU.x, netzU.y, netzU.z, netzF.x, netzF.y, netzF.z);
   }
-}
-function buildCw() {
-  cwD.forEach((cd, k) => {
-    if (!cd) return; const n = cd.n, c = cd.cols, ext = cd.meta.ext, Rp = CW_R[k], f = Rp / cd.meta.R, g = new THREE.BufferGeometry(), P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n), A = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      P[i * 3] = ((c.x[i] / 65535 - 0.5) * ext) * f + SUN.x; P[i * 3 + 1] = ((c.y[i] / 65535 - 0.5) * ext) * f + SUN.y; P[i * 3 + 2] = ((c.z[i] / 65535 - 0.5) * ext) * f + SUN.z;
-      const t = Math.min(1, Math.max(0, c.d[i] / 255)), a = c.a[i] / 255;
-      const x = t, r = x < 0.4 ? [0.10 + 0.81 * x, 0.04 + 0.2 * x, 0.30 + 0.5 * x] : x < 0.75 ? [0.46 + 1.43 * (x - 0.4), 0.12 + 0.86 * (x - 0.4), 0.50 - 0.57 * (x - 0.4)] : [0.96 + 0.16 * (x - 0.75), 0.42 + 2 * (x - 0.75), 0.30 + 1.6 * (x - 0.75)];
-      C[i * 3] = r[0]; C[i * 3 + 1] = r[1]; C[i * 3 + 2] = r[2]; S[i] = Rp * (0.0025 + 0.0035 * t) * [1.0, 1.1, 0.6][k]; A[i] = (0.02 + 0.08 * t * t) * a * [0.2, 0.22, 0.09][k];
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('sizePc', new THREE.BufferAttribute(S, 1)); g.setAttribute('alpha', new THREE.BufferAttribute(A, 1));
-    const m = objMat.clone(); m.uniforms.uMaxPx.value = 4; const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = -3; pts.visible = false; helio.add(pts); cwPts[k] = pts; cwMat[k] = m;
-  });
-}
-function updateCw(ls) { // Rauszoomen: Punktwolke um die Sonne -> Faden (cw1) -> Knoten (cw2) -> ganzes Netz (cw3)
-  const e = [[lg(1 / 2.5e8), lg(1 / 8e8), lg(1 / 1.5e9), lg(1 / 4e9)], [lg(1 / 1.5e9), lg(1 / 4e9), lg(1 / 5e9), lg(1 / 1.5e10)], [lg(1 / 2.5e9), lg(1 / 8e9), 1, 1]];
-  for (let k = 0; k < 3; k++) { if (!cwPts[k]) continue; const a = sstep(e[k][0], e[k][1], ls) * (k < 2 ? 1 - sstep(e[k][2], e[k][3], ls) : 1); cwMat[k].uniforms.uAlpha.value = a; cwPts[k].visible = a > 0.005; }
 }
 function buildCubeShell() { // nahtloses Würfelpanorama (Beobachter im Netz, aus 3D-Teilchen gerendert): keine Kacheln, keine Pole
   const urls = cubeD.map((c) => URL.createObjectURL(new Blob([c.raw], { type: 'image/jpeg' })));
@@ -920,7 +909,7 @@ function updateWebImg() {
   }
 }
 function buildNG() {
-  if (cosD) buildCos(); if (cwD && cwD[0]) { buildCw(); const dc = DESTS.find((x) => x.id === 'cos'); if (dc) dc.scale = 1 / 1.2e10; } /* Hülle am Ende von „Unser Universum“ entfernt (Nr. 31): Flug endet ohne Hintergrund */
+  if (cosD) buildCos(); const dc = DESTS.find((x) => x.id === 'cos'); if (dc) dc.scale = 1 / 1.2e10; /* Hülle am Ende von „Unser Universum“ entfernt (Nr. 31): Flug endet ohne Hintergrund */
   const { n: n0, cols: c0 } = gxD;
   // Lücken (Zone der Verdunkelung |b|<8°): Modellgalaxien nach dem Bild der Nachbarbreiten (8°–20°), gleiche Entfernung/Helligkeit/Typ. Nicht gekennzeichnet (Doku-Hinweis: Modell).
   const fx = [], fy = [], fz = [], fk = [], fr = [], ft = []; let sd = 12345; const r01 = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -2264,7 +2253,7 @@ function frame() {
     if (cephMat) { cephMat.uniforms.uAlpha.value = sstep(lg(1 / 1.5e6), lg(1 / 4e5), ls) * (1 - sstep(lg(1 / 20000), lg(1 / 2000), ls)); for (const g of mcGlows) { g.material.opacity = g.userData.op * cephMat.uniforms.uAlpha.value; g.visible = g.material.opacity > 0.005; } cephPts.visible = cephMat.uniforms.uAlpha.value > 0.005; }
     maserMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 2500), lg(1 / 800), ls)) * sstep(lg(1 / 1e6), lg(1 / 3e5), ls); maserPts.visible = maserMat.uniforms.uAlpha.value > 0.005;
     if (dustMat) { dustMat.uniforms.uH.value = Hpx; dustMat.uniforms.uAlpha.value = (1 - sstep(lg(1 / 1500), lg(1 / 500), ls)) * sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls); dustPts.visible = dustMat.uniforms.uAlpha.value > 0.005; }
-    updateNetz(ls); updateOuter(ls, pix); if (cwPts.length) updateCw(ls); if (netzA > 0) for (let k = 0; k < 3; k++) if (cwPts[k]) { cwMat[k].uniforms.uAlpha.value *= 1 - netzA; cwPts[k].visible = cwMat[k].uniforms.uAlpha.value > 0.005; } ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cwOn = cwPts.length > 0; const cA2 = cA * (cwOn ? 1 - sstep(lg(1 / 6e8), lg(1 / 1.5e9), ls) : 1), sA2 = cA * (cwOn ? 1 - sstep(lg(1 / 3e9), lg(1 / 8e9), ls) : 1); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssPts.visible = false; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
+    updateNetz(ls, Hpx); updateOuter(ls, pix); ngMat.uniforms.uH.value = Hpx; const cA = cosMat ? sstep(lg(1 / 1.6e8), lg(1 / 5e8), ls) : 0; const cA2 = cA * (1 - sstep(lg(1 / 2.2e8), lg(1 / 8e8), ls)); if (cosMat) { cosMat.uniforms.uAlpha.value = cA2; cosPts.visible = cA2 > 0.005; } if (sdssMat) { sdssPts.visible = false; } ngMat.uniforms.uAlpha.value = sstep(lg(1 / 2e6), lg(1 / 1.2e7), ls) * (1 - cA); ngPts.visible = ngMat.uniforms.uAlpha.value > 0.005; m33Mat.uniforms.uH.value = Hpx;
     modelMat.uniforms.uAlpha.value *= sstep(lg(1 / 2e5), lg(1 / 3e4), ls); if (extraMat) { extraMat.uniforms.uAlpha.value = modelMat.uniforms.uAlpha.value * thin * 0.5; extraPts.visible = extraMat.uniforms.uAlpha.value > 0.01; } mcMat.uniforms.uAlpha.value = sstep(lg(1 / 6e5), lg(1 / 1.5e5), ls);
     if (rmcMat) { for (const k of ['uCam', 'uPix']) { const v = mcMat.uniforms[k].value; if (v.copy) rmcMat.uniforms[k].value.copy(v); else rmcMat.uniforms[k].value = v; }
       const rNear = sstep(lg(1 / 4000), lg(1 / 1200), ls); rmcMat.uniforms.uMinAlpha.value = 0.025 * rNear; rmcMat.uniforms.uBoost.value = mcMat.uniforms.uBoost.value + RMC_BOOST - 3 * (1 - rNear); rmcMat.uniforms.uAlpha.value = mcMat.uniforms.uAlpha.value * rNear; rmcPts.visible = rmcMat.uniforms.uAlpha.value > 0.01; }
@@ -2287,6 +2276,7 @@ function frame() {
     if (selected) { selWorld(selected, v3); selRing.position.copy(v3); const h = v3.distanceTo(camW) * 0.05; selRing.scale.set(h, h, 1); }
     const st = scaleText(); if (st !== lastScaleText) { $('scaleRead').textContent = st; lastScaleText = st; panelDirty = true; }
     updateGalaxies(ls, Hpx);
+    farPts.visible = farMat.uniforms.uAlpha.value > 0.002; mcPts.visible = mcMat.uniforms.uAlpha.value > 0.002; // unsichtbare Sterne nicht mitzeichnen
     if (panelDirty && vr) drawPanel();
   }
   renderer.render(scene, camera);
@@ -2322,10 +2312,10 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 earlyVR();
 const vrReady = checkVR();
-loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); rmc = d.rmc ? buildRMC(d.rmc) : null; ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); cwD = [d.cw1, d.cw2, d.cw3]; sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); if (rmc) SETS.rmc = rmc; initScene(); if (d.desi) buildOuter(d.desi); if (d.netza) buildNetz(d);
+loadAll().then(d => { near = buildNear(d.near); far = buildFar(d.far); mc = buildMC(d.mc); rmc = d.rmc ? buildRMC(d.rmc) : null; ir = buildIR(d.ir); lgD = d.lg; gxD = d.gx; dustD = d.dust; cephD = d.ceph; cosD = d.cos; webImgD = d.cosimg; webImg2D = d.cosimg2; webImg3D = d.cosimg3; webImgF = d.cosimgf; cubeD = [0,1,2,3,4,5].map((i) => d['cb' + i]); sdssD = d.sdss; Object.assign(SETS, { near, far, mc }); if (rmc) SETS.rmc = rmc; initScene(); if (d.desi) buildOuter(d.desi); if (d.netza) buildNetz(d);
   // Einmalig benötigte Quelldatensätze nach dem Szenenaufbau freigeben.
   // BufferAttributes behalten ihre benötigten TypedArrays selbst; die hier
   // erzeugten Geometrien und wissenschaftlichen Datenpunkte bleiben erhalten.
-  lgD = gxD = dustD = cephD = cosD = sdssD = cwD = null;
+  lgD = gxD = dustD = cephD = cosD = sdssD = null;
   hideVrLoading(); $('loading').hidden = true; return vrReady; }).then(autoVR).catch(err => { $('ltext').textContent = 'Daten konnten nicht geladen werden: ' + err.message; });
 </script>
