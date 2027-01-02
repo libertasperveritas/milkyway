@@ -1,4 +1,4 @@
-name: Radwechsel BBS-APK (unsigniert)
+name: Meisterbetrieb BBS-APK (unsigniert)
 on:
   push:
     branches: [apk-radwechsel]
